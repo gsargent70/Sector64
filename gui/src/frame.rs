@@ -563,8 +563,9 @@ impl App {
                         can_run,
                         entry(&ic.blank, "Run in VICE", "Ctrl+R"),
                         "start this disk in the VICE emulator, loading the selected \
-                         program or else the first one",
-                        "open a disk or select a program to run it in VICE",
+                         program or else the first one; a selected SID tune plays in \
+                         VICE's SID player",
+                        "open a disk, or select a program or SID tune, to run it in VICE",
                     ) {
                         acts.push(Act::RunVice);
                     }

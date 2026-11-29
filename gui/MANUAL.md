@@ -872,6 +872,9 @@ package).
     its files from the disk, as on a real C64.
   - From an archive or a single file (T64, ARC, P00, PRG...),
     select a program and VICE runs just that program.
+  - A SID tune (a .sid file, or a PSID/RSID file on a disk or in
+    an archive) plays in VICE's SID player, vsid, starting with
+    the tune's first song; vsid's own controls pick the others.
 
 VICE gets a copy, written to a temporary folder, so:
   - unsaved edits are included: you can add a file and try it
@@ -881,7 +884,7 @@ VICE gets a copy, written to a temporary folder, so:
 
 A program that loads where the C128 keeps BASIC ($1C01) runs in
 VICE's C128 emulator (x128); everything else runs on a C64
-(x64sc).
+(x64sc), and SID tunes in vsid.
 
 Sector64 looks for VICE on your PATH and, on a Mac, where Homebrew
 puts it and in a "vice" folder in Applications. If it isn't there

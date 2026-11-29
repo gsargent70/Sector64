@@ -331,6 +331,23 @@ impl App {
             .and_then(|s| s.to_str())
             .map(safe_file_name)
             .unwrap_or_else(|| "disk".into());
+        // A SID tune, wherever it's listed, plays in VICE's SID player.
+        let selected = self.pane.selected.and_then(|i| self.pane.nodes.get(i));
+        if let Some(node) = selected {
+            if let Ok(data) = &node.data {
+                if sector64::sid::is_sid(data) {
+                    sector64::sid::parse_sid(data)
+                        .map_err(|_| "that SID file's header is damaged".to_string())?;
+                    return Ok(VicePlan {
+                        file_name: format!("{}.sid", safe_file_name(&node.name)),
+                        program: None,
+                        c128: false,
+                        sid: true,
+                        what: format!("\"{}\"", node.name),
+                    });
+                }
+            }
+        }
         if let Some(disk) = self.pane.map_disk() {
             let entries = disk.directory().unwrap_or_default();
             let is_prg = |e: &sector64::Entry| e.file_type == sector64::FileType::Prg;
@@ -354,6 +371,7 @@ impl App {
                 file_name: format!("{stem}.{ext}"),
                 program: Some(vice_load_name(&entry.name_raw)),
                 c128: load.is_some_and(|d| is_c128_load(d)),
+                sid: false,
                 what: format!("\"{}\"", entry.name),
             });
         }
@@ -374,6 +392,7 @@ impl App {
             file_name: format!("{}.prg", safe_file_name(&node.name)),
             program: None,
             c128: is_c128_load(data),
+            sid: false,
             what: format!("\"{}\"", node.name),
         })
     }
@@ -398,7 +417,7 @@ impl App {
                 return;
             }
         };
-        let names = vice_names(plan.c128);
+        let names = vice_names(&plan);
         let mut exe = find_vice(names, &self.vice_dir);
         if exe.is_none() {
             // Not on the PATH: ask where VICE is, once.
@@ -423,10 +442,10 @@ impl App {
         let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("sector64-vice-{}-{n}", std::process::id()));
         let file = dir.join(&plan.file_name);
-        let bytes = match (
-            self.pane.map_disk(),
-            self.pane.selected.and_then(|i| self.pane.nodes.get(i)),
-        ) {
+        let selected = self.pane.selected.and_then(|i| self.pane.nodes.get(i));
+        let bytes = match (self.pane.map_disk(), selected) {
+            // A tune is written on its own, even from a disk.
+            (_, Some(Node { data: Ok(d), .. })) if plan.sid => d.as_slice(),
             (Some(disk), _) => disk.as_bytes(),
             (None, Some(Node { data: Ok(d), .. })) => d.as_slice(),
             _ => return,
@@ -440,9 +459,14 @@ impl App {
             target.push(":");
             target.push(p);
         }
-        match std::process::Command::new(&exe)
-            .arg("-autostart")
-            .arg(target)
+        let mut command = std::process::Command::new(&exe);
+        if plan.sid {
+            // vsid takes the tune itself, and plays its start song.
+            command.arg(target);
+        } else {
+            command.arg("-autostart").arg(target);
+        }
+        match command
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -450,8 +474,12 @@ impl App {
         {
             Ok(child) => {
                 self.vice_runs.push((child, dir));
-                let machine = if plan.c128 { "C128" } else { "C64" };
-                self.status = format!("Running {} in VICE ({machine})", plan.what);
+                self.status = if plan.sid {
+                    format!("Playing {} in VICE's SID player", plan.what)
+                } else {
+                    let machine = if plan.c128 { "C128" } else { "C64" };
+                    format!("Running {} in VICE ({machine})", plan.what)
+                };
             }
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&dir);
