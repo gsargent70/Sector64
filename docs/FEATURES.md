@@ -35,6 +35,23 @@ the core plus one front end.
 | APP-10 | Open disk images from Finder (double-click, "Open with", drop on the Dock icon) | M; macOS sends these as Apple events winit 0.30 ignores; follow-up to APP-09 |
 | APP-11 | Sign and notarize the Mac app | S once enrolled; needs an Apple Developer account ($99/yr) |
 | APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M; less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
+| DISK-09 | Undelete: list scratched files whose directory slot and blocks survive, and bring one back if its chain is intact | M; the most-asked-for classic disk-utility feature; top pick |
+| DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S |
+| DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion |
+| EDIT-12 | Change a file's type (PRG/SEQ/USR) and a PRG's load address without the sector editor | S |
+| EDIT-13 | Text files in and out: add a .txt as SEQ with ASCII-to-PETSCII conversion (line endings, case), extract SEQ as readable text | S |
+| EDIT-14 | Boot menu: generate a small BASIC menu listing the disk's programs that loads the one picked, put first on the disk | M; uses the EDIT-06 tokenizer; top pick |
+| EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
+| FMT-15 | Extract PRGs from TAP files by decoding standard CBM tape blocks | M; TAP is only summarised today |
+| FMT-16 | Open disk images and archives inside ZIP files | M; needs a clean-room inflate decoder (the core takes no dependencies); top pick |
+| FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S |
+| FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M |
+| VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
+| VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
+| CLI-08 | `s64ls` for archives: list any container, not just disks | S |
+| CLI-09 | Shell completions and man pages for the CLI tools | S |
+| APP-20 | File associations: double-clicking a .d64 etc. opens Sector64 (Linux MIME types in the installer and .desktop file, Windows "Open with") | S |
+| APP-21 | Picture gallery: thumbnails of every picture on a disk at once, using the PIC decoder | M |
 
 ---
 
