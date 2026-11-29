@@ -109,6 +109,9 @@ pub(crate) enum Opened {
     ReadOnlyDisk(String, Vec<Node>, Disk),
     /// An archive or container listing (title, rows).
     List(String, Vec<Node>),
+    /// A ZIP's members (title, rows): double-click opens a disk image or
+    /// archive among them.
+    ZipList(String, Vec<Node>),
 }
 
 /// Build the listing (title, items) from a disk.
@@ -348,13 +351,45 @@ pub(crate) fn open_path_counted(
         ));
     }
 
+    // A ZIP holding one disk image or archive (the usual download) opens
+    // as that file; any other ZIP lists its members.
+    if sector64::zip::is_zip(&bytes) {
+        let zip_name = path.file_name().map_or_else(
+            || "the ZIP".to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        if let Some((inner, data)) = sector64::listing::zip_inner(&bytes) {
+            return open_member(&inner, data, &zip_name);
+        }
+        let archive = sector64::listing::read_archive("zip", &bytes)
+            .expect("zip is an archive extension")
+            .map_err(|e| e.to_string())?;
+        let n = archive.files.len();
+        let mut nodes = archive_nodes(archive.files);
+        for node in &mut nodes {
+            if sector64::listing::opens(&node.name) {
+                node.detail = "double-click to open".into();
+            }
+        }
+        return Ok(Opened::ZipList(
+            format!("{zip_name}: ZIP archive, {n} file(s)"),
+            nodes,
+        ));
+    }
+
     let archive = sector64::listing::read_archive(&ext, &bytes)
         .ok_or_else(|| format!("unrecognized file type (.{ext})"))?
         .map_err(|e| e.to_string())?;
-    let mut details =
-        packed_details(archive.files.iter().filter_map(|f| f.packed.clone())).into_iter();
-    let nodes = archive
-        .files
+    Ok(Opened::List(
+        archive.label.to_string(),
+        archive_nodes(archive.files),
+    ))
+}
+
+/// An archive's files as listing rows.
+pub(crate) fn archive_nodes(files: Vec<sector64::listing::ListedFile>) -> Vec<Node> {
+    let mut details = packed_details(files.iter().filter_map(|f| f.packed.clone())).into_iter();
+    files
         .into_iter()
         .map(|f| Node {
             badge: f.kind.to_string(),
@@ -368,8 +403,31 @@ pub(crate) fn open_path_counted(
             data: f.data.map_err(|e| e.to_string()),
             shown: None,
         })
-        .collect();
-    Ok(Opened::List(archive.label.to_string(), nodes))
+        .collect()
+}
+
+/// Open a file found inside another (a ZIP member), named `name`, from its
+/// bytes. A disk image opens read-only: its "file" is the container, which
+/// Save must never write a disk image over (Convert To and Save As still
+/// make a writable copy).
+pub(crate) fn open_member(name: &str, bytes: Vec<u8>, container: &str) -> Result<Opened, String> {
+    let file = name.rsplit('/').next().unwrap_or(name);
+    if let Ok(disk) = Disk::load(bytes.clone()) {
+        let (title, nodes) = disk_nodes(&disk);
+        return Ok(Opened::ReadOnlyDisk(
+            format!("{title}   ({file} in {container}, read-only)"),
+            nodes,
+            disk,
+        ));
+    }
+    let ext = file.rsplit_once('.').map_or("", |(_, e)| e);
+    let archive = sector64::listing::read_archive(ext, &bytes)
+        .ok_or_else(|| format!("{file} isn't a disk image or archive Sector64 reads"))?
+        .map_err(|e| format!("{file}: {e}"))?;
+    Ok(Opened::List(
+        format!("{}: {file} (in {container})", archive.label),
+        archive_nodes(archive.files),
+    ))
 }
 
 /// How many files File ▸ Open Recent remembers.

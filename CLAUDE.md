@@ -82,6 +82,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   VICE's **`vsid`**: it builds PSID/RSID headers field by field, runs
   `vsid -console -sounddev dummy -limitcycles … -logtostdout`, and compares
   the logged title, author and "Playing tune N out of M (default=D)".
+- `tests/zip_python.rs` checks the DEFLATE decoder (`src/inflate.rs`) and
+  ZIP reader (`src/zip.rs`) against **Python's `zlib`/`zipfile`**: every
+  zlib strategy (default, filtered, Huffman-only, RLE, fixed) at levels 0,
+  1, 6 and 9, and stored and deflated ZIPs. Skipped without `python3`.
 - `arc_samples.rs`'s squeeze plaintext check needs `ARC_PLAINTEXT` pointing at
   the plaintext directory. **Not** the samples dir; that trips the
   `checked > 0` assert.

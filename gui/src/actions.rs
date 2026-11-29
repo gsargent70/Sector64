@@ -117,6 +117,34 @@ impl App {
         false
     }
 
+    /// Enter or a double-click: in a ZIP's listing, open a disk image or
+    /// archive member in this pane; anything else is extracted.
+    pub(crate) fn activate(&mut self) {
+        let member = self
+            .pane
+            .selected
+            .filter(|_| self.pane.zip_listing && self.pane.marked.len() <= 1)
+            .and_then(|i| self.pane.nodes.get(i))
+            .filter(|n| sector64::listing::opens(&n.name));
+        let (Some(node), Some(zip)) = (member, self.pane.opened_path.clone()) else {
+            self.extract_selected();
+            return;
+        };
+        let data = match &node.data {
+            Ok(d) => d.clone(),
+            Err(e) => {
+                self.status = format!("Cannot open \"{}\": {e}", node.name);
+                return;
+            }
+        };
+        let zip = PathBuf::from(zip);
+        let zip_name = zip
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let opened = open_member(&node.name.clone(), data, &zip_name);
+        self.finish_open(&zip, opened);
+    }
+
     /// Stop waiting for a background load; the pane stays as it was.
     pub(crate) fn cancel_loading(&mut self) {
         if let Some(l) = self.loading.take() {
@@ -147,6 +175,7 @@ impl App {
         self.pane.title.clear();
         self.pane.forget_derived();
         self.validation.clear();
+        self.pane.zip_listing = false;
         match opened {
             Ok(Opened::Disk(disk)) => {
                 self.pane.disk = Some(EditDisk {
@@ -155,6 +184,12 @@ impl App {
                     dirty: false,
                 });
                 self.pane.refresh();
+                self.after_open(path);
+            }
+            Ok(Opened::ZipList(title, nodes)) => {
+                self.pane.title = title;
+                self.pane.nodes = nodes;
+                self.pane.zip_listing = true;
                 self.after_open(path);
             }
             Ok(Opened::List(title, nodes)) => {
@@ -193,7 +228,7 @@ impl App {
                     "Commodore disks & archives",
                     &[
                         "d64", "d71", "d81", "g64", "d2m", "arc", "sda", "lha", "lzh", "sfx",
-                        "lbr", "t64", "lnx", "wr3", "p00", "sid",
+                        "lbr", "t64", "lnx", "wr3", "p00", "sid", "zip",
                     ],
                 );
                 if let Some(p) = dlg.pick_file() {
@@ -351,6 +386,7 @@ impl App {
                 let done = format!("Undeleted \"{name}\" as {}", ft.mnemonic().to_uppercase());
                 self.edit_disk(|d| d.undelete(n, ft).map(|()| ((), done)));
             }
+            Act::Activate => self.activate(),
             Act::OpenDiskName => {
                 if let Some(h) = self.pane.disk.as_ref().and_then(|e| e.disk.header().ok()) {
                     self.disk_name = h.name;

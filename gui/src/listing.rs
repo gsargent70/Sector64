@@ -318,7 +318,7 @@ pub(crate) fn pane_ui(
                 }
                 if resp.double_clicked() {
                     acts.push(Act::Select(i));
-                    acts.push(Act::ExtractSelected);
+                    acts.push(Act::Activate);
                 }
                 // Right-click actions for this file.
                 resp.context_menu(|ui| {

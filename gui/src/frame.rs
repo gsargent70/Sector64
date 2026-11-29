@@ -1599,7 +1599,7 @@ impl App {
                     acts.push(Act::SelectAll);
                 }
                 if i.key_pressed(egui::Key::Enter) && sel_extractable {
-                    acts.push(Act::ExtractSelected);
+                    acts.push(Act::Activate);
                 }
                 // A Mac's "delete" key is Backspace.
                 let delete = i.key_pressed(egui::Key::Delete)

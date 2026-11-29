@@ -56,11 +56,15 @@ pub enum Error {
     /// This kind of file can't be copied to another disk (the reason says
     /// which: REL and GEOS files need structure a plain copy would lose).
     CannotCopy(&'static str),
+    /// One member of a container can't be read, and why (a ZIP member
+    /// that's encrypted, damaged, or packed a way that isn't supported).
+    BadMember(String),
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Error::BadMember(why) => write!(f, "{why}"),
             Error::UnknownImageSize(n) => {
                 write!(f, "unknown D64 image size: {n} bytes")
             }

@@ -81,7 +81,7 @@ impl Loaded {
 /// Read `path` as a disk image, a Zip-Code set (any of its four parts
 /// stands for the set), or an archive. Errors name the path.
 pub fn load_any(path: &std::path::Path) -> Result<Loaded, String> {
-    use sector64::listing::{read_archive, zipcode_parts};
+    use sector64::listing::zipcode_parts;
     use std::ffi::OsStr;
     let shown = path.display();
     let read = |p: &std::path::Path| {
@@ -102,20 +102,35 @@ pub fn load_any(path: &std::path::Path) -> Result<Loaded, String> {
         return disk(d64);
     }
     let bytes = read(path)?;
+    let name = path.file_name().and_then(OsStr::to_str).unwrap_or("");
+    // A ZIP holding one disk image or archive (the usual download) is
+    // that file; any other ZIP is a listing of its members.
+    if sector64::zip::is_zip(&bytes) {
+        if let Some((inner, data)) = sector64::listing::zip_inner(&bytes) {
+            let shown = format!("{shown} ({inner})");
+            return load_bytes(&shown, &inner, data);
+        }
+    }
+    load_bytes(&shown.to_string(), name, bytes)
+}
+
+/// [`load_any`] for bytes already read: `name` (its extension) picks the
+/// archive format, and its stem names whatever is made from it.
+fn load_bytes(shown: &str, name: &str, bytes: Vec<u8>) -> Result<Loaded, String> {
+    use sector64::listing::read_archive;
     let disk_error = match sector64::Disk::load(bytes.as_slice()) {
-        Ok(_) => return disk(bytes),
+        Ok(disk) => return Ok(Loaded::Disk(disk)),
         Err(e) => e,
     };
-    let ext = path.extension().and_then(OsStr::to_str).unwrap_or_default();
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
+    let ext = if sector64::zip::is_zip(&bytes) {
+        "zip"
+    } else {
+        ext
+    };
     match read_archive(ext, &bytes) {
-        Some(Ok(archive)) => {
-            let title = path
-                .file_stem()
-                .and_then(OsStr::to_str)
-                .unwrap_or("archive")
-                .to_string();
-            Ok(Loaded::Archive(title, archive.files))
-        }
+        Some(Ok(archive)) => Ok(Loaded::Archive(stem.to_string(), archive.files)),
         Some(Err(e)) => Err(format!("{shown}: {e}")),
         None => Err(format!(
             "{shown}: not a disk image or archive ({disk_error})"
