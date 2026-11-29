@@ -51,5 +51,26 @@ fn main() -> ExitCode {
     outln!("pulses:    {}", tap.pulses.len());
     outln!("cycles:    {}", tap.total_cycles());
     outln!("duration:  {:.1} s", tap.duration_secs());
+    let found = sector64::tapdecode::tape_files(&tap);
+    for f in &found.files {
+        let kind = match f.kind {
+            1 => "BASIC",
+            3 => "machine code",
+            _ => "data",
+        };
+        let what = match &f.data {
+            Ok(d) => format!("{} bytes", d.len() - 2),
+            Err(e) => format!("can't be read: {e}"),
+        };
+        outln!(
+            "file:      \"{}\" {kind}, ${:04X}-${:04X}, {what}",
+            f.name,
+            f.start,
+            f.end
+        );
+    }
+    if found.files.is_empty() {
+        outln!("files:     none in the C64's own tape format");
+    }
     ExitCode::SUCCESS
 }

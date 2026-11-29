@@ -38,7 +38,6 @@ the core plus one front end.
 | DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S |
 | DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion |
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
-| FMT-15 | Extract PRGs from TAP files by decoding standard CBM tape blocks | M; TAP is only summarised today |
 | FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S |
 | FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
@@ -70,6 +69,7 @@ ends).
 | FMT-12 | Write to D64/D71/D81 and CMD-native D2M | L | Done v1.0.0 | DNP BAM bit-order fix in v1.0.6 |
 | FMT-13 | Format conversion in one step (e.g. D64 → D81, archive or T64 → disk) | M | Done v1.0.14 | core `sector64::convert` (`convert_disk`, `convert_files`); CLI `s64conv` (13th tool); GUI File > Convert To; disk to disk keeps names, locks, separators, name and ID; a T64 stores every file as PRG (c1541's `tape` reads them so), so it notes SEQ/USR; REL and GEOS skipped with the reason (EDIT-08) |
 | FMT-16 | Open disk images and archives inside ZIP files | M | Done v1.0.15 | core `sector64::zip` + a clean-room DEFLATE decoder (`sector64::inflate`, RFC 1951) with CRC-32; a ZIP of one image opens it (read-only), others list members (double-click opens one); CLI tools take .zip; checked against Python zlib/zipfile and Info-ZIP |
+| FMT-15 | Extract PRGs from TAP files by decoding the C64's own (KERNAL) tape format | M | Done (unreleased, #80) | core `sector64::tapdecode` (speed calibrated per leader, check bits, checksums, either copy); .tap opens in the GUI and reads in s64ls/s64conv/s64cmp/s64find; s64tap lists files; turbo-loaded parts reported; on the real Azimuth tape, VICE loads the same bytes |
 
 ## 2. Browse and preview (VIEW)
 

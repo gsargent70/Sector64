@@ -109,6 +109,13 @@ fn no_panics_on_arbitrary_input() {
             let _ = parse_lbr(&buf);
             let _ = sector64::parse_p00(&buf);
             let _ = sector64::parse_cvt(&buf);
+            // ...and as a tape's pulses, through the KERNAL-format reader.
+            let mut tap = b"C64-TAPE-RAW\x01\0\0\0".to_vec();
+            tap.extend((buf.len() as u32).to_le_bytes());
+            tap.extend_from_slice(&buf);
+            if let Ok(t) = sector64::tap::parse_tap(&tap) {
+                let _ = sector64::tapdecode::tape_files(&t);
+            }
             let _ = sector64::inflate::inflate(&buf, 1 << 20);
             let _ = sector64::zip::parse_zip(&buf);
             // ...and behind a ZIP end record pointing at them, so the

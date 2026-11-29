@@ -56,6 +56,7 @@ pub fn read_archive(ext: &str, bytes: &[u8]) -> Option<Result<Archive>> {
         e if is_p00(e) => ("PC64 container", parse_p00(bytes).map(|f| stored(vec![f]))),
         "sid" => ("SID music file", sid_file(bytes)),
         "zip" => ("ZIP archive", zip_files(bytes)),
+        "tap" => ("TAP tape image", tap_files(bytes)),
         _ => return None,
     };
     Some(files.map(|files| Archive { label, files }))
@@ -108,6 +109,37 @@ fn member_kind(name: &str) -> &'static str {
     ];
     let ext = ext_of(name);
     KNOWN.iter().find(|k| **k == ext).copied().unwrap_or("")
+}
+
+/// The programs on a tape in the KERNAL's own format, and a last row
+/// saying so when much of it is in another (a turbo loader's).
+fn tap_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
+    let tap = crate::tap::parse_tap(bytes)?;
+    let found = crate::tapdecode::tape_files(&tap);
+    let mut files: Vec<ListedFile> = found
+        .files
+        .into_iter()
+        .map(|f| ListedFile {
+            name: f.name,
+            kind: if f.kind == 4 { "seq" } else { "prg" },
+            data: f.data.map_err(crate::Error::BadMember),
+            packed: None,
+        })
+        .collect();
+    // A few thousand stray pulses are just the gaps between blocks.
+    if found.other_pulses > 5000 {
+        files.push(ListedFile {
+            name: "(the rest of the tape)".into(),
+            kind: "",
+            data: Err(crate::Error::BadMember(
+                "it isn't in the C64's own tape format: most commercial tapes load the \
+                 rest with a faster loader of their own, which can't be read as files"
+                    .into(),
+            )),
+            packed: None,
+        });
+    }
+    Ok(files)
 }
 
 /// A ZIP's files, folders left out.

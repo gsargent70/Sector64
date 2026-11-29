@@ -6,11 +6,11 @@
 //! That is deliberately all it is — the *bit* encoding on a tape is defined by
 //! whichever loader wrote it. The KERNAL (ROM) loader has a known three-level
 //! scheme, but most commercial tapes use custom **turbo** loaders with their
-//! own pulse encodings, so there is no general way to recover files from a TAP
-//! (emulators play the pulses into an emulated datasette rather than decode
-//! them). This module therefore parses the container and decodes the pulse
-//! stream — the layer that is actually universal and checkable — and does not
-//! attempt file extraction.
+//! own pulse encodings, so there is no general way to recover every file from a
+//! TAP (emulators play the pulses into an emulated datasette rather than
+//! decode them). This module parses the container and decodes the pulse
+//! stream — the layer that is actually universal and checkable. Files in
+//! the KERNAL's own format are read from it by [`crate::tapdecode`].
 //!
 //! Every access is bounds-checked and the decode always advances, so no
 //! malformed input can panic or loop forever.

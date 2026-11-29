@@ -481,10 +481,18 @@ s64tap <file.tap>
 ```
 
 Prints the header and pulse-stream statistics of a Commodore **TAP**
-datasette image. A TAP records raw tape pulses rather than files, and the
-bit encoding is loader-specific (most commercial tapes use custom turbo
-loaders), so there is no general file extraction — this tool reports on
-the pulse stream only.
+datasette image, then each file on it in the C64's own (KERNAL) tape
+format: its name, BASIC or machine code, its addresses and size.
+
+```
+file:      "AZIMUTH" BASIC, $0801-$0C12, 1041 bytes
+```
+
+The other tools read a TAP's KERNAL-format files too: `s64ls game.tap`
+lists them, and `s64conv game.tap game.d64` puts them on a disk. Most
+commercial tapes load only a small first program that way and the rest
+with a faster "turbo" loader of their own; that part isn't in a format
+that can be read as files, and is listed as such.
 
 ```sh
 s64tap game.tap

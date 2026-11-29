@@ -81,6 +81,9 @@ Archives (read + extract):
     .lha  .lzh  .sfx   (LHA and self-extracting LHA)
     .lbr  (Library)
     .t64  (tape image)
+    .tap  (raw cassette: the programs in the C64's own tape
+           format; most commercial tapes load the rest with a
+           turbo loader of their own, which is listed as such)
     .lnx  (Lynx)
     .p00  (PC64 single-file container)
     .wr3  (Wraptor 3)
