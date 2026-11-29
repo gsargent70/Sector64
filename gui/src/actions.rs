@@ -370,6 +370,7 @@ impl App {
             Act::MoveEntry(down) => self.move_entry(down),
             Act::ToggleLock => self.toggle_lock(),
             Act::AddSeparator => self.add_separator(),
+            Act::AddBootMenu => self.add_boot_menu(),
             Act::CancelLoading => self.cancel_loading(),
             Act::Undelete(n) => {
                 let ft = match self.undelete_type {
@@ -1388,6 +1389,43 @@ impl App {
         });
         if at.is_some() {
             self.pane.selected = at;
+        }
+    }
+
+    /// Add a boot menu, called MENU, first on the disk.
+    pub(crate) fn add_boot_menu(&mut self) {
+        let Some(ed) = &self.pane.disk else { return };
+        let has_programs = ed.disk.directory().is_ok_and(|d| {
+            d.iter()
+                .any(|e| e.file_type == FileType::Prg && e.blocks > 0)
+        });
+        if !has_programs {
+            self.status = "Cannot add a boot menu: there are no programs on this disk".into();
+            return;
+        }
+        if ed.disk.find_entry("MENU").ok().flatten().is_some() {
+            self.status = "Cannot add a boot menu: there's already a file named \"MENU\" \
+                           (rename it first)"
+                .into();
+            return;
+        }
+        let listed = self.edit_disk(|d| {
+            let n = d.add_boot_menu("MENU")?;
+            let more = d
+                .directory()?
+                .iter()
+                .filter(|e| e.file_type == FileType::Prg)
+                .count()
+                .saturating_sub(1 + n);
+            let note = if more > 0 {
+                format!(" (the first {n}; {more} more aren't listed)")
+            } else {
+                String::new()
+            };
+            Ok((n, format!("Added a boot menu listing {n} program(s){note}")))
+        });
+        if listed.is_some() {
+            self.pane.selected = Some(0);
         }
     }
 

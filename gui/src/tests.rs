@@ -2535,3 +2535,29 @@ fn a_zip_of_several_lists_them_and_opens_one_on_double_click() {
     );
     assert_eq!(app.pane.opened_path.as_deref(), path.to_str());
 }
+
+#[test]
+fn add_boot_menu_puts_menu_first_and_says_what_it_lists() {
+    let mut app = app_with_disk();
+    app.apply(Act::AddBootMenu);
+    assert_eq!(
+        app.status,
+        "Cannot add a boot menu: there are no programs on this disk"
+    );
+    app.add("GAME".into(), &[1, 8, 0, 0]);
+    app.add("TOOL".into(), &[0, 0xC0, 0x60]);
+    app.apply(Act::AddBootMenu);
+    assert_eq!(app.status, "Added a boot menu listing 2 program(s)");
+    assert_eq!(app.pane.nodes[0].name, "MENU");
+    assert_eq!(app.pane.selected, Some(0));
+    let listing = basic_preview(app.pane.nodes[0].data.as_ref().unwrap(), None);
+    assert!(listing.contains("DATA \"GAME\",2049"), "{listing}");
+    app.apply(Act::AddBootMenu);
+    assert!(
+        app.status.contains("already a file named \"MENU\""),
+        "{}",
+        app.status
+    );
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.nodes[0].name, "GAME");
+}

@@ -302,6 +302,7 @@ s64write lock      <image> <entry>
 s64write unlock    <image> <entry>
 s64write move      <image> <entry> <position|last>
 s64write separator <image> [<after entry>]
+s64write menu      <image> [<name>]
 s64write deleted   <image>
 s64write undelete  <image> <scratched> [prg|seq|usr]
 s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
@@ -326,6 +327,10 @@ images can be edited too). Edits are written back to the same file.
 - `separator` adds a `----------------` line, a DEL entry of 0 blocks
   that owns no blocks: after `<after entry>`, or at the end. Rename it
   to change its text.
+- `menu` adds a boot menu (called `MENU` unless named), first on the
+  disk: a BASIC program that lists the disk's programs (up to 40) and
+  loads the one picked by number, with `RUN`, or `SYS` to its load address
+  for one that doesn't load where BASIC does.
 - `deleted` lists the scratched files the directory still remembers,
   numbered, with whether each can come back. `undelete` brings one back
   (`#N` from that list, or a name) as `prg` unless told otherwise, since

@@ -186,3 +186,15 @@ fn deleted_lists_scratched_files_and_undelete_brings_one_back() {
     assert_eq!(code, Some(1));
     assert!(text.contains("no scratched file named \"nope\""), "{text}");
 }
+
+#[test]
+fn menu_adds_a_boot_menu_first() {
+    let (img, i) = setup("menu");
+    assert!(ok(&["menu", &i]).contains("listing 3 program(s)"));
+    assert_eq!(names(&img)[0], "menu");
+    let (code, text) = w(&["menu", &i]);
+    assert_eq!(code, Some(1));
+    assert!(text.contains("already a file named \"MENU\""), "{text}");
+    assert!(ok(&["menu", &i, "start"]).contains("added \"start\""));
+    assert_eq!(&names(&img)[..2], ["start", "menu"]);
+}

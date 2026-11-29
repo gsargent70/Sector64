@@ -151,9 +151,9 @@ the right and the listing makes room for it:
              To, Add Files, Extract Selected, Extract All and
              Quit.
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
-             Move Down, Add Separator, Name Characters, Lock /
-             Unlock, Disk Name and ID, and Copy to Other Pane
-             (in dual view).
+             Move Down, Add Separator, Add Boot Menu, Name
+             Characters, Lock / Unlock, Disk Name and ID, and
+             Copy to Other Pane (in dual view).
     View     Preview (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
@@ -516,6 +516,15 @@ EDITING THE DIRECTORY
         no blocks on the disk, the usual way to divide a
         directory into sections. Rename it (F2) to change its
         text; delete it like a file.
+    Add Boot Menu
+        Add MENU, first on the disk (so LOAD"*",8,1 or an
+        autostart picks it): a BASIC program that lists the
+        disk's programs, numbered (two columns past 20, up to
+        40), and loads the one you type the number of. It types
+        LOAD"NAME",8,1 for you, then RUN, or SYS to the load
+        address for a program that doesn't load where BASIC
+        does, and loads from the drive it was loaded from.
+        Rename an existing MENU first; Undo takes it back off.
     Name Characters…
         Edit the selected name a character at a time, with every
         printable PETSCII character to click in, graphics

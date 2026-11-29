@@ -86,6 +86,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   ZIP reader (`src/zip.rs`) against **Python's `zlib`/`zipfile`**: every
   zlib strategy (default, filtered, Huffman-only, RLE, fixed) at levels 0,
   1, 6 and 9, and stored and deflated ZIPs. Skipped without `python3`.
+- `tests/vice_bootmenu.rs` runs a boot menu on a C64 in VICE's **`x64sc`**
+  (`-console -sounddev dummy -warp`, remote monitor on a port from the PID):
+  it waits for WHICH in screen RAM, pokes a number and RETURN into the
+  keyboard buffer ($0277/$C6), and waits for the picked program's output.
+  The monitor's first reply line follows the previous prompt on the same
+  line. Skipped without `x64sc`.
 - `arc_samples.rs`'s squeeze plaintext check needs `ARC_PLAINTEXT` pointing at
   the plaintext directory. **Not** the samples dir; that trips the
   `checked > 0` assert.

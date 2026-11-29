@@ -264,7 +264,8 @@ For the writable formats (`.d64/.d71/.d81` and CMD-native `.d2m`) it is also an
 **editor**: create a blank image (File > New > Disk Image…, Ctrl+N), add host
 files (File > Add Files…, several at once, or drag-and-drop; `.prg`/`.seq`/`.usr`
 and PC64 `.P00` files keep their type), rename, delete, reorder the directory
-(Alt+Up/Down), undelete scratched files, add separator lines, type PETSCII graphics into names (a
+(Alt+Up/Down), undelete scratched files, add a boot menu (a BASIC program
+that loads the program you pick), add separator lines, type PETSCII graphics into names (a
 character picker, for directory art), lock files, change the disk's name and ID,
 and Save / Save As. G64, 1581-partition D2Ms, and
 archives are read-only.

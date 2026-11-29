@@ -433,6 +433,16 @@ impl App {
                     }
                     if menu_entry(
                         ui,
+                        is_disk,
+                        entry(&ic.blank, "Add Boot Menu", ""),
+                        "add MENU, first on the disk: a BASIC program that lists the disk's \
+                         programs and loads the one you pick",
+                        disk_tip,
+                    ) {
+                        acts.push(Act::AddBootMenu);
+                    }
+                    if menu_entry(
+                        ui,
                         is_disk && has_sel,
                         entry(&ic.blank, "Name Characters…", ""),
                         "edit the selected name a character at a time, PETSCII graphics \
