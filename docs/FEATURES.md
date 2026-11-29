@@ -122,7 +122,7 @@ Checking and inspecting a disk's structure.
 | CLI-01 | Ten tools: s64ls, s64extract, s64write, s64val, s64pack, s64arc, s64lha, s64wr3, s64cvt, s64tap | L | Done v1.0.0 | see CLI.md |
 | CLI-02 | `s64extract --list` (BASIC listing) and `s64val --map` (block map) | S | Done v1.0.7 | |
 | CLI-03 | Compare two disks or archives from the command line | S | Done v1.0.10 | `s64cmp`; core `sector64::listing` reads any disk or archive |
-| CLI-04 | `--json` output for scripts | M | Idea | |
+| CLI-04 | `--json` output for scripts: `s64ls`, `s64val`, `s64cmp`, `s64find` | M | Done (unreleased, #69) | a small JSON writer in the CLI's `common` (the core stays dependency-free); exit statuses unchanged; tests read it back with a strict reader |
 | CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done v1.0.14 | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
 

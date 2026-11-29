@@ -17,17 +17,18 @@ use std::process::ExitCode;
 use sector64::compare::{compare, summarize, Item, Status};
 use sector64::listing::ListedFile;
 
-const USAGE: &str = "usage: s64cmp [--all] <left> <right>";
+const USAGE: &str = "usage: s64cmp [--all] [--json] <left> <right>";
 
 /// Couldn't compare: bad arguments, or a file that can't be read.
 const TROUBLE: u8 = 2;
 
 fn main() -> ExitCode {
-    let mut all = false;
+    let (mut all, mut json) = (false, false);
     let mut positional = Vec::new();
     for arg in std::env::args_os().skip(1) {
         match arg.to_str().filter(|a| a.starts_with("--")) {
             Some("--all") => all = true,
+            Some("--json") => json = true,
             Some(o) => {
                 eprintln!("s64cmp: unknown option {o}\n{USAGE}");
                 return ExitCode::from(TROUBLE);
@@ -51,28 +52,94 @@ fn main() -> ExitCode {
     }
     let (left, right) = (&sides[0], &sides[1]);
     let rows = compare(&items(left), &items(right));
-    for row in &rows {
-        if row.status == Status::Same && !all {
-            continue;
-        }
-        let l = row.left.map(|i| &left[i]);
-        let r = row.right.map(|i| &right[i]);
-        let quoted = format!("\"{}\"", row.name);
-        outln!(
-            "{} {quoted:<18} {:>8} {:>8}  {}",
-            row.status.mark(),
-            size(l),
-            size(r),
-            row.status.describe([l.map(|f| f.kind), r.map(|f| f.kind)])
-        );
-    }
     let summary = summarize(&rows);
-    outln!("{summary}");
+    if json {
+        outln!("{}", json_report(&rows, left, right, &summary).render());
+    } else {
+        for row in &rows {
+            if row.status == Status::Same && !all {
+                continue;
+            }
+            let l = row.left.map(|i| &left[i]);
+            let r = row.right.map(|i| &right[i]);
+            let quoted = format!("\"{}\"", row.name);
+            outln!(
+                "{} {quoted:<18} {:>8} {:>8}  {}",
+                row.status.mark(),
+                size(l),
+                size(r),
+                row.status.describe([l.map(|f| f.kind), r.map(|f| f.kind)])
+            );
+        }
+        outln!("{summary}");
+    }
     if summary.identical() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// The comparison as JSON: every row (same ones too), with each side's type
+/// and size, and the counts.
+fn json_report(
+    rows: &[sector64::compare::Row],
+    left: &[ListedFile],
+    right: &[ListedFile],
+    summary: &sector64::compare::Summary,
+) -> common::Json {
+    use common::Json;
+    let side = |f: Option<&ListedFile>| {
+        Json::opt(f, |f| {
+            Json::Obj(vec![
+                ("type", Json::str(f.kind)),
+                (
+                    "size",
+                    Json::opt(f.data.as_ref().ok(), |d| Json::num(d.len())),
+                ),
+            ])
+        })
+    };
+    let files = rows
+        .iter()
+        .map(|row| {
+            let (l, r) = (row.left.map(|i| &left[i]), row.right.map(|i| &right[i]));
+            let (status, type_differs, first) = match &row.status {
+                Status::Same => ("same", false, None),
+                Status::Differs(d) => ("differs", d.kind, d.first),
+                Status::Unreadable => ("unreadable", false, None),
+                Status::OnlyLeft => ("only_left", false, None),
+                Status::OnlyRight => ("only_right", false, None),
+            };
+            Json::Obj(vec![
+                ("name", Json::str(&row.name)),
+                ("status", Json::str(status)),
+                ("left", side(l)),
+                ("right", side(r)),
+                ("type_differs", Json::Bool(type_differs)),
+                ("first_difference", Json::opt(first, Json::num)),
+                (
+                    "description",
+                    Json::str(row.status.describe([l.map(|f| f.kind), r.map(|f| f.kind)])),
+                ),
+            ])
+        })
+        .collect();
+    Json::Obj(vec![
+        ("identical", Json::Bool(summary.identical())),
+        (
+            "counts",
+            Json::Obj(vec![
+                ("same", Json::num(summary.same)),
+                ("differ", Json::num(summary.differ)),
+                ("unreadable", Json::num(summary.unreadable)),
+                ("only_left", Json::num(summary.only_left)),
+                ("only_right", Json::num(summary.only_right)),
+            ]),
+        ),
+        ("summary", Json::str(summary.to_string())),
+        ("files", Json::Arr(files)),
+    ])
 }
 
 fn items(files: &[ListedFile]) -> Vec<Item<'_>> {

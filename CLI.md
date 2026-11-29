@@ -41,6 +41,15 @@ The examples below use the bare command name as if the tools are on your
   failure. (`s64cmp` uses `1` for "they differ" and `2` for any failure.)
 - **CBM names** are matched case-insensitively against the name as shown
   in the directory listing.
+- **JSON**: `s64ls`, `s64val`, `s64cmp` and `s64find` take `--json` to
+  print their results as one JSON document (indented, UTF-8) instead of
+  text, for scripts. The exit status is the same as without it. Keys are
+  listed with each tool; a value that isn't known is `null`.
+
+```sh
+s64ls --json games.d64 | jq -r '.files[] | select(.type == "prg") | .name'
+s64val --json suspect.d64 | jq '.used_but_free | length'
+```
 
 ---
 
@@ -49,7 +58,7 @@ The examples below use the bare command name as if the tools are on your
 ### `s64ls` — list a disk directory
 
 ```
-s64ls <image.d64>
+s64ls [--json] <image>
 ```
 
 Prints the directory of a disk image in the classic Commodore layout
@@ -59,6 +68,12 @@ blocks-free line).
 ```sh
 s64ls games.d64
 ```
+
+With `--json`: `name`, `id`, `dos_type`, `blocks_free` (`null` where the
+format keeps no count), and `files`, each with `index` (from 1, directory
+order), `name`, `name_hex` (the 16 raw name bytes, so PETSCII survives
+exactly), `type`, `blocks`, `closed`, `locked`, `track` and `sector` (its
+first block), and `size` in bytes (`null` if it can't be read).
 
 ### `s64extract` — extract one file to stdout
 
@@ -90,7 +105,7 @@ s64extract --list games.d64 menu
 ### `s64val` — validate a disk against its BAM
 
 ```
-s64val [--map] <image>
+s64val [--map | --json] <image>
 ```
 
 Walks every file's block chain and compares it to the Block Availability
@@ -128,6 +143,9 @@ follows broken chains as far as they go and lists the faults at the end.
 It exits non-zero only when a block is in conflict or a chain is broken.
 It works on every disk image, G64 and D2M included.
 
+With `--json` (not with `--map`): `clean`, `blocks_used`, `blocks_free`,
+and `cross_linked` and `used_but_free` as lists of `{track, sector}`.
+
 ### `s64basic` — turn BASIC text into a program
 
 ```
@@ -160,7 +178,7 @@ program isn't in its listing, so it's lost on the way round.
 ### `s64cmp` — compare two disks or archives
 
 ```
-s64cmp [--all] <left> <right>
+s64cmp [--all] [--json] <left> <right>
 ```
 
 Compares the files in two disk images or archives, in any combination (a
@@ -191,10 +209,18 @@ arguments, a missing file, or a format it doesn't know).
 s64cmp original.d64 copy.d64 && echo "good copy"
 ```
 
+With `--json`, every file is listed (the same ones too): `identical`,
+`counts` (`same`, `differ`, `unreadable`, `only_left`, `only_right`),
+`summary` (the text line), and `files`, each with `name`, `status`
+(`same`, `differs`, `unreadable`, `only_left` or `only_right`), `left` and
+`right` (`{type, size}`, or `null` when it's on one side only),
+`type_differs`, `first_difference` (a byte offset, or `null`) and
+`description`.
+
 ### `s64find` — search disks and archives for text or bytes
 
 ```
-s64find [--hex] [-l] [--max N] <pattern> <disk or archive>...
+s64find [--hex] [-l] [--max N] [--json] <pattern> <disk or archive>...
 ```
 
 Looks inside every file of each disk image or archive given. Text
@@ -220,6 +246,11 @@ games.d64: "GREETINGS"        prg  1 match at $0208; first in track 1, sector 2,
 The exit status is like `grep`'s: `0` when something matched, `1` when
 nothing did, `2` on an error (a bad pattern, or an input it couldn't
 read).
+
+With `--json`: `pattern`, `hex`, and `files`, each with `input`, `name`,
+`type`, `in_name`, `matches` (the total), `offsets` (the first `--max`) and
+`first_block` (`{track, sector, byte}` on a disk, else `null`). `-l` makes
+no difference to it.
 
 ### `s64conv` — convert a disk or archive to another format
 
@@ -426,7 +457,7 @@ s64tap game.tap
 
 | Command      | Purpose                                   | Writes to    |
 |--------------|-------------------------------------------|--------------|
-| `s64ls`      | List a disk directory                     | stdout       |
+| `s64ls`      | List a disk directory (or `--json`)       | stdout       |
 | `s64extract` | Extract one file (or list it as BASIC)    | stdout       |
 | `s64val`     | Validate a disk, or draw its block map    | stdout + exit|
 | `s64cmp`     | Compare two disks or archives             | stdout + exit|

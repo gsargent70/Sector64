@@ -18,14 +18,15 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
-const USAGE: &str = "usage: s64val [--map] <image>";
+const USAGE: &str = "usage: s64val [--map | --json] <image>";
 
 fn main() -> ExitCode {
-    let mut map = false;
+    let (mut map, mut json) = (false, false);
     let mut path = None;
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--map") => map = true,
+            Some("--json") => json = true,
             Some(a) if a.starts_with("--") => {
                 eprintln!("s64val: unknown option {a}\n{USAGE}");
                 return ExitCode::from(2);
@@ -41,6 +42,10 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
+    if map && json {
+        eprintln!("s64val: --map draws a picture; it has no JSON form\n{USAGE}");
+        return ExitCode::from(2);
+    }
 
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
@@ -69,6 +74,32 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    if json {
+        use common::Json;
+        let blocks = |list: &[(u8, u8)]| {
+            Json::Arr(
+                list.iter()
+                    .map(|&(t, s)| {
+                        Json::Obj(vec![("track", Json::num(t)), ("sector", Json::num(s))])
+                    })
+                    .collect(),
+            )
+        };
+        let out = Json::Obj(vec![
+            ("clean", Json::Bool(report.is_clean())),
+            ("blocks_used", Json::num(report.blocks_used)),
+            ("blocks_free", Json::num(report.blocks_free)),
+            ("cross_linked", blocks(&report.cross_linked)),
+            ("used_but_free", blocks(&report.used_but_free)),
+        ]);
+        outln!("{}", out.render());
+        return if report.is_clean() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
 
     outln!(
         "{} blocks used by files, {} free in BAM",
