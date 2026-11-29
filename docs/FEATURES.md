@@ -58,7 +58,7 @@ ends).
 | FMT-10 | TAP datasette images | M | Done v1.0.0 | |
 | FMT-11 | Write T64, LNX, LBR and P00 archives | M | Done v1.0.0 | |
 | FMT-12 | Write to D64/D71/D81 and CMD-native D2M | L | Done v1.0.0 | DNP BAM bit-order fix in v1.0.6 |
-| FMT-13 | Format conversion in one step (e.g. D64 → D81, archive or T64 → disk) | M | Done (unreleased, #62) | core `sector64::convert` (`convert_disk`, `convert_files`); CLI `s64conv` (13th tool); GUI File > Convert To; disk to disk keeps names, locks, separators, name and ID; a T64 stores every file as PRG (c1541's `tape` reads them so), so it notes SEQ/USR; REL and GEOS skipped with the reason (EDIT-08) |
+| FMT-13 | Format conversion in one step (e.g. D64 → D81, archive or T64 → disk) | M | Done v1.0.14 | core `sector64::convert` (`convert_disk`, `convert_files`); CLI `s64conv` (13th tool); GUI File > Convert To; disk to disk keeps names, locks, separators, name and ID; a T64 stores every file as PRG (c1541's `tape` reads them so), so it notes SEQ/USR; REL and GEOS skipped with the reason (EDIT-08) |
 
 ## 2. Browse and preview (VIEW)
 
@@ -74,9 +74,9 @@ Seeing inside files without extracting them.
 | VIEW-06 | DIS: 6502 disassembly, starting at the SYS target | M | Done v1.0.8 | all 256 opcodes checked against VICE |
 | VIEW-07 | PIC: Koala, Art Studio, Advanced Art Studio, Doodle! | M | Done v1.0.8 | pixel-checked against VICE |
 | VIEW-08 | geoPaint pictures in PIC | L | Idea | needs a GEOS geoPaint decoder first |
-| VIEW-09 | SID music info: title, author, release, load/init/play addresses, songs | S | Done (unreleased, #66) | core `sector64::sid` (PSID/RSID v1-4, from the published format); GUI SID preview mode; DIS starts at a SID's init; a `.sid` opens as a one-tune listing (so s64find/s64cmp/s64conv read it too) |
+| VIEW-09 | SID music info: title, author, release, load/init/play addresses, songs | S | Done v1.0.14 | core `sector64::sid` (PSID/RSID v1-4, from the published format); GUI SID preview mode; DIS starts at a SID's init; a `.sid` opens as a one-tune listing (so s64find/s64cmp/s64conv read it too) |
 | VIEW-10 | Search by name across a listing, or inside files for text or hex bytes | M | Done v1.0.12 | core `sector64::search`; GUI Find window (Ctrl+F) shows matches in the hex preview or the Sector Editor |
-| VIEW-11 | Play a SID tune: Run in VICE (Ctrl+R) starts a selected SID tune in VICE's `vsid` player | S | Done (unreleased, #67) | a .sid, or a PSID/RSID on a disk or in an archive; the parser is now checked against vsid (tests/vsid_sid.rs) |
+| VIEW-11 | Play a SID tune: Run in VICE (Ctrl+R) starts a selected SID tune in VICE's `vsid` player | S | Done v1.0.14 | a .sid, or a PSID/RSID on a disk or in an archive; the parser is now checked against vsid (tests/vsid_sid.rs) |
 
 ## 3. Editing (EDIT)
 
@@ -90,7 +90,7 @@ Changing disks and building archives.
 | EDIT-04 | Copy files between two disks (Copy window) | M | Done v1.0.7 | exact names, types, lock flags; the window was retired in APP-15 for Dual Panes |
 | EDIT-05 | Copy across panes with F5 | S | Done v1.0.9 | |
 | EDIT-06 | BASIC text → runnable PRG (V2, 7.0, Simons'), the reverse of VIEW-03/04 | L | Done v1.0.10 | core `sector64::tokenize`, `s64basic`, GUI BASIC editor; checked against petcat and the C64/C128 ROMs |
-| EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done (unreleased, #61) | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
+| EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done v1.0.14 | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
 | EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Idea | both are skipped today |
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
 
@@ -105,7 +105,7 @@ Checking and inspecting a disk's structure.
 | DISK-03 | Compare Panes: same / differs (first byte) / only on one side | M | Done v1.0.9 | core `sector64::compare` |
 | DISK-04 | Validate **and repair**: rebuild the BAM, free orphaned blocks, drop broken entries, with undo | L | Done v1.0.10 | core `sector64::repair`; also ends broken chains and splits cross-linked files; BAM checked against `c1541 -validate` |
 | DISK-05 | Sector editor: view/edit any track and sector in hex, jump from the disk map, follow chains | L | Done v1.0.12 | GUI; Write is one undo step; read-only disks view only |
-| DISK-08 | Sector editor: type text into the PETSCII column, and search the whole disk for text or bytes | M | Done (unreleased, #65) | click the text column to type characters (C64 upper-case set); Find (TEXT/HEX with ??) goes block by block from the cursor, across block boundaries, wraps, highlights the match; Back returns |
+| DISK-08 | Sector editor: type text into the PETSCII column, and search the whole disk for text or bytes | M | Done v1.0.14 | click the text column to type characters (C64 upper-case set); Find (TEXT/HEX with ??) goes block by block from the cursor, across block boundaries, wraps, highlights the match; Back returns |
 | DISK-06 | Compare window: "Copy missing files" button that copies everything that's only on one side across | S | Done v1.0.10 | either direction; follow-up to DISK-03 |
 
 ## 5. Working with other tools (TOOL)
@@ -123,8 +123,8 @@ Checking and inspecting a disk's structure.
 | CLI-02 | `s64extract --list` (BASIC listing) and `s64val --map` (block map) | S | Done v1.0.7 | |
 | CLI-03 | Compare two disks or archives from the command line | S | Done v1.0.10 | `s64cmp`; core `sector64::listing` reads any disk or archive |
 | CLI-04 | `--json` output for scripts | M | Idea | |
-| CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done (unreleased, #63) | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
-| CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done (unreleased, #64) | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
+| CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done v1.0.14 | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
+| CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
 
 ## 7. GUI and app (APP)
 
@@ -151,8 +151,8 @@ Checking and inspecting a disk's structure.
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Now:** EDIT-07 (#61), FMT-13 (#62), CLI-07 (#63), CLI-06 (#64).
-2. **Next:** VIEW-09 (#66), VIEW-11 (#67), then release v1.0.14.
+1. **Now:** pick from the inbox: EDIT-11 (PETSCII art names), EDIT-08 (REL/GEOS copy), CLI-04 (`--json`).
+2. **Next:** FMT-14 (CMD subdirectories), VIEW-08 (geoPaint).
 
 ## Done by release
 
@@ -168,3 +168,4 @@ the rows above give each feature's first release.
 - **v1.0.11:** APP-09
 - **v1.0.12:** DISK-05, VIEW-10, APP-13
 - **v1.0.13:** EDIT-10, APP-14, APP-15, APP-16, APP-17, APP-18, APP-19
+- **v1.0.14:** EDIT-07, FMT-13, CLI-07, CLI-06, DISK-08, VIEW-09, VIEW-11
