@@ -143,16 +143,15 @@ job with those failure modes designed out:
   reads back a file this crate added to a real D2M (and every file already
   there is unchanged), and a file it adds validates clean here.
 
-- **TAP** (`parse_tap` → `TapImage`, `s64tap`): the raw datasette pulse stream.
-  A TAP records the length of every tape pulse in clock cycles, nothing more —
-  the *bit* encoding is defined by whichever loader wrote the tape, and most
-  commercial tapes use custom turbo loaders, so there is no general way to
-  recover files (emulators replay the pulses rather than decode them). This
-  parses the header (version 0/1/2, platform, video) and decodes the pulse
-  stream, handling the non-zero `×8` form and the version-1/2 24-bit overflow
-  escape. Validated against a real tape (Azimuth 3000): the decode tiles the
-  declared data exactly (588144 pulses, ~236 s). File extraction is out of
-  scope by nature of the format.
+- **TAP** (`parse_tap` → `TapImage`, `tapdecode::tape_files`, `s64tap`): the raw
+  datasette pulse stream, version 0/1/2, and the files on it in the C64's own
+  (KERNAL) tape format: pulses classified short/medium/long against each
+  block's leader, bytes from their bit pairs and check bit, blocks from their
+  countdown and checksum, each read from whichever of its two copies is good,
+  and header plus data paired into PRGs. Checked on a real tape (Azimuth 3000):
+  the checksums pass, and VICE loading the tape gives the same bytes. Most
+  commercial tapes load the rest with a turbo loader of their own, which is
+  reported, not guessed at.
 
 - **GEOS CVT** (`parse_cvt` → `CvtInfo`, `s64cvt`): the ConVerT container that
   linearises a GEOS file (its INFO block plus a sequential or **VLIR** payload)
@@ -390,7 +389,8 @@ against a real disk.
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |
 | `src/tap.rs`       | TAP datasette pulse-stream decode |
-| `src/bin/s64tap.rs` | CLI: summarise a TAP tape image |
+| `src/tapdecode.rs` | the C64's own tape format: the files on a TAP |
+| `src/bin/s64tap.rs` | CLI: summarise a TAP tape image and list its files |
 | `src/wr3.rs`       | Wraptor-3 archive container walk + LZ decompressor |
 | `src/bin/s64wr3.rs` | CLI: list / extract a Wraptor-3 archive |
 | `src/petscii.rs`   | minimal PETSCII→UTF-8 for display |
