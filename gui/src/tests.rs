@@ -1149,9 +1149,16 @@ fn disk_map_is_rebuilt_after_edits_and_covers_read_only_disks() {
         .expect("read-only disk is mapped")
         .block_map();
     assert_eq!(map.files[0].name, "HELLO");
-    // Opening a plain archive leaves nothing to map.
-    app.pane.archive = Some(Vec::new());
+    // A file that can't be opened leaves the pane as it was.
     app.open(&dir.join("missing.d64"));
+    assert!(
+        app.status.starts_with("Error: cannot read"),
+        "{}",
+        app.status
+    );
+    assert!(app.pane.map_disk().is_some() && app.pane.read_only_disk);
+    // Starting a new archive leaves nothing to map.
+    app.apply(Act::NewArchive);
     assert!(app.pane.map_disk().is_none());
 }
 
@@ -2223,4 +2230,128 @@ fn the_name_characters_dialog_types_into_a_name_and_writes_it() {
     assert!(app.name_edit.is_none());
     let disk = &app.pane.disk.as_ref().unwrap().disk;
     assert_eq!(disk.directory().unwrap()[0].name, "----------------");
+}
+
+/// Run frames until a background load has finished (or 5 seconds pass).
+fn finish_loading(app: &mut App) {
+    let ctx = egui::Context::default();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while app.loading.is_some() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the load never finished"
+        );
+        let _ = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_file_opens_in_the_background_and_lands_in_its_pane() {
+    let dir = scratch("bgload");
+    let path = dir.join("game.d64");
+    std::fs::write(&path, sample_d64()).unwrap();
+
+    // The byte counter follows the read.
+    let n = std::sync::atomic::AtomicU64::new(0);
+    assert_eq!(read_counted(&path, &n).unwrap().len(), 174848);
+    assert_eq!(n.load(std::sync::atomic::Ordering::Relaxed), 174848);
+
+    // Open Recent opens in the background, then the pane has it.
+    let mut app = App::default();
+    app.apply(Act::OpenRecent(path.clone()));
+    assert!(app.loading.is_some(), "{}", app.status);
+    assert!(app.status.starts_with("Loading game.d64"), "{}", app.status);
+    finish_loading(&mut app);
+    assert!(app.pane.disk.is_some(), "{}", app.status);
+    assert!(app.status.ends_with("item(s) loaded"), "{}", app.status);
+    assert_eq!(app.recent.first().map(String::as_str), path.to_str());
+
+    // In dual view, switching panes while it loads doesn't move it.
+    let mut app = App {
+        dual: true,
+        ..Default::default()
+    };
+    app.start_open(path.clone(), Some("(note)".into()));
+    app.apply(Act::FocusOther);
+    finish_loading(&mut app);
+    assert!(
+        app.pane.disk.is_none(),
+        "the focused (right) pane is untouched"
+    );
+    assert!(
+        app.back.disk.is_some(),
+        "the left pane, which asked, has it"
+    );
+    assert!(app.status.ends_with("(note)"), "{}", app.status);
+
+    // Cancel: the pane stays as it was, even when the thread finishes.
+    let mut app = app_with_disk();
+    app.add("KEEP".into(), &[1, 8, 0]);
+    app.pane.disk.as_mut().unwrap().dirty = false;
+    app.start_open(path, None);
+    app.apply(Act::CancelLoading);
+    assert!(app.loading.is_none());
+    assert_eq!(app.status, "Stopped opening game.d64");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    assert_eq!(app.pane.nodes[0].name, "KEEP");
+}
+
+#[test]
+fn a_slow_load_covers_the_window_with_its_progress() {
+    assert_eq!(
+        loading_progress(512 * 1024, 2 * 1024 * 1024),
+        (0.25, "Reading 0.5 of 2.0 MB".to_string())
+    );
+    assert_eq!(loading_progress(10, 10).1, "Decoding…");
+    // A load that has been running a while and is half read (its thread
+    // never answers here).
+    let (_tx, rx) = std::sync::mpsc::channel();
+    let read = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(1024 * 1024));
+    let mut app = app_with_disk();
+    app.loading = Some(Loading {
+        path: PathBuf::from("/far/away/huge.d2m"),
+        rx,
+        read,
+        size: 2 * 1024 * 1024,
+        started: std::time::Instant::now() - std::time::Duration::from_secs(1),
+        right: false,
+        note: None,
+    });
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    let mut out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    for _ in 0..2 {
+        out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    }
+    let texts = drawn_texts(&out);
+    for want in ["OPENING", "huge.d2m", "Reading 1.0 of 2.0 MB", "Cancel"] {
+        let (_, rect) = texts
+            .iter()
+            .find(|(t, _)| t == want)
+            .unwrap_or_else(|| panic!("{want:?} isn't drawn"));
+        assert!(rect.height() < 30.0, "{want:?} wraps: {rect:?}");
+    }
+    // Single-key shortcuts wait: Delete doesn't scratch anything.
+    app.add("STAYS".into(), &[1, 8, 0]);
+    app.pane.selected = Some(0);
+    let del = egui::Event::Key {
+        key: egui::Key::Delete,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![del],
+            ..Default::default()
+        },
+        |ctx| app.frame_ui(ctx),
+    );
+    assert_eq!(app.pane.nodes.len(), 1);
+    app.apply(Act::CancelLoading);
+    assert!(app.loading.is_none());
 }

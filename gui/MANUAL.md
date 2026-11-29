@@ -192,6 +192,13 @@ opened and the rest are ignored.
 On Linux, drag-and-drop works only when Sector64 runs on X11; see
 "Drag-and-drop on Linux (Wayland)" in section 19.
 
+Files open in the background. A big image or archive, or one on
+a slow or network drive, shows an OPENING window over the rest
+with how much has been read, then "Decoding…" while it's
+unpacked; Cancel stops waiting and leaves the pane as it was. (A
+quick open never shows it.) If a file can't be opened, the pane
+keeps what it had and the status line says why.
+
 When a file opens, the first entry is selected automatically, so
 if you turn the preview pane on it has something to show at once.
 The folder the file came from is suggested as the output folder

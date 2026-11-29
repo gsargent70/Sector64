@@ -136,7 +136,7 @@ Checking and inspecting a disk's structure.
 | APP-04 | Open Recent and a recent-files start screen | S | Done v1.0.5 | |
 | APP-05 | File / Disk / Preview / Help menus with shortcut hints; disk logo | S | Done v1.0.8 | |
 | APP-06 | Dual-pane view: two disks side by side, Tab to switch | M | Done v1.0.9 | |
-| APP-07 | Background loading with a progress bar | M | Idea | |
+| APP-07 | Background loading with a progress bar | M | Done (unreleased, #71) | Open, Open Recent, drops and the unsaved-changes prompt read and decode on a thread; an OPENING overlay (after 150 ms) shows bytes read, then Decoding, with Cancel; the result goes to the pane that asked; a failed open now keeps the pane |
 | APP-08 | Grow the window to fit the preview or long names | S | Idea | |
 | APP-09 | macOS build: universal, unsigned Sector64.app and CLI tools in a zip | M | Done v1.0.11 | CI builds, tests and starts it; v1.0.11 (Intel) tried by hand on macOS 14, incl. Run in VICE: all worked; Apple Silicon not tried by hand |
 | APP-14 | Menus regrouped as File / Edit / View / Tools / Help; Quit, Select All (Ctrl+A), Preview (Ctrl+P), F1, Help pages for shortcuts and About | S | Done v1.0.13 | from the 2026-11 review: File held 19 items |

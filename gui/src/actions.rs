@@ -53,7 +53,88 @@ impl App {
         app
     }
 
+    /// Open `path` in this pane now, on this thread.
     pub(crate) fn open(&mut self, path: &Path) {
+        let opened = open_path(path);
+        self.finish_open(path, opened);
+    }
+
+    /// Open `path` in this pane in the background: read and decode it on
+    /// another thread while the window shows its progress, and put it in
+    /// the pane when it's done (`poll_loading`). Opening another file first
+    /// drops this one.
+    pub(crate) fn start_open(&mut self, path: PathBuf, note: Option<String>) {
+        let read = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (p, counter) = (path.clone(), read.clone());
+        std::thread::spawn(move || {
+            // The receiver may be gone (cancelled); then nobody's waiting.
+            let _ = tx.send(open_path_counted(&p, &counter));
+        });
+        let shown = path
+            .file_name()
+            .unwrap_or(path.as_os_str())
+            .to_string_lossy();
+        self.status = format!("Loading {shown}…");
+        self.loading = Some(Loading {
+            path,
+            rx,
+            read,
+            size,
+            started: std::time::Instant::now(),
+            right: self.focus_right,
+            note,
+        });
+    }
+
+    /// Put a finished background load in the pane it was meant for. Returns
+    /// whether a load is still running.
+    pub(crate) fn poll_loading(&mut self) -> bool {
+        let Some(l) = &self.loading else {
+            return false;
+        };
+        let opened = match l.rx.try_recv() {
+            Ok(r) => r,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                Err("the loader stopped before it finished".to_string())
+            }
+        };
+        let l = self.loading.take().expect("checked above");
+        // In dual view the focus may have moved to the other pane meanwhile.
+        let swap = self.dual && self.focus_right != l.right;
+        if swap {
+            std::mem::swap(&mut self.pane, &mut self.back);
+        }
+        self.finish_open(&l.path, opened);
+        if let Some(note) = l.note.filter(|_| !self.status.starts_with("Error")) {
+            self.status = format!("{} {note}", self.status);
+        }
+        if swap {
+            std::mem::swap(&mut self.pane, &mut self.back);
+        }
+        false
+    }
+
+    /// Stop waiting for a background load; the pane stays as it was.
+    pub(crate) fn cancel_loading(&mut self) {
+        if let Some(l) = self.loading.take() {
+            let shown = l
+                .path
+                .file_name()
+                .unwrap_or(l.path.as_os_str())
+                .to_string_lossy();
+            self.status = format!("Stopped opening {shown}");
+        }
+    }
+
+    /// Put an opened (or failed) file in this pane.
+    pub(crate) fn finish_open(&mut self, path: &Path, opened: Result<Opened, String>) {
+        if let Err(e) = opened {
+            self.status = format!("Error: {e}");
+            return;
+        }
         self.pane.clear_history();
         self.sector.source.clear();
         self.pane.nodes.clear();
@@ -66,7 +147,7 @@ impl App {
         self.pane.title.clear();
         self.pane.forget_derived();
         self.validation.clear();
-        match open_path(path) {
+        match opened {
             Ok(Opened::Disk(disk)) => {
                 self.pane.disk = Some(EditDisk {
                     disk,
@@ -119,7 +200,7 @@ impl App {
                     if self.pane.is_dirty() {
                         self.confirm = Some(Confirm::OpenFile(p));
                     } else {
-                        self.open(&p);
+                        self.start_open(p, None);
                     }
                 }
             }
@@ -170,13 +251,10 @@ impl App {
                 self.confirm = Some(Confirm::OpenFile(p))
             }
             Act::OpenDropped(p, ignored) => {
-                self.open(&p);
-                if ignored > 0 && !self.status.starts_with("Error") {
-                    self.status = format!(
-                        "{} (opened the first dropped file; {ignored} other(s) ignored)",
-                        self.status
-                    );
-                }
+                let note = (ignored > 0).then(|| {
+                    format!("(opened the first dropped file; {ignored} other(s) ignored)")
+                });
+                self.start_open(p, note);
             }
             Act::OpenRecent(p) => {
                 if !p.exists() {
@@ -189,7 +267,7 @@ impl App {
                 } else if self.pane.is_dirty() {
                     self.confirm = Some(Confirm::OpenFile(p));
                 } else {
-                    self.open(&p);
+                    self.start_open(p, None);
                 }
             }
             Act::FocusOther => {
@@ -257,6 +335,7 @@ impl App {
             Act::MoveEntry(down) => self.move_entry(down),
             Act::ToggleLock => self.toggle_lock(),
             Act::AddSeparator => self.add_separator(),
+            Act::CancelLoading => self.cancel_loading(),
             Act::OpenDiskName => {
                 if let Some(h) = self.pane.disk.as_ref().and_then(|e| e.disk.header().ok()) {
                     self.disk_name = h.name;

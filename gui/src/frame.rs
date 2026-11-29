@@ -7,6 +7,11 @@ impl App {
     /// tests can run it on a bare context.
     pub(crate) fn frame_ui(&mut self, ctx: &egui::Context) {
         let mut acts: Vec<Act> = Vec::new();
+        // A file opening in the background: take it if it's ready, else look
+        // again shortly (the loader thread can't wake the window itself).
+        if self.poll_loading() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(30));
+        }
         if self.icons.is_none() {
             self.icons = Some(Icons::load(ctx));
         }
@@ -1388,7 +1393,7 @@ impl App {
             });
             match action {
                 Some(0) => match self.confirm.take() {
-                    Some(Confirm::OpenFile(p)) => self.open(&p),
+                    Some(Confirm::OpenFile(p)) => self.start_open(p, None),
                     Some(Confirm::NewDisk) => self.create_disk(),
                     Some(Confirm::NewArchive) => self.new_archive(),
                     Some(Confirm::Quit) => {
@@ -1417,7 +1422,7 @@ impl App {
                     let unsaved = self.pane.is_dirty() || quitting && self.back.is_dirty();
                     if !unsaved {
                         match self.confirm.take() {
-                            Some(Confirm::OpenFile(p)) => self.open(&p),
+                            Some(Confirm::OpenFile(p)) => self.start_open(p, None),
                             Some(Confirm::NewDisk) => self.create_disk(),
                             Some(Confirm::NewArchive) => self.new_archive(),
                             Some(Confirm::Quit) => {
@@ -1460,8 +1465,9 @@ impl App {
 
         // Keyboard shortcuts. Single-key actions are suppressed while a text
         // field has focus; Ctrl combos always apply.
-        // The Name Characters dialog has the keyboard while it's open.
-        let typing = ctx.wants_keyboard_input() || name_edit.is_some();
+        // Single keys wait while the Name Characters dialog has the
+        // keyboard, or while a file is opening.
+        let typing = ctx.wants_keyboard_input() || name_edit.is_some() || self.loading.is_some();
         let n = self.pane.nodes.len();
         let sel_name = sel_now
             .and_then(|s| self.pane.nodes.get(s))
@@ -1586,6 +1592,16 @@ impl App {
                 }
             }
         });
+
+        // A file opening in the background: after a moment (so quick opens
+        // don't flash), cover the window with its progress and a Cancel, so
+        // nothing is changed under it.
+        if let Some(l) = &self.loading {
+            let shown = l.started.elapsed() >= std::time::Duration::from_millis(150);
+            if shown && loading_ui(ctx, l) {
+                acts.push(Act::CancelLoading);
+            }
+        }
 
         // Write edited strings back, then apply actions.
         self.pane.filter = filter;
