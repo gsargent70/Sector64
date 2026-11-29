@@ -336,6 +336,21 @@ impl App {
             Act::ToggleLock => self.toggle_lock(),
             Act::AddSeparator => self.add_separator(),
             Act::CancelLoading => self.cancel_loading(),
+            Act::Undelete(n) => {
+                let ft = match self.undelete_type {
+                    1 => FileType::Seq,
+                    2 => FileType::Usr,
+                    _ => FileType::Prg,
+                };
+                let name = self
+                    .pane
+                    .disk
+                    .as_ref()
+                    .and_then(|e| e.disk.scratched().ok()?.get(n).map(|s| s.name.clone()))
+                    .unwrap_or_default();
+                let done = format!("Undeleted \"{name}\" as {}", ft.mnemonic().to_uppercase());
+                self.edit_disk(|d| d.undelete(n, ft).map(|()| ((), done)));
+            }
             Act::OpenDiskName => {
                 if let Some(h) = self.pane.disk.as_ref().and_then(|e| e.disk.header().ok()) {
                     self.disk_name = h.name;

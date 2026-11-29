@@ -1002,3 +1002,64 @@ pub(crate) fn compare_ui(
                 });
         });
 }
+
+/// The Undelete window: each scratched file with its blocks and whether it
+/// can come back, the type to give it, and an Undelete button for each one
+/// that can.
+pub(crate) fn undelete_ui(
+    ui: &mut egui::Ui,
+    found: &[sector64::undelete::Scratched],
+    file_type: &mut usize,
+    acts: &mut Vec<Act>,
+    close: &mut bool,
+) {
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    if found.is_empty() {
+        ui.label("The directory remembers no scratched files.");
+    } else {
+        ui.label(
+            egui::RichText::new(
+                "Scratching a file frees its blocks but leaves its name in the directory. \
+                 Until something is written over those blocks, it can come back.",
+            )
+            .color(c64::TEXT_DIM),
+        );
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            ui.label("Undelete as");
+            for (i, t) in ["PRG", "SEQ", "USR"].iter().enumerate() {
+                ui.selectable_value(file_type, i, *t);
+            }
+            ui.label(egui::RichText::new("(scratching erased the type)").color(c64::TEXT_DIM));
+        });
+        ui.add_space(4.0);
+        egui::Grid::new("undelete_grid")
+            .striped(true)
+            .spacing([12.0, 4.0])
+            .show(ui, |ui| {
+                for (i, f) in found.iter().enumerate() {
+                    ui.label(format!("\"{}\"", f.name));
+                    ui.label(format!("{} BLK", f.blocks));
+                    match &f.chain {
+                        Ok(_) => {
+                            if ui
+                                .button("Undelete")
+                                .on_hover_text("mark its blocks used and give it back its slot")
+                                .clicked()
+                            {
+                                acts.push(Act::Undelete(i));
+                            }
+                        }
+                        Err(why) => {
+                            ui.label(egui::RichText::new(format!("lost: {why}")).color(c64::WARN));
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+    }
+    ui.add_space(8.0);
+    if ui.button("Close").clicked() {
+        *close = true;
+    }
+}

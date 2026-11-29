@@ -35,7 +35,6 @@ the core plus one front end.
 | APP-10 | Open disk images from Finder (double-click, "Open with", drop on the Dock icon) | M; macOS sends these as Apple events winit 0.30 ignores; follow-up to APP-09 |
 | APP-11 | Sign and notarize the Mac app | S once enrolled; needs an Apple Developer account ($99/yr) |
 | APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M; less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
-| DISK-09 | Undelete: list scratched files whose directory slot and blocks survive, and bring one back if its chain is intact | M; the most-asked-for classic disk-utility feature; top pick |
 | DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S |
 | DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion |
 | EDIT-12 | Change a file's type (PRG/SEQ/USR) and a PRG's load address without the sector editor | S |
@@ -123,6 +122,7 @@ Checking and inspecting a disk's structure.
 | DISK-04 | Validate **and repair**: rebuild the BAM, free orphaned blocks, drop broken entries, with undo | L | Done v1.0.10 | core `sector64::repair`; also ends broken chains and splits cross-linked files; BAM checked against `c1541 -validate` |
 | DISK-05 | Sector editor: view/edit any track and sector in hex, jump from the disk map, follow chains | L | Done v1.0.12 | GUI; Write is one undo step; read-only disks view only |
 | DISK-08 | Sector editor: type text into the PETSCII column, and search the whole disk for text or bytes | M | Done v1.0.14 | click the text column to type characters (C64 upper-case set); Find (TEXT/HEX with ??) goes block by block from the cursor, across block boundaries, wraps, highlights the match; Back returns |
+| DISK-09 | Undelete: list scratched files the directory remembers and bring back those whose blocks are still free | M | Done (unreleased, #73) | core `sector64::undelete` (`Disk::scratched`, `Disk::undelete`); GUI Tools > Undelete…; `s64write deleted`/`undelete`; checked with c1541 (it scratches, we undelete, it reads back and validates) |
 | DISK-06 | Compare window: "Copy missing files" button that copies everything that's only on one side across | S | Done v1.0.10 | either direction; follow-up to DISK-03 |
 
 ## 5. Working with other tools (TOOL)
