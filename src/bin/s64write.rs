@@ -10,6 +10,7 @@
 //! s64write unlock    <image> <entry>
 //! s64write move      <image> <entry> <position|last>
 //! s64write separator <image> [<after entry>]
+//! s64write menu      <image> [<name>]
 //! s64write deleted   <image>
 //! s64write undelete  <image> <scratched> [prg|seq|usr]
 //! s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
@@ -51,6 +52,9 @@ fn main() -> ExitCode {
         Some("separator") if strs.len() == 2 || strs.len() == 3 => {
             cmd_separator(&strs[1], strs.get(2).map(String::as_str))
         }
+        Some("menu") if strs.len() == 2 || strs.len() == 3 => {
+            cmd_menu(&strs[1], strs.get(2).map_or("MENU", String::as_str))
+        }
         Some("deleted") if strs.len() == 2 => cmd_deleted(&strs[1]),
         Some("undelete") if strs.len() == 3 || strs.len() == 4 => {
             cmd_undelete(&strs[1], &strs[2], strs.get(3).map(String::as_str))
@@ -69,6 +73,7 @@ fn main() -> ExitCode {
                  s64write unlock    <image> <entry>\n  \
                  s64write move      <image> <entry> <position|last>\n  \
                  s64write separator <image> [<after entry>]\n  \
+                 s64write menu      <image> [<name>]\n  \
                  s64write deleted   <image>\n  \
                  s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
                  s64write import    <image> <archive.t64|.lnx|.lbr|.p00>\n  \
@@ -377,5 +382,38 @@ fn cmd_undelete(image: &str, which: &str, ty: Option<&str>) -> Result<String, St
         file_type.mnemonic(),
         found[i].blocks,
         disk.blocks_free().unwrap_or(0)
+    ))
+}
+
+/// Add a boot menu: a BASIC program, first on the disk, that lists the
+/// disk's programs and loads the one picked.
+fn cmd_menu(image: &str, name: &str) -> Result<String, String> {
+    let mut disk = load(image)?;
+    let n = disk.add_boot_menu(name).map_err(|e| match e {
+        sector64::Error::FileExists => format!("there's already a file named \"{name}\""),
+        sector64::Error::FileNotFound => "there are no programs on the disk to list".into(),
+        e => e.to_string(),
+    })?;
+    save(image, &disk)?;
+    let more = disk
+        .directory()
+        .map(|d| {
+            d.iter()
+                .filter(|e| e.file_type == sector64::FileType::Prg)
+                .count()
+                - 1
+        })
+        .unwrap_or(n)
+        .saturating_sub(n);
+    let note = if more > 0 {
+        format!(
+            " (the first {}; {more} more aren't listed)",
+            sector64::bootmenu::MENU_MAX
+        )
+    } else {
+        String::new()
+    };
+    Ok(format!(
+        "added \"{name}\" first on the disk, listing {n} program(s){note}"
     ))
 }

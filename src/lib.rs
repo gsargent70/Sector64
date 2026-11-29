@@ -21,6 +21,7 @@
 
 pub mod arc;
 pub mod basic;
+pub mod bootmenu;
 pub mod blockmap;
 pub mod compare;
 pub mod bam;

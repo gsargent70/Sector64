@@ -324,6 +324,8 @@ enum Act {
     ToggleLock,
     /// Add a separator line after the selected entry.
     AddSeparator,
+    /// Add a boot menu program, first on the disk.
+    AddBootMenu,
     /// Open the Disk Name dialog with the disk's name and ID.
     OpenDiskName,
     /// Stop waiting for a file that's opening in the background.

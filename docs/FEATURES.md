@@ -39,7 +39,6 @@ the core plus one front end.
 | DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion |
 | EDIT-12 | Change a file's type (PRG/SEQ/USR) and a PRG's load address without the sector editor | S |
 | EDIT-13 | Text files in and out: add a .txt as SEQ with ASCII-to-PETSCII conversion (line endings, case), extract SEQ as readable text | S |
-| EDIT-14 | Boot menu: generate a small BASIC menu listing the disk's programs that loads the one picked, put first on the disk | M; uses the EDIT-06 tokenizer; top pick |
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
 | FMT-15 | Extract PRGs from TAP files by decoding standard CBM tape blocks | M; TAP is only summarised today |
 | FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S |
@@ -108,6 +107,7 @@ Changing disks and building archives.
 | EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done v1.0.14 | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
 | EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Idea | both are skipped today |
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
+| EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done (unreleased, #75) | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
 | EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done (unreleased, #70) | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
 
 ## 4. Disk tools (DISK)
