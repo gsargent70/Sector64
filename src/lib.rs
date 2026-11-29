@@ -39,6 +39,7 @@ pub mod listing;
 pub mod lzhuf;
 pub mod tap;
 pub mod tokenize;
+pub mod undelete;
 pub mod wr3;
 pub mod petscii;
 pub mod picture;

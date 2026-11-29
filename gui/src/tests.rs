@@ -2355,3 +2355,60 @@ fn a_slow_load_covers_the_window_with_its_progress() {
     app.apply(Act::CancelLoading);
     assert!(app.loading.is_none());
 }
+
+#[test]
+fn undelete_window_lists_scratched_files_and_brings_one_back() {
+    let mut app = app_with_disk();
+    app.add_type = 1; // SEQ
+    app.add("NOTES".into(), b"text kept on the disk");
+    app.add_type = 0;
+    app.add("GAME".into(), &[1, 8, 0]);
+    app.pane.selected = Some(0);
+    app.apply(Act::Delete);
+    assert_eq!(app.pane.nodes.len(), 1);
+
+    app.show_undelete = true;
+    let ctx = egui::Context::default();
+    let mut out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    for _ in 0..2 {
+        out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    }
+    let texts = drawn_texts(&out);
+    for want in ["UNDELETE", "\"NOTES\"", "1 BLK", "Undelete", "SEQ"] {
+        assert!(texts.iter().any(|(t, _)| t == want), "{want:?} isn't drawn");
+    }
+
+    app.undelete_type = 1; // SEQ
+    app.apply(Act::Undelete(0));
+    assert_eq!(app.status, "Undeleted \"NOTES\" as SEQ");
+    let names: Vec<_> = app
+        .pane
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.badge.as_str()))
+        .collect();
+    assert_eq!(names, [("NOTES", "seq"), ("GAME", "prg")]);
+    assert_eq!(
+        app.pane.nodes[0].data.as_deref(),
+        Ok(&b"text kept on the disk"[..])
+    );
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.nodes.len(), 1, "Undo scratches it again");
+
+    // Esc closes the window.
+    let esc = egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![esc],
+            ..Default::default()
+        },
+        |ctx| app.frame_ui(ctx),
+    );
+    assert!(!app.show_undelete);
+}

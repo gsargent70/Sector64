@@ -10,6 +10,8 @@
 //! s64write unlock    <image> <entry>
 //! s64write move      <image> <entry> <position|last>
 //! s64write separator <image> [<after entry>]
+//! s64write deleted   <image>
+//! s64write undelete  <image> <scratched> [prg|seq|usr]
 //! s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
 //! s64write unzip     <out.d64> <zipcode base>
 //! ```
@@ -49,6 +51,10 @@ fn main() -> ExitCode {
         Some("separator") if strs.len() == 2 || strs.len() == 3 => {
             cmd_separator(&strs[1], strs.get(2).map(String::as_str))
         }
+        Some("deleted") if strs.len() == 2 => cmd_deleted(&strs[1]),
+        Some("undelete") if strs.len() == 3 || strs.len() == 4 => {
+            cmd_undelete(&strs[1], &strs[2], strs.get(3).map(String::as_str))
+        }
         Some("import") if strs.len() == 3 => cmd_import(&strs[1], &strs[2]),
         Some("unzip") if strs.len() == 3 => cmd_unzip(&strs[1], &strs[2]),
         _ => {
@@ -63,6 +69,8 @@ fn main() -> ExitCode {
                  s64write unlock    <image> <entry>\n  \
                  s64write move      <image> <entry> <position|last>\n  \
                  s64write separator <image> [<after entry>]\n  \
+                 s64write deleted   <image>\n  \
+                 s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
                  s64write import    <image> <archive.t64|.lnx|.lbr|.p00>\n  \
                  s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n\
                  An <entry> is a file's name or #N, the Nth entry in directory order."
@@ -308,4 +316,66 @@ fn cmd_separator(image: &str, after: Option<&str>) -> Result<String, String> {
         .map_err(|e| e.to_string())?;
     save(image, &disk)?;
     Ok(format!("added a separator at #{}", at + 1))
+}
+
+/// List the scratched files the directory still remembers, numbered for
+/// `undelete`, with whether each can come back.
+fn cmd_deleted(image: &str) -> Result<String, String> {
+    let disk = load(image)?;
+    let found = disk.scratched().map_err(|e| e.to_string())?;
+    if found.is_empty() {
+        return Ok("no scratched files in the directory".into());
+    }
+    let lines: Vec<String> = found
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let quoted = format!("\"{}\"", f.name);
+            let state = match &f.chain {
+                Ok(_) => "can be undeleted".to_string(),
+                Err(why) => format!("lost: {why}"),
+            };
+            format!("#{:<3} {:<4} {quoted:<18} {state}", i + 1, f.blocks)
+        })
+        .collect();
+    Ok(lines.join("\n"))
+}
+
+/// Bring a scratched file back: `#N` from `deleted`'s list, or the first
+/// scratched file with that name.
+fn cmd_undelete(image: &str, which: &str, ty: Option<&str>) -> Result<String, String> {
+    let file_type = parse_type(ty)?;
+    let mut disk = load(image)?;
+    let found = disk.scratched().map_err(|e| e.to_string())?;
+    let i = match which
+        .strip_prefix('#')
+        .and_then(|n| n.parse::<usize>().ok())
+    {
+        Some(n) if (1..=found.len()).contains(&n) => n - 1,
+        Some(n) => {
+            return Err(format!(
+                "there's no scratched file #{n}: the directory remembers {}",
+                found.len()
+            ))
+        }
+        None => {
+            let want = which.to_ascii_uppercase();
+            found
+                .iter()
+                .position(|f| f.name.to_ascii_uppercase() == want)
+                .ok_or_else(|| format!("no scratched file named \"{which}\""))?
+        }
+    };
+    if let Err(why) = &found[i].chain {
+        return Err(format!("\"{}\" can't be undeleted: {why}", found[i].name));
+    }
+    disk.undelete(i, file_type).map_err(|e| e.to_string())?;
+    save(image, &disk)?;
+    Ok(format!(
+        "undeleted \"{}\" as {} ({} blocks), {} blocks free",
+        found[i].name,
+        file_type.mnemonic(),
+        found[i].blocks,
+        disk.blocks_free().unwrap_or(0)
+    ))
 }

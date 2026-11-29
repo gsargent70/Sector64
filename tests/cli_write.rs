@@ -159,3 +159,30 @@ fn c1541_reads_the_edited_directory() {
         .unwrap();
     assert_eq!(std::fs::read(&copy).unwrap(), std::fs::read(&img).unwrap());
 }
+
+#[test]
+fn deleted_lists_scratched_files_and_undelete_brings_one_back() {
+    let (img, i) = setup("undelete");
+    assert_eq!(
+        ok(&["deleted", &i]).trim(),
+        "no scratched files in the directory"
+    );
+    ok(&["delete", &i, "two"]);
+    let list = ok(&["deleted", &i]);
+    assert!(
+        list.starts_with("#1") && list.contains("\"TWO\"") && list.contains("can be undeleted"),
+        "{list}"
+    );
+    assert!(ok(&["undelete", &i, "two", "seq"]).contains("undeleted \"TWO\" as seq"));
+    let d = Disk::load(std::fs::read(&img).unwrap()).unwrap();
+    let e = d.find_entry("TWO").unwrap().unwrap();
+    assert_eq!(e.file_type, sector64::FileType::Seq);
+    assert_eq!(d.read_entry(&e).unwrap(), [1, 8, 0, 0]);
+    assert!(d.validate().unwrap().is_clean());
+    let (code, text) = w(&["undelete", &i, "#1"]);
+    assert_eq!(code, Some(1));
+    assert!(text.contains("no scratched file #1"), "{text}");
+    let (code, text) = w(&["undelete", &i, "nope"]);
+    assert_eq!(code, Some(1));
+    assert!(text.contains("no scratched file named \"nope\""), "{text}");
+}

@@ -299,6 +299,8 @@ s64write lock      <image> <entry>
 s64write unlock    <image> <entry>
 s64write move      <image> <entry> <position|last>
 s64write separator <image> [<after entry>]
+s64write deleted   <image>
+s64write undelete  <image> <scratched> [prg|seq|usr]
 s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
 s64write unzip     <out.d64> <zipcode base>
 ```
@@ -321,6 +323,11 @@ images can be edited too). Edits are written back to the same file.
 - `separator` adds a `----------------` line, a DEL entry of 0 blocks
   that owns no blocks: after `<after entry>`, or at the end. Rename it
   to change its text.
+- `deleted` lists the scratched files the directory still remembers,
+  numbered, with whether each can come back. `undelete` brings one back
+  (`#N` from that list, or a name) as `prg` unless told otherwise, since
+  scratching erases the type; it refuses a file whose blocks are in use
+  again.
 - `import` adds every file of a T64, LNX, LBR or P00 archive; `unzip`
   joins a Zip-Code set (`1!base` to `4!base`) into a D64.
 

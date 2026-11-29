@@ -148,8 +148,9 @@ the right and the listing makes room for it:
     View     Preview (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
-    Tools    Validate / Repair, Sector Editor, Compare Panes,
-             Find in Files, BASIC Editor and Run in VICE.
+    Tools    Validate / Repair, Undelete, Sector Editor,
+             Compare Panes, Find in Files, BASIC Editor and Run
+             in VICE.
     Help     this manual, its keyboard shortcuts on their own,
              and About (the version you're running).
 - Header row: the disk/archive title and, for disks, blocks
@@ -655,6 +656,27 @@ Work on a copy of a disk you can't replace: if a file matters,
 extract what you can from it before repairing.
 
 Close or Esc hides the window.
+
+
+UNDELETING FILES
+
+Choose Tools > Undelete… to see the files that were scratched
+(deleted) but that the directory still remembers. Scratching a
+file frees its blocks but leaves its name, first block and size
+in the directory, so until another file is written over those
+blocks, it can come back.
+
+  - Each scratched file is listed with its size, and either an
+    Undelete button or why it's lost (a block that's in use
+    again, or belongs to another file now).
+  - Scratching erases the file's type, so choose what it comes
+    back as above the list: PRG (the usual), SEQ or USR.
+  - Undelete marks its blocks used again and gives it back its
+    slot; Undo scratches it again. Save to keep it.
+
+The sooner you undelete, the better: any file you add can take
+the freed blocks. s64write's deleted and undelete commands do
+the same from the command line.
 
 
 ----------------------------------------------------------------

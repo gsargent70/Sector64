@@ -262,6 +262,10 @@ struct App {
     repair: RepairPlan,
     // whether the validation window is showing
     show_validation: bool,
+    /// The Undelete window is open, and the type it restores files as
+    /// (0 PRG, 1 SEQ, 2 USR).
+    show_undelete: bool,
+    undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
     show_preview: bool,
     // whether the Help / user-manual window is open
@@ -322,6 +326,8 @@ enum Act {
     OpenDiskName,
     /// Stop waiting for a file that's opening in the background.
     CancelLoading,
+    /// Bring back scratched file `n` (an index into `Disk::scratched`).
+    Undelete(usize),
     /// Give the disk the name and ID typed in the Disk Name dialog.
     SetHeader,
     /// Open the Name Characters dialog on the selected entry.

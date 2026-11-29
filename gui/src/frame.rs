@@ -542,6 +542,16 @@ impl App {
                     }
                     if menu_entry(
                         ui,
+                        is_disk,
+                        entry(&ic.blank, "Undelete…", ""),
+                        "list scratched files the directory still remembers, and bring \
+                         back the ones whose blocks are still free",
+                        "open a D64, D71, D81 or CMD-native D2M to undelete files on it",
+                    ) {
+                        self.show_undelete = true;
+                    }
+                    if menu_entry(
+                        ui,
                         has_map,
                         entry(&ic.blank, "Sector Editor", "Ctrl+E").selected(show_sector),
                         "view and edit any track and sector in hex",
@@ -1088,10 +1098,36 @@ impl App {
                 show_compare = false;
             } else if self.show_validation {
                 self.show_validation = false;
+            } else if self.show_undelete {
+                self.show_undelete = false;
             } else if show_basic {
                 show_basic = basic.typing;
             } else {
                 show_find = false;
+            }
+        }
+
+        // Undelete window: the scratched files the directory remembers.
+        if self.show_undelete {
+            let found = self
+                .pane
+                .disk
+                .as_ref()
+                .and_then(|e| e.disk.scratched().ok());
+            let mut close = found.is_none();
+            if let Some(found) = found {
+                let screen = ctx.screen_rect();
+                egui::Window::new(egui::RichText::new("UNDELETE").color(c64::ACCENT).strong())
+                    .collapsible(false)
+                    .resizable(false)
+                    .max_height(screen.height() - 60.0)
+                    .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                    .show(ctx, |ui| {
+                        undelete_ui(ui, &found, &mut self.undelete_type, &mut acts, &mut close)
+                    });
+            }
+            if close {
+                self.show_undelete = false;
             }
         }
 
