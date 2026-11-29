@@ -1,6 +1,6 @@
 //! `s64extract` — extract one file from a D64 image to stdout.
 //!
-//! Usage: `s64extract [--list[=v2|7.0|simons]] <image> <name>`
+//! Usage: `s64extract [--list[=v2|7.0|simons] | --text] <image> <name>`
 //!
 //! `<name>` is matched case-insensitively against the displayed directory
 //! name. The raw file bytes (including the two-byte PRG load address, if any)
@@ -13,7 +13,8 @@
 //! With `--list`, a BASIC program is listed as text instead, the way `LIST`
 //! shows it on a C64. The dialect (BASIC V2, the C128's BASIC 7.0 or Simons'
 //! BASIC) is detected, or given as `--list=v2`, `--list=7.0` or
-//! `--list=simons`.
+//! `--list=simons`. With `--text`, a text file (a SEQ, say) is converted
+//! from PETSCII to readable text, as `petcat -text` does.
 
 #[macro_use]
 mod common;
@@ -22,13 +23,15 @@ use std::process::ExitCode;
 
 use sector64::{BasicDialect, Disk};
 
-const USAGE: &str = "usage: s64extract [--list[=v2|7.0|simons]] <image> <name>";
+const USAGE: &str = "usage: s64extract [--list[=v2|7.0|simons] | --text] <image> <name>";
 
 /// What to write: the raw bytes, or a BASIC listing (in a given dialect, or
 /// detected when `None`).
 enum Output {
     Raw,
     List(Option<BasicDialect>),
+    /// PETSCII text as readable text.
+    Text,
 }
 
 fn main() -> ExitCode {
@@ -38,6 +41,7 @@ fn main() -> ExitCode {
         let opt = arg.to_str().filter(|a| a.starts_with("--"));
         match opt {
             Some("--list") => output = Output::List(None),
+            Some("--text") => output = Output::Text,
             Some(o) if o.starts_with("--list=") => {
                 let d = match o["--list=".len()..].to_ascii_lowercase().as_str() {
                     "v2" | "2" => BasicDialect::V2,
@@ -99,6 +103,17 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    if let Output::Text = output {
+        let text = sector64::petscii::petscii_to_text(&data);
+        common::write_stdout(text.as_bytes());
+        eprintln!(
+            "s64extract: \"{}\" as text ({} bytes)",
+            entry.name,
+            data.len()
+        );
+        return ExitCode::SUCCESS;
+    }
 
     if let Output::List(dialect) = output {
         let listing = match dialect {

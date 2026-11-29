@@ -148,8 +148,8 @@ the right and the listing makes room for it:
 
 - Menu bar (top):
     File     New, Open, Open Recent, Save, Save As, Convert
-             To, Add Files, Extract Selected, Extract All and
-             Quit.
+             To, Add Files, Extract Selected, Extract as Text,
+             Extract All and Quit.
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
              Move Down, Add Separator, Add Boot Menu, Type and
              Address, Name Characters, Lock / Unlock, Disk Name
@@ -445,6 +445,10 @@ Then extract:
                 every file listed), then File > Extract
                 Selected.
   - Everything: File > Extract All.
+  - As text:    File > Extract as Text saves the selected
+                file(s) as NAME.txt, converted from PETSCII to
+                readable text (for a SEQ of text, say). Codes
+                with no text form show as {$xx}.
   - From the right-click menu on a row: Extract.
 
 Each file is written into the output folder under a safe version
@@ -483,6 +487,9 @@ ADDING FILES
   Each file's name says what it becomes:
     - game.prg, notes.seq, x.usr, old.del: that type, named
       GAME, NOTES… (the name without its extension).
+    - readme.txt: a SEQ, with the text converted to PETSCII as
+      C64 text files keep it (lower and upper case, line breaks
+      as RETURN), named README.
     - PC64 files (.P00, .S00, .U00, .D00): the name stored
       inside the file, and the type its extension's letter
       gives.

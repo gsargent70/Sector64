@@ -320,6 +320,7 @@ cargo run --bin s64ls -- disk.d64    # directory listing (or any archive)
 cargo run --bin s64extract -- disk.d64 GAME > game.prg   # extract one file
 cargo run --bin s64val -- disk.d64                       # validate vs. the BAM
 cargo run --bin s64extract -- --list disk.d64 MENU       # list a BASIC program
+cargo run --bin s64extract -- --text disk.d64 README     # a SEQ as readable text
 cargo run --bin s64val -- --map disk.d64                 # draw the block map
 cargo run --bin s64basic -- menu.txt menu.prg            # BASIC text to a PRG
 cargo run --bin s64cmp -- a.d64 b.d64                    # compare two disks

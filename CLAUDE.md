@@ -92,6 +92,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   keyboard buffer ($0277/$C6), and waits for the picked program's output.
   The monitor's first reply line follows the previous prompt on the same
   line. Skipped without `x64sc`.
+- `tests/petcat_text.rs` checks the text conversion (`petscii::
+  text_to_petscii` / `petscii_to_text`) against `petcat -text`, over the
+  characters both mean the same way (`$5C` is `£` here, `\` in petcat).
 - `arc_samples.rs`'s squeeze plaintext check needs `ARC_PLAINTEXT` pointing at
   the plaintext directory. **Not** the samples dir; that trips the
   `checked > 0` assert.

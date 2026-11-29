@@ -2612,3 +2612,28 @@ fn type_and_address_dialog_changes_a_file_on_a_disk_or_new_archive() {
     app.apply(Act::SetFileProps);
     assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [0x00, 0x10]);
 }
+
+#[test]
+fn text_files_go_in_as_petscii_seqs_and_come_back_out_as_text() {
+    let dir = scratch("text");
+    let path = dir.join("Read Me.txt");
+    let text = "Hello, C64!\nSecond line\n";
+    std::fs::write(&path, text).unwrap();
+    let mut app = App {
+        out_dir: dir.join("out").display().to_string(),
+        ..app_with_disk()
+    };
+    std::fs::create_dir_all(dir.join("out")).unwrap();
+    app.apply(Act::AddPaths(vec![path]));
+    let n = &app.pane.nodes[0];
+    assert_eq!((n.name.as_str(), n.badge.as_str()), ("READ ME", "seq"));
+    assert_eq!(
+        n.data.as_deref().unwrap()[..6],
+        [0xC8, 0x45, 0x4C, 0x4C, 0x4F, b',']
+    );
+    app.pane.selected = Some(0);
+    app.apply(Act::ExtractText);
+    let back = std::fs::read_to_string(dir.join("out").join("READ ME.txt")).unwrap();
+    assert_eq!(back, text);
+    assert!(app.status.starts_with("Wrote "), "{}", app.status);
+}

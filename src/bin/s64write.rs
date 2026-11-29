@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! s64write format    <image> <disk name> <id> [d64|d71|d81]
-//! s64write add       <image> <cbm name> <host file> [prg|seq|usr]
+//! s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 //! s64write delete    <image> <entry>
 //! s64write rename    <image> <entry> <new name>
 //! s64write name      <image> <disk name> <id>
@@ -69,7 +69,7 @@ fn main() -> ExitCode {
             eprintln!(
                 "usage:\n  \
                  s64write format    <image> <disk name> <id> [d64|d71|d81]\n  \
-                 s64write add       <image> <cbm name> <host file> [prg|seq|usr]\n  \
+                 s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]\n  \
                  s64write delete    <image> <entry>\n  \
                  s64write rename    <image> <entry> <new name>\n  \
                  s64write name      <image> <disk name> <id>\n  \
@@ -139,8 +139,13 @@ fn cmd_format(image: &str, name: &str, id: &str, kind: Option<&str>) -> Result<S
 }
 
 fn cmd_add(image: &str, name: &str, host: &str, ty: Option<&str>) -> Result<String, String> {
-    let file_type = parse_type(ty)?;
-    let data = std::fs::read(host).map_err(|e| format!("cannot read {host}: {e}"))?;
+    // `text`: a host text file, converted to PETSCII and stored as a SEQ.
+    let text = ty.is_some_and(|t| t.eq_ignore_ascii_case("text"));
+    let file_type = if text { FileType::Seq } else { parse_type(ty)? };
+    let mut data = std::fs::read(host).map_err(|e| format!("cannot read {host}: {e}"))?;
+    if text {
+        data = sector64::petscii::text_to_petscii(&String::from_utf8_lossy(&data));
+    }
     let mut disk = load(image)?;
     disk.write_file(name, file_type, &data)
         .map_err(|e| format!("writing \"{name}\": {e}"))?;
