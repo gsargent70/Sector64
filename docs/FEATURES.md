@@ -72,7 +72,7 @@ ends).
 | FMT-11 | Write T64, LNX, LBR and P00 archives | M | Done v1.0.0 | |
 | FMT-12 | Write to D64/D71/D81 and CMD-native D2M | L | Done v1.0.0 | DNP BAM bit-order fix in v1.0.6 |
 | FMT-13 | Format conversion in one step (e.g. D64 → D81, archive or T64 → disk) | M | Done v1.0.14 | core `sector64::convert` (`convert_disk`, `convert_files`); CLI `s64conv` (13th tool); GUI File > Convert To; disk to disk keeps names, locks, separators, name and ID; a T64 stores every file as PRG (c1541's `tape` reads them so), so it notes SEQ/USR; REL and GEOS skipped with the reason (EDIT-08) |
-| FMT-16 | Open disk images and archives inside ZIP files | M | Done (unreleased, #74) | core `sector64::zip` + a clean-room DEFLATE decoder (`sector64::inflate`, RFC 1951) with CRC-32; a ZIP of one image opens it (read-only), others list members (double-click opens one); CLI tools take .zip; checked against Python zlib/zipfile and Info-ZIP |
+| FMT-16 | Open disk images and archives inside ZIP files | M | Done v1.0.15 | core `sector64::zip` + a clean-room DEFLATE decoder (`sector64::inflate`, RFC 1951) with CRC-32; a ZIP of one image opens it (read-only), others list members (double-click opens one); CLI tools take .zip; checked against Python zlib/zipfile and Info-ZIP |
 
 ## 2. Browse and preview (VIEW)
 
@@ -107,8 +107,8 @@ Changing disks and building archives.
 | EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done v1.0.14 | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
 | EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Idea | both are skipped today |
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
-| EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done (unreleased, #75) | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
-| EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done (unreleased, #70) | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
+| EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done v1.0.15 | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
+| EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done v1.0.15 | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
 
 ## 4. Disk tools (DISK)
 
@@ -122,7 +122,7 @@ Checking and inspecting a disk's structure.
 | DISK-04 | Validate **and repair**: rebuild the BAM, free orphaned blocks, drop broken entries, with undo | L | Done v1.0.10 | core `sector64::repair`; also ends broken chains and splits cross-linked files; BAM checked against `c1541 -validate` |
 | DISK-05 | Sector editor: view/edit any track and sector in hex, jump from the disk map, follow chains | L | Done v1.0.12 | GUI; Write is one undo step; read-only disks view only |
 | DISK-08 | Sector editor: type text into the PETSCII column, and search the whole disk for text or bytes | M | Done v1.0.14 | click the text column to type characters (C64 upper-case set); Find (TEXT/HEX with ??) goes block by block from the cursor, across block boundaries, wraps, highlights the match; Back returns |
-| DISK-09 | Undelete: list scratched files the directory remembers and bring back those whose blocks are still free | M | Done (unreleased, #73) | core `sector64::undelete` (`Disk::scratched`, `Disk::undelete`); GUI Tools > Undelete…; `s64write deleted`/`undelete`; checked with c1541 (it scratches, we undelete, it reads back and validates) |
+| DISK-09 | Undelete: list scratched files the directory remembers and bring back those whose blocks are still free | M | Done v1.0.15 | core `sector64::undelete` (`Disk::scratched`, `Disk::undelete`); GUI Tools > Undelete…; `s64write deleted`/`undelete`; checked with c1541 (it scratches, we undelete, it reads back and validates) |
 | DISK-06 | Compare window: "Copy missing files" button that copies everything that's only on one side across | S | Done v1.0.10 | either direction; follow-up to DISK-03 |
 
 ## 5. Working with other tools (TOOL)
@@ -139,7 +139,7 @@ Checking and inspecting a disk's structure.
 | CLI-01 | Ten tools: s64ls, s64extract, s64write, s64val, s64pack, s64arc, s64lha, s64wr3, s64cvt, s64tap | L | Done v1.0.0 | see CLI.md |
 | CLI-02 | `s64extract --list` (BASIC listing) and `s64val --map` (block map) | S | Done v1.0.7 | |
 | CLI-03 | Compare two disks or archives from the command line | S | Done v1.0.10 | `s64cmp`; core `sector64::listing` reads any disk or archive |
-| CLI-04 | `--json` output for scripts: `s64ls`, `s64val`, `s64cmp`, `s64find` | M | Done (unreleased, #69) | a small JSON writer in the CLI's `common` (the core stays dependency-free); exit statuses unchanged; tests read it back with a strict reader |
+| CLI-04 | `--json` output for scripts: `s64ls`, `s64val`, `s64cmp`, `s64find` | M | Done v1.0.15 | a small JSON writer in the CLI's `common` (the core stays dependency-free); exit statuses unchanged; tests read it back with a strict reader |
 | CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done v1.0.14 | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
 
@@ -153,7 +153,7 @@ Checking and inspecting a disk's structure.
 | APP-04 | Open Recent and a recent-files start screen | S | Done v1.0.5 | |
 | APP-05 | File / Disk / Preview / Help menus with shortcut hints; disk logo | S | Done v1.0.8 | |
 | APP-06 | Dual-pane view: two disks side by side, Tab to switch | M | Done v1.0.9 | |
-| APP-07 | Background loading with a progress bar | M | Done (unreleased, #71) | Open, Open Recent, drops and the unsaved-changes prompt read and decode on a thread; an OPENING overlay (after 150 ms) shows bytes read, then Decoding, with Cancel; the result goes to the pane that asked; a failed open now keeps the pane |
+| APP-07 | Background loading with a progress bar | M | Done v1.0.15 | Open, Open Recent, drops and the unsaved-changes prompt read and decode on a thread; an OPENING overlay (after 150 ms) shows bytes read, then Decoding, with Cancel; the result goes to the pane that asked; a failed open now keeps the pane |
 | APP-08 | Grow the window to fit the preview or long names | S | Idea | |
 | APP-09 | macOS build: universal, unsigned Sector64.app and CLI tools in a zip | M | Done v1.0.11 | CI builds, tests and starts it; v1.0.11 (Intel) tried by hand on macOS 14, incl. Run in VICE: all worked; Apple Silicon not tried by hand |
 | APP-14 | Menus regrouped as File / Edit / View / Tools / Help; Quit, Select All (Ctrl+A), Preview (Ctrl+P), F1, Help pages for shortcuts and About | S | Done v1.0.13 | from the 2026-11 review: File held 19 items |
@@ -168,8 +168,8 @@ Checking and inspecting a disk's structure.
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Now:** pick from the inbox: EDIT-11 (PETSCII art names), EDIT-08 (REL/GEOS copy), CLI-04 (`--json`).
-2. **Next:** FMT-14 (CMD subdirectories), VIEW-08 (geoPaint).
+1. **Now:** pick from the inbox; quick wins are EDIT-12 (file type and load address), EDIT-13 (text in and out) and CLI-08 (`s64ls` for archives).
+2. **Next:** DISK-10 (health report), VIEW-13 (hex diff in Compare), APP-20 (file associations).
 
 ## Done by release
 
@@ -186,3 +186,4 @@ the rows above give each feature's first release.
 - **v1.0.12:** DISK-05, VIEW-10, APP-13
 - **v1.0.13:** EDIT-10, APP-14, APP-15, APP-16, APP-17, APP-18, APP-19
 - **v1.0.14:** EDIT-07, FMT-13, CLI-07, CLI-06, DISK-08, VIEW-09, VIEW-11
+- **v1.0.15:** CLI-04, EDIT-11, APP-07, DISK-09, FMT-16, EDIT-14
