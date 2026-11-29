@@ -37,10 +37,15 @@ pub(crate) mod c64 {
 /// present on the system. The font is loaded from the user's installed copy at
 /// runtime (not bundled), so when it is absent the app keeps the built-in
 /// monospace. Returns true if the PETSCII font was installed.
+/// The C64 Pro Mono font is loaded, so PETSCII graphics can be drawn.
+pub(crate) static C64_FONT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 pub(crate) fn load_c64_font(ctx: &egui::Context) -> bool {
     let Some(bytes) = find_c64_font() else {
         return false;
     };
+    C64_FONT.store(true, std::sync::atomic::Ordering::Relaxed);
     let mut fonts = egui::FontDefinitions::default();
     fonts
         .font_data
@@ -54,6 +59,40 @@ pub(crate) fn load_c64_font(ctx: &egui::Context) -> bool {
     }
     ctx.set_fonts(fonts);
     true
+}
+
+/// The C64 Pro Mono glyph for PETSCII byte `b` in the C64's upper-case and
+/// graphics set: the font puts each printable code at U+E000 plus the code
+/// (`$20`-`$7F` and `$A0`-`$FF`). `None` for control codes.
+pub(crate) fn petscii_glyph(b: u8) -> Option<char> {
+    matches!(b, 0x20..=0x7F | 0xA0..=0xFF)
+        .then(|| char::from_u32(0xE000 + u32::from(b)))
+        .flatten()
+}
+
+/// A directory name drawn with its graphics characters, when the C64 font
+/// is loaded and the name has any (bytes plain text shows as `.`); `None`
+/// when the plain name already shows it.
+pub(crate) fn glyph_name(raw: &[u8; 16]) -> Option<String> {
+    if !C64_FONT.load(std::sync::atomic::Ordering::Relaxed) {
+        return None;
+    }
+    let end = raw
+        .iter()
+        .position(|&b| b == sector64::petscii::PAD)
+        .unwrap_or(16);
+    let mut changed = false;
+    let shown = raw[..end]
+        .iter()
+        .map(|&b| match sector64::petscii::char_of(b) {
+            '.' if b != b'.' => {
+                changed = true;
+                petscii_glyph(b).unwrap_or('.')
+            }
+            c => c,
+        })
+        .collect();
+    changed.then_some(shown)
 }
 
 /// Locate the "C64 Pro Mono" TrueType file, via fontconfig first and then a few

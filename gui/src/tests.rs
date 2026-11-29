@@ -433,6 +433,7 @@ fn copying_a_long_archive_name_twice_is_refused() {
         detail: String::new(),
         blocks: 0,
         data: Ok(vec![1, 8, 0]),
+        shown: None,
     };
     let mut disk = Disk::format("D", "D1");
     copy_bytes(&mut disk, &node).unwrap();
@@ -688,6 +689,7 @@ fn vice_runs_the_selected_program_or_else_the_first() {
                 detail: String::new(),
                 blocks: 0,
                 data: Ok(vec![0x01, 0x08, 0x00]),
+                shown: None,
             }],
             ..Default::default()
         },
@@ -914,6 +916,7 @@ fn f5_copies_archive_members_with_their_types_and_skips_rel() {
                     detail: String::new(),
                     blocks: 0,
                     data: Ok(b"TEXT".to_vec()),
+                    shown: None,
                 },
                 Node {
                     name: "DATA".into(),
@@ -921,6 +924,7 @@ fn f5_copies_archive_members_with_their_types_and_skips_rel() {
                     detail: String::new(),
                     blocks: 0,
                     data: Ok(vec![1; 10]),
+                    shown: None,
                 },
             ],
             ..Default::default()
@@ -2093,6 +2097,7 @@ fn run_in_vice_plays_a_sid_tune_in_vsid_wherever_it_is_listed() {
                 detail: String::new(),
                 blocks: 0,
                 data: Ok(b"PSID".to_vec()),
+                shown: None,
             }],
             selected: Some(0),
             ..Default::default()
@@ -2105,4 +2110,117 @@ fn run_in_vice_plays_a_sid_tune_in_vsid_wherever_it_is_listed() {
     );
     list.pane.nodes[0].data = Ok(tiny_sid());
     assert!(list.vice_plan().unwrap().sid);
+}
+
+#[test]
+fn name_edit_puts_deletes_and_pads() {
+    let mut raw = [0xA0; 16];
+    raw[..3].copy_from_slice(b"ABC");
+    let mut ed = NameEdit::new(4, raw);
+    assert_eq!((ed.len, ed.cursor), (3, 3));
+    ed.put(0x61); // a graphics character
+    ed.put(0xA0); // the padding byte can't go in a name
+    assert_eq!(&ed.raw()[..5], &[b'A', b'B', b'C', 0x61, 0xA0]);
+    ed.cursor = 1;
+    ed.delete();
+    assert_eq!(&ed.raw()[..4], &[b'A', b'C', 0x61, 0xA0]);
+    ed.backspace();
+    assert_eq!((&ed.raw()[..3], ed.cursor), (&[b'C', 0x61, 0xA0][..], 0));
+    ed.backspace(); // nothing before the cursor
+    ed.move_cursor(true);
+    ed.move_cursor(true);
+    ed.move_cursor(true);
+    assert_eq!(ed.cursor, 2, "not past the end of the name");
+    for _ in 0..20 {
+        ed.put(b'X');
+    }
+    assert_eq!((ed.len, ed.cursor), (16, 16), "16 at most");
+    assert_eq!(typed_name_byte('q'), Some(b'Q'));
+    assert_eq!(typed_name_byte('{'), None);
+}
+
+#[test]
+fn graphics_names_draw_with_the_c64_fonts_glyphs() {
+    let mut raw = [0xA0; 16];
+    raw[..4].copy_from_slice(&[b'H', 0x61, 0xB0, b'.']);
+    assert_eq!(petscii_glyph(0x61), Some('\u{E061}'));
+    assert_eq!(petscii_glyph(0x05), None, "a control code");
+    C64_FONT.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(glyph_name(&raw).as_deref(), Some("H\u{E061}\u{E0B0}."));
+    let mut plain = [0xA0; 16];
+    plain[..2].copy_from_slice(b"OK");
+    assert_eq!(glyph_name(&plain), None, "nothing to draw differently");
+    // The picker draws the upper-case set: $C1-$DA are graphics there.
+    assert_eq!(name_cell_text(b'A', true), "A");
+    assert_eq!(name_cell_text(0xC1, true), "\u{E0C1}");
+    assert_eq!(name_cell_text(0xC1, false), "C1", "hex without the font");
+}
+
+#[test]
+fn the_name_characters_dialog_types_into_a_name_and_writes_it() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_disk();
+    app.add("GAME".into(), &[1, 8, 0]);
+    app.apply(Act::AddSeparator); // first, nothing selected
+    app.pane.selected = Some(0);
+    app.apply(Act::OpenNameChars);
+    let ed = app.name_edit.as_mut().expect("open");
+    assert_eq!((ed.index, ed.len), (0, 16), "a separator fills its name");
+    ed.bytes = [0xA0; 16];
+    ed.len = 0;
+    ed.cursor = 0;
+    ed.put(0x60); // a horizontal-line graphic
+    let key = |key, pressed| egui::Event::Key {
+        key,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let frame = |app: &mut App, events| {
+        let _ = ctx.run(
+            egui::RawInput {
+                events,
+                ..Default::default()
+            },
+            |ctx| app.frame_ui(ctx),
+        );
+    };
+    // Typing adds to the name; Delete edits it rather than scratching the
+    // selected entry.
+    frame(&mut app, vec![egui::Event::Text("gm".into())]);
+    frame(
+        &mut app,
+        vec![
+            key(egui::Key::Backspace, true),
+            key(egui::Key::Backspace, false),
+        ],
+    );
+    frame(
+        &mut app,
+        vec![key(egui::Key::Delete, true), key(egui::Key::Delete, false)],
+    );
+    assert_eq!(app.pane.nodes.len(), 2, "nothing deleted");
+    assert_eq!(
+        &app.name_edit.as_ref().unwrap().raw()[..3],
+        &[0x60, b'G', 0xA0]
+    );
+    frame(&mut app, vec![key(egui::Key::Enter, true)]);
+    assert!(app.name_edit.is_none());
+    let disk = &app.pane.disk.as_ref().unwrap().disk;
+    let e = &disk.directory().unwrap()[0];
+    assert_eq!(&e.name_raw[..3], &[0x60, b'G', 0xA0]);
+    assert_eq!(e.file_type, sector64::FileType::Del, "still the separator");
+    assert_eq!(app.status, "Changed the name of entry #1");
+    app.apply(Act::Undo);
+    let disk = &app.pane.disk.as_ref().unwrap().disk;
+    assert_eq!(disk.directory().unwrap()[0].name, "----------------");
+
+    // Esc closes it without writing.
+    app.apply(Act::OpenNameChars);
+    app.name_edit.as_mut().unwrap().put(b'Z');
+    frame(&mut app, vec![key(egui::Key::Escape, true)]);
+    assert!(app.name_edit.is_none());
+    let disk = &app.pane.disk.as_ref().unwrap().disk;
+    assert_eq!(disk.directory().unwrap()[0].name, "----------------");
 }

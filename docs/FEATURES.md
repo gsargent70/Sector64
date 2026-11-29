@@ -28,7 +28,6 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
-| EDIT-11 | Directory art beyond separators: type PETSCII graphics into an entry's name (a character picker) | M; follow-up to EDIT-07, which adds plain `-` lines |
 | EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M; follow-up to EDIT-06 |
 | CLI-05 | Repair from the command line (`s64val --repair`) | S; core done in DISK-04 |
 | FMT-14 | CMD-native subdirectories: list and map the files inside them | M; today only the top directory is read, so repair never frees blocks on such disks |
@@ -93,6 +92,7 @@ Changing disks and building archives.
 | EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done v1.0.14 | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
 | EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Idea | both are skipped today |
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
+| EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done (unreleased, #70) | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
 
 ## 4. Disk tools (DISK)
 

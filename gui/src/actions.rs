@@ -265,6 +265,28 @@ impl App {
                 }
             }
             Act::SetHeader => self.set_header(),
+            Act::OpenNameChars => {
+                let entry = self.pane.selected.and_then(|i| {
+                    let d = &self.pane.disk.as_ref()?.disk;
+                    Some((i, d.directory().ok()?.get(i)?.name_raw))
+                });
+                match entry {
+                    Some((i, raw)) => self.name_edit = Some(NameEdit::new(i, raw)),
+                    None => self.status = "Select a file on a disk first".into(),
+                }
+            }
+            Act::SetNameRaw => {
+                if let Some(ed) = self.name_edit.take() {
+                    let (i, raw) = (ed.index, ed.raw());
+                    let done = format!("Changed the name of entry #{}", i + 1);
+                    if self
+                        .edit_disk(|d| d.set_name_raw(i, &raw).map(|()| ((), done)))
+                        .is_some()
+                    {
+                        self.pane.selected = Some(i);
+                    }
+                }
+            }
             Act::Rename => self.rename(),
             Act::Delete => self.delete(),
             Act::Save => self.save(false),
