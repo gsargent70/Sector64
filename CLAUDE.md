@@ -78,6 +78,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   C64 and C128 ROMs in VICE (call CRUNCH through `$0304`).
   Simons' slots `$6422 $642A $642B $642D $642F $643C-$643F $6454 $645E` are
   unassigned even in petcat; they list as `{$64xx}`.
+- `tests/vsid_sid.rs` checks the SID header parser (`src/sid.rs`) against
+  VICE's **`vsid`**: it builds PSID/RSID headers field by field, runs
+  `vsid -console -sounddev dummy -limitcycles … -logtostdout`, and compares
+  the logged title, author and "Playing tune N out of M (default=D)".
 - `arc_samples.rs`'s squeeze plaintext check needs `ARC_PLAINTEXT` pointing at
   the plaintext directory. **Not** the samples dir; that trips the
   `checked > 0` assert.

@@ -250,7 +250,8 @@ the other: from any disk or archive onto a D64/D71/D81/D2M or a new archive. **C
 Panes** lists which files match byte for byte, which differ (and where),
 and which are on only one side, and can copy the missing ones across. The **BASIC editor** writes a program, or
 lists one from a disk to change, and puts it on the disk as a PRG. **Run in VICE** starts the open disk, or the selected program, in the
-VICE emulator (on a copy, unsaved edits included). Members that need a
+VICE emulator (on a copy, unsaved edits included), and plays a selected SID tune in
+VICE's `vsid` player. Members that need a
 not-yet-implemented decoder are listed with the reason instead of bytes.
 
 For the writable formats (`.d64/.d71/.d81` and CMD-native `.d2m`) it is also an

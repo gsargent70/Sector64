@@ -2053,3 +2053,56 @@ fn a_sid_file_opens_and_shows_its_header_and_player() {
     assert!(sid_preview(&[0x01, 0x08, 0, 0]).starts_with("(not a SID music file"));
     assert!(sid_preview(b"PSID").contains("damaged or cut short"));
 }
+
+#[test]
+fn run_in_vice_plays_a_sid_tune_in_vsid_wherever_it_is_listed() {
+    // A .sid opened on its own.
+    let dir = scratch("vsid");
+    let path = dir.join("tiny.sid");
+    std::fs::write(&path, tiny_sid()).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    app.pane.selected = Some(0);
+    let p = app.vice_plan().unwrap();
+    assert!(p.sid && !p.c128 && p.program.is_none());
+    assert_eq!(p.file_name, "Tiny Tune.sid");
+    assert_eq!(vice_names(&p), ["vsid"]);
+
+    // A tune stored on a disk plays on its own; a program there still
+    // starts the disk in the C64 emulator.
+    let mut app = app_with_disk();
+    app.add_type = 1; // SEQ, as SID files are often kept on disks
+    app.add("MY TUNE".into(), &tiny_sid());
+    app.add_type = 0;
+    app.add("GAME".into(), &[0x01, 0x08, 0, 0]);
+    app.pane.selected = Some(0);
+    let p = app.vice_plan().unwrap();
+    assert!(p.sid, "the selected tune");
+    assert_eq!(p.file_name, "MY TUNE.sid");
+    app.pane.selected = Some(1);
+    let p = app.vice_plan().unwrap();
+    assert!(!p.sid && p.program.as_deref() == Some("game"));
+    assert_eq!(vice_names(&p), ["x64sc", "x64"]);
+
+    // A damaged header isn't sent to the player.
+    let mut list = App {
+        pane: Pane {
+            nodes: vec![Node {
+                name: "BROKEN".into(),
+                badge: "sid".into(),
+                detail: String::new(),
+                blocks: 0,
+                data: Ok(b"PSID".to_vec()),
+            }],
+            selected: Some(0),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert_eq!(
+        list.vice_plan().err().as_deref(),
+        Some("that SID file's header is damaged")
+    );
+    list.pane.nodes[0].data = Ok(tiny_sid());
+    assert!(list.vice_plan().unwrap().sid);
+}

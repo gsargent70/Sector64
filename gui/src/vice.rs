@@ -12,6 +12,8 @@ pub(crate) struct VicePlan {
     pub(crate) program: Option<String>,
     /// Run it on a C128 (it loads where C128 BASIC starts).
     pub(crate) c128: bool,
+    /// It's a SID tune: play it in VICE's `vsid` music player.
+    pub(crate) sid: bool,
     /// The program, for the status line.
     pub(crate) what: String,
 }
@@ -65,9 +67,12 @@ pub(crate) fn safe_file_name(name: &str) -> String {
     }
 }
 
-/// VICE's emulators to try, best first.
-pub(crate) fn vice_names(c128: bool) -> &'static [&'static str] {
-    if c128 {
+/// The VICE programs to try for a plan, best first: its SID player, or a
+/// C128 or C64 emulator.
+pub(crate) fn vice_names(plan: &VicePlan) -> &'static [&'static str] {
+    if plan.sid {
+        &["vsid"]
+    } else if plan.c128 {
         &["x128"]
     } else {
         &["x64sc", "x64"]
