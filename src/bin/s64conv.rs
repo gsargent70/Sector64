@@ -97,6 +97,6 @@ fn convert(path: &Path, to: Target) -> Result<Converted, String> {
         Loaded::Disk(disk) => {
             convert_disk(&disk, to).map_err(|e| format!("{}: {e}", path.display()))
         }
-        Loaded::Archive(title, files) => Ok(convert_files(&title.to_uppercase(), &files, to)),
+        Loaded::Archive(title, _, files) => Ok(convert_files(&title.to_uppercase(), &files, to)),
     }
 }

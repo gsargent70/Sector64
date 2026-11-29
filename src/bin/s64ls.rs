@@ -1,6 +1,10 @@
-//! `s64ls` — print the directory of a D64 image in the classic CBM layout.
+//! `s64ls` — list a disk image or archive.
 //!
-//! Usage: `s64ls <image.d64>`
+//! Usage: `s64ls [--json] <disk, archive or zip>`
+//!
+//! A disk lists in the classic CBM layout (header, entries, blocks free);
+//! an archive (T64, LNX, ARC, LHA, ZIP, …) lists each file with its size
+//! and type, and for a compressed one its packed size and method.
 
 #[macro_use]
 mod common;
@@ -9,7 +13,7 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
-const USAGE: &str = "usage: s64ls [--json] <image>";
+const USAGE: &str = "usage: s64ls [--json] <disk, archive or zip>";
 
 fn main() -> ExitCode {
     let mut json = false;
@@ -33,16 +37,16 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
 
-    let bytes = match std::fs::read(&path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("s64ls: cannot read {}: {e}", path.to_string_lossy());
-            return ExitCode::FAILURE;
+    let disk = match common::load_any(std::path::Path::new(&path)) {
+        Ok(common::Loaded::Disk(d)) => d,
+        Ok(common::Loaded::Archive(name, label, files)) => {
+            if json {
+                outln!("{}", archive_json(&name, label, &files).render());
+            } else {
+                print_archive(&name, label, &files);
+            }
+            return ExitCode::SUCCESS;
         }
-    };
-
-    let disk = match Disk::load(bytes) {
-        Ok(d) => d,
         Err(e) => {
             eprintln!("s64ls: {e}");
             return ExitCode::FAILURE;
@@ -127,4 +131,68 @@ fn print_json(disk: &Disk) -> sector64::Result<()> {
     ]);
     outln!("{}", out.render());
     Ok(())
+}
+
+/// An archive's listing: its name and kind, then each file's size, name
+/// and type (and packed size and method, or why it can't be read).
+fn print_archive(name: &str, label: &str, files: &[sector64::listing::ListedFile]) {
+    outln!("\"{name}\" {label}");
+    for f in files {
+        let quoted = format!("\"{}\"", f.name);
+        let size = f
+            .data
+            .as_ref()
+            .map_or_else(|_| "?".to_string(), |d| d.len().to_string());
+        let mut line = format!("{size:<8}{quoted:<18} {}", f.kind);
+        if let Some((packed, method)) = &f.packed {
+            line += &format!("  packed {packed} ({method})");
+        }
+        if let Err(e) = &f.data {
+            line += &format!("  can't be read: {e}");
+        }
+        outln!("{}", line.trim_end());
+    }
+    let n = files.len();
+    outln!("{n} file{}.", if n == 1 { "" } else { "s" });
+}
+
+/// An archive's listing as JSON: `name`, `format`, and `files`, each with
+/// `index`, `name`, `type` (empty where the format keeps none), `size`
+/// (`null` if it can't be read), `packed` (`{size, method}` or `null`) and
+/// `error` (why it can't be read, or `null`).
+fn archive_json(name: &str, label: &str, files: &[sector64::listing::ListedFile]) -> common::Json {
+    use common::Json;
+    let files = files
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            Json::Obj(vec![
+                ("index", Json::num(i + 1)),
+                ("name", Json::str(&f.name)),
+                ("type", Json::str(f.kind)),
+                (
+                    "size",
+                    Json::opt(f.data.as_ref().ok(), |d| Json::num(d.len())),
+                ),
+                (
+                    "packed",
+                    Json::opt(f.packed.as_ref(), |(size, method)| {
+                        Json::Obj(vec![
+                            ("size", Json::num(*size)),
+                            ("method", Json::str(method)),
+                        ])
+                    }),
+                ),
+                (
+                    "error",
+                    Json::opt(f.data.as_ref().err(), |e| Json::str(e.to_string())),
+                ),
+            ])
+        })
+        .collect();
+    Json::Obj(vec![
+        ("name", Json::str(name)),
+        ("format", Json::str(label)),
+        ("files", Json::Arr(files)),
+    ])
 }

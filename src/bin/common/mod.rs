@@ -64,8 +64,9 @@ pub enum Loaded {
     /// A disk image (D64, D71, D81, G64, D2M, or a Zip-Code set joined up).
     Disk(sector64::Disk),
     /// An archive's files, with the archive's file name (no extension) for
-    /// naming whatever is made from it.
-    Archive(String, Vec<sector64::listing::ListedFile>),
+    /// naming whatever is made from it, and what kind of archive it is
+    /// (e.g. `Lynx archive`).
+    Archive(String, &'static str, Vec<sector64::listing::ListedFile>),
 }
 
 impl Loaded {
@@ -73,7 +74,7 @@ impl Loaded {
     pub fn files(self) -> Result<Vec<sector64::listing::ListedFile>, String> {
         match self {
             Loaded::Disk(d) => sector64::listing::disk_files(&d).map_err(|e| e.to_string()),
-            Loaded::Archive(_, files) => Ok(files),
+            Loaded::Archive(_, _, files) => Ok(files),
         }
     }
 }
@@ -130,7 +131,11 @@ fn load_bytes(shown: &str, name: &str, bytes: Vec<u8>) -> Result<Loaded, String>
         ext
     };
     match read_archive(ext, &bytes) {
-        Some(Ok(archive)) => Ok(Loaded::Archive(stem.to_string(), archive.files)),
+        Some(Ok(archive)) => Ok(Loaded::Archive(
+            stem.to_string(),
+            archive.label,
+            archive.files,
+        )),
         Some(Err(e)) => Err(format!("{shown}: {e}")),
         None => Err(format!(
             "{shown}: not a disk image or archive ({disk_error})"

@@ -316,7 +316,7 @@ manuals to `~/.local/share/doc/sector64`. Requires `cargo` (install Rust from
 
 ```sh
 cargo test                           # unit tests, incl. malformed-image rejections
-cargo run --bin s64ls -- disk.d64    # directory listing
+cargo run --bin s64ls -- disk.d64    # directory listing (or any archive)
 cargo run --bin s64extract -- disk.d64 GAME > game.prg   # extract one file
 cargo run --bin s64val -- disk.d64                       # validate vs. the BAM
 cargo run --bin s64extract -- --list disk.d64 MENU       # list a BASIC program
