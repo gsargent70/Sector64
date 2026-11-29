@@ -53,6 +53,12 @@ pub(crate) fn host_import(
     };
     match (ext.as_str(), pc64) {
         ("prg", _) => Ok(named(FileType::Prg)),
+        // Host text: converted to PETSCII, as a C64 text file (a SEQ).
+        ("txt", _) => Ok(ImportFile {
+            name: cbm_name_from(path),
+            file_type: FileType::Seq,
+            data: sector64::petscii::text_to_petscii(&String::from_utf8_lossy(&bytes)),
+        }),
         ("seq", _) => Ok(named(FileType::Seq)),
         ("usr", _) => Ok(named(FileType::Usr)),
         ("del", _) => Ok(named(FileType::Del)),

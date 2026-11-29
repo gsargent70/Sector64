@@ -94,8 +94,13 @@ archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
 ### `s64extract` — extract one file to stdout
 
 ```
-s64extract [--list[=v2|7.0|simons]] <image> <name>
+s64extract [--list[=v2|7.0|simons] | --text] <image> <name>
 ```
+
+With `--text`, a text file (a SEQ, say) is written as readable text
+instead of raw bytes, converted from PETSCII the way `petcat -text` does
+(lower and upper case, RETURN as a line break; codes with no text form as
+`{$xx}`).
 
 Writes the raw bytes of the named file to stdout. `<name>` is matched
 case-insensitively against the displayed directory name. Redirect to
@@ -307,7 +312,7 @@ left out (they're listed on stderr), and `2` when nothing was written.
 
 ```
 s64write format    <image> <disk name> <id> [d64|d71|d81]
-s64write add       <image> <cbm name> <host file> [prg|seq|usr]
+s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 s64write delete    <image> <entry>
 s64write rename    <image> <entry> <new name>
 s64write name      <image> <disk name> <id>
@@ -331,7 +336,8 @@ images can be edited too). Edits are written back to the same file.
   `d81`). It won't replace an existing file.
 - `add` stores a host file's raw bytes as a new directory entry (type
   defaults to `prg`; for a PRG the bytes include the two-byte load
-  address).
+  address). With `text`, a host text file is converted to PETSCII and
+  stored as a SEQ.
 - `delete` scratches an entry and frees its blocks; `rename` changes a
   name.
 - `name` changes the disk's name and two-character ID.

@@ -372,6 +372,7 @@ impl App {
             Act::AddSeparator => self.add_separator(),
             Act::AddBootMenu => self.add_boot_menu(),
             Act::CancelLoading => self.cancel_loading(),
+            Act::ExtractText => self.extract_text(),
             Act::Undelete(n) => {
                 let ft = match self.undelete_type {
                     1 => FileType::Seq,
@@ -1463,6 +1464,46 @@ impl App {
             self.pane.selected = Some(i);
             self.status = done;
         }
+    }
+
+    /// Save the selected (or marked) files into the Output folder as
+    /// readable text, `NAME.txt`, converted from PETSCII.
+    pub(crate) fn extract_text(&mut self) {
+        let rows = self.chosen_rows();
+        if rows.is_empty() {
+            self.status = "Select a file first".into();
+            return;
+        }
+        let dir = if self.out_dir.is_empty() {
+            PathBuf::from(".")
+        } else {
+            PathBuf::from(&self.out_dir)
+        };
+        let (mut wrote, mut failed) = (Vec::new(), 0);
+        for i in rows {
+            let Some(node) = self.pane.nodes.get(i) else {
+                continue;
+            };
+            let Ok(data) = &node.data else {
+                failed += 1;
+                continue;
+            };
+            let dest = dir.join(format!("{}.txt", sanitize(&node.name)));
+            let text = sector64::petscii::petscii_to_text(data);
+            match std::fs::write(&dest, text) {
+                Ok(()) => wrote.push(dest),
+                Err(_) => failed += 1,
+            }
+        }
+        self.status = match (wrote.as_slice(), failed) {
+            ([one], 0) => format!("Wrote {} as text", one.display()),
+            (many, 0) => format!("Wrote {} text file(s) to {}", many.len(), dir.display()),
+            (many, n) => format!(
+                "Wrote {} text file(s) to {}; cannot write {n}",
+                many.len(),
+                dir.display()
+            ),
+        };
     }
 
     /// Add a boot menu, called MENU, first on the disk.

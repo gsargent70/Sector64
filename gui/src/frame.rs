@@ -294,8 +294,9 @@ impl App {
                                 )
                                 .on_hover_text(
                                     "a file named .prg, .seq, .usr or .del, or a PC64 \
-                                         .P00/.S00/.U00 file, gets the type it names; \
-                                         any other file gets this one",
+                                         .P00/.S00/.U00 file, gets the type it names; a \
+                                         .txt becomes a SEQ, converted to PETSCII; any \
+                                         other file gets this one",
                                 );
                                 ui.horizontal(|ui| {
                                     for (i, t) in ["prg", "seq", "usr"].iter().enumerate() {
@@ -319,6 +320,16 @@ impl App {
                         "select a file to extract it",
                     ) {
                         acts.push(Act::ExtractSelected);
+                    }
+                    if menu_entry(
+                        ui,
+                        sel_extractable,
+                        entry(&ic.down, "Extract as Text", ""),
+                        "save the selected file(s) into the Output folder as readable \
+                         text (NAME.txt), converted from PETSCII",
+                        "select a text file (a SEQ, say) to extract it as text",
+                    ) {
+                        acts.push(Act::ExtractText);
                     }
                     if menu_entry(
                         ui,

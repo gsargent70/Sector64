@@ -214,3 +214,21 @@ fn type_and_address_change_an_entry() {
     let (code, _) = w(&["type", &i, "one", "rel"]);
     assert_eq!(code, Some(1));
 }
+
+#[test]
+fn text_goes_in_with_add_and_out_with_extract_text() {
+    let (img, i) = setup("text");
+    let host = img.with_file_name("notes.txt");
+    std::fs::write(&host, "Line One\nline two\n").unwrap();
+    assert!(ok(&["add", &i, "notes", host.to_str().unwrap(), "text"]).contains("seq"));
+    let d = Disk::load(std::fs::read(&img).unwrap()).unwrap();
+    let e = d.find_entry("NOTES").unwrap().unwrap();
+    assert_eq!(e.file_type, sector64::FileType::Seq);
+    assert_eq!(d.read_entry(&e).unwrap()[..4], [0xCC, 0x49, 0x4E, 0x45]);
+    let o = Command::new(env!("CARGO_BIN_EXE_s64extract"))
+        .args(["--text", &i, "notes"])
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    assert_eq!(String::from_utf8(o.stdout).unwrap(), "Line One\nline two\n");
+}

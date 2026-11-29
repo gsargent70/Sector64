@@ -332,6 +332,8 @@ enum Act {
     OpenDiskName,
     /// Stop waiting for a file that's opening in the background.
     CancelLoading,
+    /// Save the selected file(s) into the Output folder as readable text.
+    ExtractText,
     /// Bring back scratched file `n` (an index into `Disk::scratched`).
     Undelete(usize),
     /// Enter or a double-click on a row: open it if it's a disk image or
