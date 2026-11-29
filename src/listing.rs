@@ -55,6 +55,7 @@ pub fn read_archive(ext: &str, bytes: &[u8]) -> Option<Result<Archive>> {
         "wr3" => ("Wraptor-3 archive", wr3_files(bytes)),
         e if is_p00(e) => ("PC64 container", parse_p00(bytes).map(|f| stored(vec![f]))),
         "sid" => ("SID music file", sid_file(bytes)),
+        "zip" => ("ZIP archive", zip_files(bytes)),
         _ => return None,
     };
     Some(files.map(|files| Archive { label, files }))
@@ -77,6 +78,61 @@ fn is_p00(ext: &str) -> bool {
         ext.as_bytes(),
         [b'p' | b's' | b'u' | b'r' | b'd', b'0'..=b'9', b'0'..=b'9']
     )
+}
+
+/// The extensions of the disk images Sector64 reads.
+const DISK_EXTS: [&str; 5] = ["d64", "d71", "d81", "g64", "d2m"];
+
+/// A file name's extension, lower case ("" for none).
+fn ext_of(name: &str) -> String {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    match file.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => ext.to_ascii_lowercase(),
+        _ => String::new(),
+    }
+}
+
+/// Whether Sector64 opens a file of this name: a disk image, or an archive
+/// [`read_archive`] reads.
+pub fn opens(name: &str) -> bool {
+    let ext = ext_of(name);
+    DISK_EXTS.contains(&ext.as_str()) || read_archive(&ext, &[]).is_some()
+}
+
+/// A ZIP member's badge: a CBM type for a file named like one, the format
+/// for a disk image or archive, else none.
+fn member_kind(name: &str) -> &'static str {
+    const KNOWN: [&str; 23] = [
+        "prg", "seq", "usr", "del", "rel", "d64", "d71", "d81", "g64", "d2m", "t64", "lnx", "lbr",
+        "arc", "sda", "lha", "lzh", "sfx", "wr3", "p00", "sid", "tap", "zip",
+    ];
+    let ext = ext_of(name);
+    KNOWN.iter().find(|k| **k == ext).copied().unwrap_or("")
+}
+
+/// A ZIP's files, folders left out.
+fn zip_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
+    Ok(crate::zip::parse_zip(bytes)?
+        .into_iter()
+        .map(|m| ListedFile {
+            kind: member_kind(&m.name),
+            data: m.data.map_err(crate::Error::BadMember),
+            name: m.name,
+            packed: None,
+        })
+        .collect())
+}
+
+/// The one disk image or archive in a ZIP (its name and bytes), when there
+/// is exactly one: then it's what opening the ZIP should show.
+pub fn zip_inner(bytes: &[u8]) -> Option<(String, Vec<u8>)> {
+    let members = crate::zip::parse_zip(bytes).ok()?;
+    let mut openable = members.into_iter().filter(|m| opens(&m.name));
+    let only = openable.next()?;
+    if openable.next().is_some() {
+        return None;
+    }
+    Some((only.name, only.data.ok()?))
 }
 
 /// A SID file as a listing of one: the tune, named by its title, with the
@@ -195,5 +251,19 @@ mod tests {
         for name in ["5!GAME", "1!", "GAME", "1GAME"] {
             assert!(zipcode_parts(Path::new(name)).is_none(), "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod zip_tests {
+    use super::*;
+
+    #[test]
+    fn names_that_open_and_zip_badges() {
+        assert!(opens("games/Elite.D64") && opens("x.lha") && opens("tune.sid") && opens("y.zip"));
+        assert!(!opens("readme.txt") && !opens("d64") && !opens("prog.prg"));
+        assert_eq!(member_kind("A/B.PRG"), "prg");
+        assert_eq!(member_kind("disk.d81"), "d81");
+        assert_eq!(member_kind("notes.txt"), "");
     }
 }

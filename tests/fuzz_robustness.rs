@@ -109,6 +109,16 @@ fn no_panics_on_arbitrary_input() {
             let _ = parse_lbr(&buf);
             let _ = sector64::parse_p00(&buf);
             let _ = sector64::parse_cvt(&buf);
+            let _ = sector64::inflate::inflate(&buf, 1 << 20);
+            let _ = sector64::zip::parse_zip(&buf);
+            // ...and behind a ZIP end record pointing at them, so the
+            // directory walk gets going.
+            let mut zip = buf.clone();
+            zip.extend(b"PK\x05\x06\0\0\0\0\x01\0\x01\0");
+            zip.extend((buf.len() as u32).to_le_bytes());
+            zip.extend([0, 0, 0, 0, 0, 0]);
+            let _ = sector64::zip::parse_zip(&zip);
+            let _ = sector64::listing::zip_inner(&zip);
             // ...and behind a SID magic and version, so the header parser
             // gets past its first checks.
             for (magic, version) in [(b"PSID", 1u8), (b"RSID", 2), (b"PSID", 3), (b"PSID", 4)] {

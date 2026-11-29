@@ -168,6 +168,12 @@ job with those failure modes designed out:
   GEOS tool exists to check the bytes, so the split follows the documented
   record geometry rather than an oracle.)
 
+- **ZIP** (`zip::parse_zip`, `inflate::inflate`): stored and deflated
+  members, each checked against its CRC-32, with a DEFLATE decoder written
+  from RFC 1951 (the core takes no dependencies). A ZIP holding one disk
+  image or archive opens as that file. Checked against Python's
+  `zlib`/`zipfile` at every strategy and level, and against Info-ZIP's `zip`.
+
 - **SID music** (`sid::parse_sid`): the PSID/RSID header of a High Voltage
   SID Collection tune, versions 1 to 4 — title, author and release (Latin-1),
   songs and start song, load/init/play addresses (the load address from the
@@ -226,7 +232,7 @@ cargo run -p sector64-gui -- disk.d64     # open a file on launch
 ```
 
 Open a `.d64/.d71/.d81/.g64/.d2m` disk, an `.arc/.sda/.lha/.lzh/.sfx/.lbr/
-.t64/.lnx/.p00/.wr3` archive or a `.sid` tune, click a file, and **Extract selected** (or
+.t64/.lnx/.p00/.wr3` archive, a `.sid` tune or a `.zip` holding any of them, click a file, and **Extract selected** (or
 **Extract all**) to the chosen output directory. The side pane **previews** the
 selected file as a hex dump, PETSCII text, or a BASIC program listed as
 `LIST` shows it, in BASIC V2, the C128's BASIC 7.0 or Simons' BASIC (detected

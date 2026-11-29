@@ -161,6 +161,8 @@ struct Pane {
     selected: Option<usize>,
     /// Extra rows marked for a multi-file extract (Ctrl/Shift-click).
     marked: std::collections::BTreeSet<usize>,
+    /// The listing is a ZIP's members, so opening one is a double-click.
+    zip_listing: bool,
     /// Column sort: `(key, ascending)`; `None` is directory order.
     sort: Option<(SortKey, bool)>,
     /// Case-insensitive name filter; empty shows everything.
@@ -328,6 +330,9 @@ enum Act {
     CancelLoading,
     /// Bring back scratched file `n` (an index into `Disk::scratched`).
     Undelete(usize),
+    /// Enter or a double-click on a row: open it if it's a disk image or
+    /// archive in a ZIP's listing, else extract it.
+    Activate,
     /// Give the disk the name and ID typed in the Disk Name dialog.
     SetHeader,
     /// Open the Name Characters dialog on the selected entry.

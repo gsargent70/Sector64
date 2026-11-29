@@ -2412,3 +2412,126 @@ fn undelete_window_lists_scratched_files_and_brings_one_back() {
     );
     assert!(!app.show_undelete);
 }
+
+/// A ZIP of stored members, built from the ZIP layout.
+fn stored_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let crc = sector64::inflate::crc32;
+    let (mut out, mut central) = (Vec::new(), Vec::new());
+    for (name, data) in files {
+        let local = out.len() as u32;
+        let sizes = [crc(data), data.len() as u32, data.len() as u32];
+        out.extend(b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00\x00\x00");
+        sizes.iter().for_each(|v| out.extend(v.to_le_bytes()));
+        out.extend((name.len() as u16).to_le_bytes());
+        out.extend([0, 0]);
+        out.extend(name.as_bytes());
+        out.extend(*data);
+        central.extend(b"PK\x01\x02\x14\x00\x14\x00\x00\x00\x00\x00\x00\x00\x00\x00");
+        sizes.iter().for_each(|v| central.extend(v.to_le_bytes()));
+        central.extend((name.len() as u16).to_le_bytes());
+        central.extend([0; 12]);
+        central.extend(local.to_le_bytes());
+        central.extend(name.as_bytes());
+    }
+    let (at, n) = (out.len() as u32, files.len() as u16);
+    out.extend(&central);
+    out.extend(b"PK\x05\x06\x00\x00\x00\x00");
+    out.extend(n.to_le_bytes());
+    out.extend(n.to_le_bytes());
+    out.extend((central.len() as u32).to_le_bytes());
+    out.extend(at.to_le_bytes());
+    out.extend([0, 0]);
+    out
+}
+
+#[test]
+fn a_zip_with_one_disk_opens_it_read_only() {
+    let dir = scratch("zip1");
+    let path = dir.join("game.zip");
+    std::fs::write(
+        &path,
+        stored_zip(&[("readme.txt", b"hi"), ("game.d64", &sample_d64())]),
+    )
+    .unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    assert!(
+        app.pane.read_only_disk && app.pane.disk.is_none(),
+        "{}",
+        app.status
+    );
+    assert!(
+        app.pane
+            .title
+            .ends_with("(game.d64 in game.zip, read-only)"),
+        "{}",
+        app.pane.title
+    );
+    assert_eq!(app.pane.nodes[0].name, "HELLO");
+    // Saving can't write a disk image over the ZIP.
+    app.apply(Act::Save);
+    assert_eq!(std::fs::read(&path).unwrap()[..2], *b"PK");
+}
+
+#[test]
+fn a_zip_of_several_lists_them_and_opens_one_on_double_click() {
+    let dir = scratch("zip2");
+    let path = dir.join("collection.zip");
+    let mut damaged = stored_zip(&[("bad.prg", b"\x01\x08xyz")]);
+    let at = damaged.windows(3).position(|w| w == b"xyz").unwrap();
+    damaged[at] = b'X';
+    std::fs::write(&path, &damaged).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    assert_eq!(
+        app.pane.nodes[0].data.as_ref().unwrap_err(),
+        "it fails its CRC check"
+    );
+
+    std::fs::write(
+        &path,
+        stored_zip(&[
+            ("disks/one.d64", &sample_d64()),
+            ("disks/two.d64", &sample_d64()),
+            ("notes.txt", b"some notes"),
+        ]),
+    )
+    .unwrap();
+    let mut app = App {
+        out_dir: dir.display().to_string(),
+        ..Default::default()
+    };
+    app.open(&path);
+    assert!(app.pane.zip_listing);
+    assert_eq!(app.pane.title, "collection.zip: ZIP archive, 3 file(s)");
+    let rows: Vec<_> = app
+        .pane
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.badge.as_str(), n.detail.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("disks/one.d64", "d64", "double-click to open"),
+            ("disks/two.d64", "d64", "double-click to open"),
+            ("notes.txt", "", "")
+        ]
+    );
+    // A text member extracts as usual.
+    app.pane.selected = Some(2);
+    app.apply(Act::Activate);
+    assert_eq!(std::fs::read(dir.join("notes.txt")).unwrap(), b"some notes");
+    // A disk image opens, read-only, in the pane.
+    app.pane.selected = Some(1);
+    app.apply(Act::Activate);
+    assert!(app.pane.read_only_disk && !app.pane.zip_listing);
+    assert!(
+        app.pane
+            .title
+            .ends_with("(two.d64 in collection.zip, read-only)"),
+        "{}",
+        app.pane.title
+    );
+    assert_eq!(app.pane.opened_path.as_deref(), path.to_str());
+}

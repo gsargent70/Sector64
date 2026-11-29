@@ -41,6 +41,9 @@ The examples below use the bare command name as if the tools are on your
   failure. (`s64cmp` uses `1` for "they differ" and `2` for any failure.)
 - **CBM names** are matched case-insensitively against the name as shown
   in the directory listing.
+- **ZIP files**: `s64cmp`, `s64conv` and `s64find` take a `.zip` wherever
+  they take a disk or archive. A ZIP holding one disk image or archive is
+  that file; any other ZIP is a listing of its members.
 - **JSON**: `s64ls`, `s64val`, `s64cmp` and `s64find` take `--json` to
   print their results as one JSON document (indented, UTF-8) instead of
   text, for scripts. The exit status is the same as without it. Keys are

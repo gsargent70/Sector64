@@ -89,6 +89,15 @@ Music:
     .sid  (PSID / RSID, as in the High Voltage SID Collection;
            opens as a listing of one tune — see SID in section 6)
 
+ZIP files (.zip), as most C64 downloads come:
+    A ZIP holding one disk image or archive opens as that file
+    (a disk image read-only, so Save can't write a D64 over the
+    ZIP; Convert To or Save As make a writable copy). Any other
+    ZIP lists its files: double-click (or Enter) a disk image or
+    archive in the list to open it, or anything else to extract
+    it. Members are checked against their CRC; an encrypted or
+    damaged one is listed with the reason.
+
 Archives you can create and save:
     .t64  .lnx  .lbr  .p00
 
@@ -172,7 +181,8 @@ the right and the listing makes room for it:
 
 Four ways:
 
-  - Menu:  File > Open…  (or press Ctrl+O), then pick a file.
+  - Menu:  File > Open…  (or press Ctrl+O), then pick a file
+    (a .zip too; see "ZIP files" in section 2).
   - Recent files:  File > Open Recent, or click a name under
     RECENT FILES on the start screen.
   - Launch argument:  sector64-gui <path>
