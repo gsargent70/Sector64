@@ -245,6 +245,8 @@ struct App {
     show_disk_name: bool,
     /// The Name Characters dialog, when it's open.
     name_edit: Option<NameEdit>,
+    /// The Type and Address dialog, when it's open.
+    file_props: Option<FileProps>,
     disk_name: String,
     disk_id: String,
     basic: BasicEditor,
@@ -339,6 +341,10 @@ enum Act {
     SetHeader,
     /// Open the Name Characters dialog on the selected entry.
     OpenNameChars,
+    /// Open the Type and Address dialog on the selected file.
+    OpenFileProps,
+    /// Apply the Type and Address dialog.
+    SetFileProps,
     /// Write the Name Characters dialog's name to its entry.
     SetNameRaw,
     /// A file was dropped on the window with nothing editable open: open it.

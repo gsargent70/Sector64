@@ -411,3 +411,106 @@ pub(crate) fn loading_progress(read: u64, size: u64) -> (f32, String) {
         )
     }
 }
+
+/// The types the Type and Address dialog offers, in order.
+pub(crate) const PROP_TYPES: [(FileType, &str); 4] = [
+    (FileType::Prg, "PRG"),
+    (FileType::Seq, "SEQ"),
+    (FileType::Usr, "USR"),
+    (FileType::Del, "DEL"),
+];
+
+/// The Type and Address dialog: one file's type, and its load address
+/// (its first two bytes), being changed.
+pub(crate) struct FileProps {
+    /// The file, by its row.
+    pub(crate) index: usize,
+    pub(crate) name: String,
+    /// Which of [`PROP_TYPES`] is chosen.
+    pub(crate) type_sel: usize,
+    /// The address as typed, and what it was (`None` for a file too short
+    /// to have one).
+    pub(crate) addr: String,
+    pub(crate) was: Option<u16>,
+}
+
+impl FileProps {
+    pub(crate) fn new(index: usize, name: &str, file_type: FileType, data: &[u8]) -> FileProps {
+        let was = (data.len() >= 2).then(|| u16::from_le_bytes([data[0], data[1]]));
+        FileProps {
+            index,
+            name: name.to_string(),
+            type_sel: PROP_TYPES
+                .iter()
+                .position(|t| t.0 == file_type)
+                .unwrap_or(0),
+            addr: was.map_or_else(String::new, |a| format!("${a:04X}")),
+            was,
+        }
+    }
+
+    /// The chosen type.
+    pub(crate) fn file_type(&self) -> FileType {
+        PROP_TYPES[self.type_sel.min(PROP_TYPES.len() - 1)].0
+    }
+
+    /// The address to write: `Ok(None)` when it's unchanged (or the file
+    /// has none), `Err` when what's typed isn't an address.
+    pub(crate) fn new_address(&self) -> Result<Option<u16>, String> {
+        let Some(was) = self.was else { return Ok(None) };
+        match sector64::diredit::parse_address(&self.addr) {
+            Some(a) if a == was => Ok(None),
+            Some(a) => Ok(Some(a)),
+            None => Err(format!(
+                "'{}' isn't an address: type $0801, 0x0801 or 2049",
+                self.addr.trim()
+            )),
+        }
+    }
+}
+
+/// The Type and Address dialog's contents.
+pub(crate) fn file_props_ui(ui: &mut egui::Ui, p: &mut FileProps, ok: &mut bool, close: &mut bool) {
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    ui.label(format!("\"{}\"", p.name));
+    ui.add_space(4.0);
+    egui::Grid::new("file_props_grid")
+        .num_columns(2)
+        .spacing([12.0, 8.0])
+        .show(ui, |ui| {
+            ui.label("Type");
+            ui.horizontal(|ui| {
+                for (i, (_, label)) in PROP_TYPES.iter().enumerate() {
+                    ui.selectable_value(&mut p.type_sel, i, *label);
+                }
+            });
+            ui.end_row();
+            ui.label("Load address");
+            if p.was.is_some() {
+                ui.add(
+                    egui::TextEdit::singleline(&mut p.addr)
+                        .char_limit(6)
+                        .desired_width(80.0),
+                )
+                .on_hover_text("where a PRG loads: its first two bytes ($0801 is BASIC's)");
+            } else {
+                ui.label(egui::RichText::new("(too short to have one)").color(c64::TEXT_DIM));
+            }
+            ui.end_row();
+        });
+    if let Err(e) = p.new_address() {
+        ui.label(egui::RichText::new(e).color(c64::WARN));
+    }
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        if ui
+            .add_enabled(p.new_address().is_ok(), egui::Button::new("OK"))
+            .clicked()
+        {
+            *ok = true;
+        }
+        if ui.button("Cancel").clicked() {
+            *close = true;
+        }
+    });
+}

@@ -37,7 +37,6 @@ the core plus one front end.
 | APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M; less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
 | DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S |
 | DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion |
-| EDIT-12 | Change a file's type (PRG/SEQ/USR) and a PRG's load address without the sector editor | S |
 | EDIT-13 | Text files in and out: add a .txt as SEQ with ASCII-to-PETSCII conversion (line endings, case), extract SEQ as readable text | S |
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
 | FMT-15 | Extract PRGs from TAP files by decoding standard CBM tape blocks | M; TAP is only summarised today |
@@ -108,6 +107,7 @@ Changing disks and building archives.
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
 | EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done v1.0.15 | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
 | EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done v1.0.15 | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
+| EDIT-12 | Change a file's type (PRG/SEQ/USR/DEL) and a PRG's load address without the sector editor | S | Done (unreleased, #78) | core `Disk::set_type`, `Disk::set_load_address`, `diredit::parse_address`; GUI Edit > Type and Address… (disk or new archive, one undo step); `s64write type`/`address`; REL refused |
 
 ## 4. Disk tools (DISK)
 

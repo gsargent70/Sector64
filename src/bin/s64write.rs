@@ -11,6 +11,8 @@
 //! s64write move      <image> <entry> <position|last>
 //! s64write separator <image> [<after entry>]
 //! s64write menu      <image> [<name>]
+//! s64write type      <image> <entry> <prg|seq|usr|del>
+//! s64write address   <image> <entry> <$hex|decimal>
 //! s64write deleted   <image>
 //! s64write undelete  <image> <scratched> [prg|seq|usr]
 //! s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
@@ -52,6 +54,8 @@ fn main() -> ExitCode {
         Some("separator") if strs.len() == 2 || strs.len() == 3 => {
             cmd_separator(&strs[1], strs.get(2).map(String::as_str))
         }
+        Some("type") if strs.len() == 4 => cmd_type(&strs[1], &strs[2], &strs[3]),
+        Some("address") if strs.len() == 4 => cmd_address(&strs[1], &strs[2], &strs[3]),
         Some("menu") if strs.len() == 2 || strs.len() == 3 => {
             cmd_menu(&strs[1], strs.get(2).map_or("MENU", String::as_str))
         }
@@ -74,6 +78,8 @@ fn main() -> ExitCode {
                  s64write move      <image> <entry> <position|last>\n  \
                  s64write separator <image> [<after entry>]\n  \
                  s64write menu      <image> [<name>]\n  \
+                 s64write type      <image> <entry> <prg|seq|usr|del>\n  \
+                 s64write address   <image> <entry> <$hex|decimal>\n  \
                  s64write deleted   <image>\n  \
                  s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
                  s64write import    <image> <archive.t64|.lnx|.lbr|.p00>\n  \
@@ -415,5 +421,43 @@ fn cmd_menu(image: &str, name: &str) -> Result<String, String> {
     };
     Ok(format!(
         "added \"{name}\" first on the disk, listing {n} program(s){note}"
+    ))
+}
+
+/// Change an entry's file type (not to or from REL).
+fn cmd_type(image: &str, entry: &str, ty: &str) -> Result<String, String> {
+    let file_type = match ty.to_ascii_lowercase().as_str() {
+        "del" => FileType::Del,
+        other => parse_type(Some(other))?,
+    };
+    let mut disk = load(image)?;
+    let i = entry_index(&disk, entry)?;
+    disk.set_type(i, file_type).map_err(|_| {
+        "REL files can't change type (their side sectors would be lost)".to_string()
+    })?;
+    save(image, &disk)?;
+    Ok(format!(
+        "\"{}\" is now {}",
+        entry_name(&disk, i),
+        file_type.mnemonic()
+    ))
+}
+
+/// Change an entry's load address (its first two bytes).
+fn cmd_address(image: &str, entry: &str, address: &str) -> Result<String, String> {
+    let addr = sector64::diredit::parse_address(address)
+        .ok_or_else(|| format!("'{address}' isn't an address (use $0801, 0x0801 or 2049)"))?;
+    let mut disk = load(image)?;
+    let i = entry_index(&disk, entry)?;
+    disk.set_load_address(i, addr).map_err(|_| {
+        format!(
+            "\"{}\" is too short to have a load address",
+            entry_name(&disk, i)
+        )
+    })?;
+    save(image, &disk)?;
+    Ok(format!(
+        "\"{}\" now loads at ${addr:04X}",
+        entry_name(&disk, i)
     ))
 }
