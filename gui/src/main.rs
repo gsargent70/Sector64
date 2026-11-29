@@ -275,6 +275,23 @@ struct App {
     /// Emulators started by Run in VICE, with the temporary folder each runs
     /// from (removed at exit once that emulator has closed).
     vice_runs: Vec<(std::process::Child, PathBuf)>,
+    /// A file being opened in the background.
+    loading: Option<Loading>,
+}
+
+/// A file being read and decoded on another thread (APP-07).
+struct Loading {
+    path: PathBuf,
+    /// The thread's result, when it has one.
+    rx: std::sync::mpsc::Receiver<Result<Opened, String>>,
+    /// Bytes read so far, and the file's size.
+    read: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    size: u64,
+    started: std::time::Instant,
+    /// The pane it opens in (the right one, in dual view).
+    right: bool,
+    /// Added to the status line once it's open (dropped files left out).
+    note: Option<String>,
 }
 
 /// Actions collected from the UI and applied after the frame (keeps egui
@@ -303,6 +320,8 @@ enum Act {
     AddSeparator,
     /// Open the Disk Name dialog with the disk's name and ID.
     OpenDiskName,
+    /// Stop waiting for a file that's opening in the background.
+    CancelLoading,
     /// Give the disk the name and ID typed in the Disk Name dialog.
     SetHeader,
     /// Open the Name Characters dialog on the selected entry.

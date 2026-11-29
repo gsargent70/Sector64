@@ -356,3 +356,58 @@ pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool,
         }
     });
 }
+
+/// The loading overlay: the whole window dimmed (and not clickable), with
+/// the file's name, how much is read, and Cancel. Returns whether Cancel
+/// was clicked.
+pub(crate) fn loading_ui(ctx: &egui::Context, l: &Loading) -> bool {
+    let screen = ctx.screen_rect();
+    let mut cancel = false;
+    egui::Area::new(egui::Id::new("loading_shade"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(screen.min)
+        .show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(screen.size(), egui::Sense::click_and_drag());
+            ui.painter()
+                .rect_filled(rect, 0.0, egui::Color32::from_black_alpha(140));
+        });
+    egui::Window::new(egui::RichText::new("OPENING").color(c64::ACCENT).strong())
+        .order(egui::Order::Tooltip)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            // At least this wide; the progress line widens it if it needs
+            // to, and a long name is cut short rather than widening it.
+            let width = 320.0f32.min(screen.width() - 60.0);
+            ui.set_min_width(width);
+            let name = l.path.file_name().unwrap_or(l.path.as_os_str());
+            ui.set_max_width(width.max(420.0f32.min(screen.width() - 60.0)));
+            ui.add(egui::Label::new(name.to_string_lossy()).truncate());
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+            let read = l.read.load(std::sync::atomic::Ordering::Relaxed);
+            // The words go above the bar: in the wide C64 font they don't
+            // fit inside it.
+            let (bar, text) = loading_progress(read, l.size);
+            ui.label(egui::RichText::new(text).color(c64::TEXT_DIM));
+            ui.add(egui::ProgressBar::new(bar).animate(read >= l.size));
+            if ui.button("Cancel").clicked() {
+                cancel = true;
+            }
+        });
+    cancel
+}
+
+/// The progress bar's fill and words: how much of the file is read, then
+/// "decoding" while the archive or disk is worked through.
+pub(crate) fn loading_progress(read: u64, size: u64) -> (f32, String) {
+    let mb = |n: u64| n as f64 / (1024.0 * 1024.0);
+    if size == 0 || read >= size {
+        (1.0, "Decoding…".into())
+    } else {
+        (
+            read as f32 / size as f32,
+            format!("Reading {:.1} of {:.1} MB", mb(read), mb(size)),
+        )
+    }
+}

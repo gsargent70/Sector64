@@ -284,7 +284,37 @@ pub(crate) fn zipcode_set(path: &Path) -> Option<Result<Vec<u8>, String>> {
 
 /// Open a path as an editable disk or a read-only listing.
 pub(crate) fn open_path(path: &Path) -> Result<Opened, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    open_path_counted(path, &std::sync::atomic::AtomicU64::new(0))
+}
+
+/// Read a whole file, adding each chunk's size to `read` as it goes, so a
+/// progress bar can follow a big file or a slow drive.
+pub(crate) fn read_counted(
+    path: &Path,
+    read: &std::sync::atomic::AtomicU64,
+) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let size = file.metadata().map(|m| m.len() as usize).unwrap_or(0);
+    let mut out = Vec::with_capacity(size);
+    let mut chunk = vec![0u8; 1 << 20];
+    loop {
+        let n = file.read(&mut chunk)?;
+        if n == 0 {
+            return Ok(out);
+        }
+        out.extend_from_slice(&chunk[..n]);
+        read.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// [`open_path`], counting the bytes read into `read`.
+pub(crate) fn open_path_counted(
+    path: &Path,
+    read: &std::sync::atomic::AtomicU64,
+) -> Result<Opened, String> {
+    let bytes =
+        read_counted(path, read).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
