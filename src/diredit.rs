@@ -107,6 +107,36 @@ impl Disk {
         self.put_entry_bytes(at, &b)
     }
 
+    /// Change directory entry `index`'s file type, keeping its closed and
+    /// lock flags. Refuses REL, either way: a REL file's side sectors would
+    /// be missing or left behind.
+    pub fn set_type(&mut self, index: usize, file_type: FileType) -> Result<()> {
+        let (at, mut b) = self.entry_bytes(index)?;
+        let now = FileType::from_nibble(b[0]);
+        if matches!(now, FileType::Rel) || matches!(file_type, FileType::Rel | FileType::Other(_)) {
+            return Err(Error::CannotCopy("REL files"));
+        }
+        b[0] = (b[0] & 0xF0) | file_type.to_nibble();
+        self.put_entry_bytes(at, &b)
+    }
+
+    /// Change the load address of directory entry `index`: the first two
+    /// bytes of its data (a PRG's, read little-endian), in its first block.
+    /// Refuses a file shorter than two bytes, and directory art.
+    pub fn set_load_address(&mut self, index: usize, address: u16) -> Result<()> {
+        let e = self
+            .directory()?
+            .get(index)
+            .cloned()
+            .ok_or(Error::FileNotFound)?;
+        if self.is_placeholder(&e) || self.read_entry(&e)?.len() < 2 {
+            return Err(Error::FileNotFound);
+        }
+        let b = self.block_mut(e.first_track, e.first_sector)?;
+        b[2..4].copy_from_slice(&address.to_le_bytes());
+        Ok(())
+    }
+
     /// Change the disk's name (up to 16 characters) and ID (2), as a
     /// directory listing's header line shows them. On a 1581 the ID's copies
     /// in the two BAM blocks change too.
@@ -128,6 +158,19 @@ impl Disk {
             }
         }
         Ok(())
+    }
+}
+
+/// A load address as typed: `$0801`, `0x0801` or `2049`.
+pub fn parse_address(text: &str) -> Option<u16> {
+    let t = text.trim();
+    let hex = t
+        .strip_prefix('$')
+        .or_else(|| t.strip_prefix("0x"))
+        .or_else(|| t.strip_prefix("0X"));
+    match hex {
+        Some(h) => u16::from_str_radix(h, 16).ok(),
+        None => t.parse().ok(),
     }
 }
 
@@ -270,5 +313,31 @@ mod tests {
         assert_eq!(e.file_type, FileType::Prg, "only the name changed");
         assert_eq!(d.directory().unwrap()[0].name, "F0");
         assert!(d.set_name_raw(2, &name).is_err());
+    }
+
+    #[test]
+    fn type_and_load_address_change_in_place() {
+        let mut d = disk_with(2);
+        d.set_locked(1, true).unwrap();
+        d.set_type(1, FileType::Seq).unwrap();
+        let e = d.directory().unwrap()[1].clone();
+        assert_eq!(
+            (e.file_type, e.locked, e.closed),
+            (FileType::Seq, true, true)
+        );
+        d.set_load_address(1, 0xC000).unwrap();
+        assert_eq!(d.read_entry(&e).unwrap(), [0x00, 0xC0, 1]);
+        assert!(d.set_type(0, FileType::Rel).is_err());
+        assert!(d.validate().unwrap().is_clean());
+        // Too short to have an address, or directory art.
+        d.write_file("ONE", FileType::Prg, &[7]).unwrap();
+        assert!(d.set_load_address(2, 0x0801).is_err());
+        d.add_separator(SEPARATOR, None).unwrap();
+        assert!(d.set_load_address(0, 0x0801).is_err());
+        assert_eq!(parse_address("$0801"), Some(0x0801));
+        assert_eq!(parse_address(" 0xC000"), Some(0xC000));
+        assert_eq!(parse_address("49152"), Some(49152));
+        assert_eq!(parse_address("$10000"), None);
+        assert_eq!(parse_address("pizza"), None);
     }
 }

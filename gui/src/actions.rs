@@ -396,6 +396,23 @@ impl App {
                 }
             }
             Act::SetHeader => self.set_header(),
+            Act::OpenFileProps => {
+                let props = self.pane.selected.and_then(|i| {
+                    let node = self.pane.nodes.get(i)?;
+                    let data = node.data.as_ref().ok()?;
+                    let ft = match (&self.pane.disk, &self.pane.archive) {
+                        (Some(ed), _) => ed.disk.directory().ok()?.get(i)?.file_type,
+                        (None, Some(stage)) => stage.get(i)?.file_type,
+                        _ => return None,
+                    };
+                    Some(FileProps::new(i, &node.name, ft, data))
+                });
+                match props {
+                    Some(p) => self.file_props = Some(p),
+                    None => self.status = "Select a file on a disk or new archive first".into(),
+                }
+            }
+            Act::SetFileProps => self.set_file_props(),
             Act::OpenNameChars => {
                 let entry = self.pane.selected.and_then(|i| {
                     let d = &self.pane.disk.as_ref()?.disk;
@@ -1389,6 +1406,62 @@ impl App {
         });
         if at.is_some() {
             self.pane.selected = at;
+        }
+    }
+
+    /// Apply the Type and Address dialog, as one undo step.
+    pub(crate) fn set_file_props(&mut self) {
+        let Some(p) = self.file_props.take() else {
+            return;
+        };
+        let addr = match p.new_address() {
+            Ok(a) => a,
+            Err(e) => {
+                self.status = e;
+                self.file_props = Some(p);
+                return;
+            }
+        };
+        let (i, ft) = (p.index, p.file_type());
+        let rel_now = match (&self.pane.disk, &self.pane.archive) {
+            (Some(ed), _) => ed
+                .disk
+                .directory()
+                .ok()
+                .and_then(|d| d.get(i).map(|e| e.file_type == FileType::Rel)),
+            (None, Some(stage)) => stage.get(i).map(|f| f.file_type == FileType::Rel),
+            _ => None,
+        };
+        if rel_now == Some(true) {
+            self.status = "REL files can't change type (their side sectors would be lost)".into();
+            return;
+        }
+        let mut done = format!("\"{}\" is now {}", p.name, ft.mnemonic().to_uppercase());
+        if let Some(a) = addr {
+            done += &format!(", loading at ${a:04X}");
+        }
+        if self.pane.disk.is_some() {
+            let ok = self.edit_disk(|d| {
+                d.set_type(i, ft)?;
+                if let Some(a) = addr {
+                    d.set_load_address(i, a)?;
+                }
+                Ok(((), done))
+            });
+            if ok.is_some() {
+                self.pane.selected = Some(i);
+            }
+        } else if let Some(stage) = &mut self.pane.archive {
+            let before = Some(Snapshot::Archive(stage.clone()));
+            let Some(f) = stage.get_mut(i) else { return };
+            f.file_type = ft;
+            if let Some(a) = addr {
+                f.data[..2].copy_from_slice(&a.to_le_bytes());
+            }
+            self.pane.record(before, &done);
+            self.pane.refresh();
+            self.pane.selected = Some(i);
+            self.status = done;
         }
     }
 

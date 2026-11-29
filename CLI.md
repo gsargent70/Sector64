@@ -316,6 +316,8 @@ s64write unlock    <image> <entry>
 s64write move      <image> <entry> <position|last>
 s64write separator <image> [<after entry>]
 s64write menu      <image> [<name>]
+s64write type      <image> <entry> <prg|seq|usr|del>
+s64write address   <image> <entry> <$hex|decimal>
 s64write deleted   <image>
 s64write undelete  <image> <scratched> [prg|seq|usr]
 s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
@@ -344,6 +346,9 @@ images can be edited too). Edits are written back to the same file.
   disk: a BASIC program that lists the disk's programs (up to 40) and
   loads the one picked by number, with `RUN`, or `SYS` to its load address
   for one that doesn't load where BASIC does.
+- `type` changes an entry's file type (not to or from REL), and
+  `address` its load address, the file's first two bytes (`$0801`,
+  `0x0801` or `2049`).
 - `deleted` lists the scratched files the directory still remembers,
   numbered, with whether each can come back. `undelete` brings one back
   (`#N` from that list, or a name) as `prg` unless told otherwise, since

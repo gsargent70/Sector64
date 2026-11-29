@@ -151,9 +151,9 @@ the right and the listing makes room for it:
              To, Add Files, Extract Selected, Extract All and
              Quit.
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
-             Move Down, Add Separator, Add Boot Menu, Name
-             Characters, Lock / Unlock, Disk Name and ID, and
-             Copy to Other Pane (in dual view).
+             Move Down, Add Separator, Add Boot Menu, Type and
+             Address, Name Characters, Lock / Unlock, Disk Name
+             and ID, and Copy to Other Pane (in dual view).
     View     Preview (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
@@ -516,6 +516,13 @@ EDITING THE DIRECTORY
         no blocks on the disk, the usual way to divide a
         directory into sections. Rename it (F2) to change its
         text; delete it like a file.
+    Type and Address…
+        Change the selected file's type (PRG, SEQ, USR or DEL)
+        and its load address, its first two bytes (where a PRG
+        loads; $0801 is BASIC's). Type the address as $C000,
+        0xC000 or 49152. Works on a new archive too; REL files
+        can't change type, since their side sectors would be
+        lost.
     Add Boot Menu
         Add MENU, first on the disk (so LOAD"*",8,1 or an
         autostart picks it): a BASIC program that lists the

@@ -136,6 +136,7 @@ impl App {
         let mut show_new_disk = self.show_new_disk;
         let mut show_disk_name = self.show_disk_name;
         let mut name_edit = self.name_edit.take();
+        let mut file_props = self.file_props.take();
         let mut disk_name = std::mem::take(&mut self.disk_name);
         let mut disk_id = std::mem::take(&mut self.disk_id);
         // Reordering works on directory order, so not while sorted.
@@ -440,6 +441,16 @@ impl App {
                         disk_tip,
                     ) {
                         acts.push(Act::AddBootMenu);
+                    }
+                    if menu_entry(
+                        ui,
+                        editable && has_sel,
+                        entry(&ic.blank, "Type and Address…", ""),
+                        "change the selected file's type (PRG, SEQ, USR, DEL) and where \
+                         it loads",
+                        pick_tip,
+                    ) {
+                        acts.push(Act::OpenFileProps);
                     }
                     if menu_entry(
                         ui,
@@ -1033,6 +1044,32 @@ impl App {
             if close || !is_disk {
                 show_disk_name = false;
                 ctx.data_mut(|d| d.remove::<bool>(was_open));
+            }
+        }
+
+        // Type and Address dialog: Enter is OK and Esc is Cancel.
+        if let Some(p) = &mut file_props {
+            let (cancel, enter) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+                )
+            });
+            let mut ok = enter && p.new_address().is_ok();
+            let mut close = cancel || !editable;
+            egui::Window::new(
+                egui::RichText::new("TYPE AND ADDRESS")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| file_props_ui(ui, p, &mut ok, &mut close));
+            if ok {
+                acts.push(Act::SetFileProps);
+            } else if close {
+                file_props = None;
             }
         }
 
@@ -1657,6 +1694,7 @@ impl App {
         self.new_id = new_id;
         self.show_disk_name = show_disk_name;
         self.name_edit = name_edit;
+        self.file_props = file_props;
         self.disk_name = disk_name;
         self.disk_id = disk_id;
         self.pane.rename_to = rename_to;

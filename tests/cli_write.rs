@@ -198,3 +198,19 @@ fn menu_adds_a_boot_menu_first() {
     assert!(ok(&["menu", &i, "start"]).contains("added \"start\""));
     assert_eq!(&names(&img)[..2], ["start", "menu"]);
 }
+
+#[test]
+fn type_and_address_change_an_entry() {
+    let (img, i) = setup("type");
+    assert!(ok(&["type", &i, "two", "seq"]).contains("\"TWO\" is now seq"));
+    assert!(ok(&["address", &i, "#3", "$c000"]).contains("\"THREE\" now loads at $C000"));
+    let d = Disk::load(std::fs::read(&img).unwrap()).unwrap();
+    let dir = d.directory().unwrap();
+    assert_eq!(dir[1].file_type, sector64::FileType::Seq);
+    assert_eq!(d.read_entry(&dir[2]).unwrap(), [0x00, 0xC0, 0, 0]);
+    let (code, text) = w(&["address", &i, "one", "lots"]);
+    assert_eq!(code, Some(1));
+    assert!(text.contains("isn't an address"), "{text}");
+    let (code, _) = w(&["type", &i, "one", "rel"]);
+    assert_eq!(code, Some(1));
+}

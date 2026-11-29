@@ -2561,3 +2561,54 @@ fn add_boot_menu_puts_menu_first_and_says_what_it_lists() {
     app.apply(Act::Undo);
     assert_eq!(app.pane.nodes[0].name, "GAME");
 }
+
+#[test]
+fn type_and_address_dialog_changes_a_file_on_a_disk_or_new_archive() {
+    let mut app = app_with_disk();
+    app.add("GAME".into(), &[0x01, 0x08, 0xEA]);
+    app.add("BYTE".into(), &[7]);
+    app.pane.selected = Some(0);
+    app.apply(Act::OpenFileProps);
+    let p = app.file_props.as_mut().expect("open");
+    assert_eq!(
+        (p.type_sel, p.addr.as_str(), p.was),
+        (0, "$0801", Some(0x0801))
+    );
+    p.type_sel = 2; // USR
+    p.addr = "pizza".into();
+    app.apply(Act::SetFileProps);
+    assert!(app.status.contains("isn't an address"), "{}", app.status);
+    assert!(app.file_props.is_some(), "still open to fix");
+    app.file_props.as_mut().unwrap().addr = "$C000".into();
+    app.apply(Act::SetFileProps);
+    assert_eq!(app.status, "\"GAME\" is now USR, loading at $C000");
+    assert_eq!(app.pane.nodes[0].badge, "usr");
+    assert_eq!(
+        app.pane.nodes[0].data.as_deref(),
+        Ok(&[0x00, 0xC0, 0xEA][..])
+    );
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.nodes[0].badge, "prg");
+    assert_eq!(
+        app.pane.nodes[0].data.as_deref(),
+        Ok(&[0x01, 0x08, 0xEA][..])
+    );
+
+    // A one-byte file has no address to change; its type still does.
+    app.pane.selected = Some(1);
+    app.apply(Act::OpenFileProps);
+    assert_eq!(app.file_props.as_ref().unwrap().was, None);
+    app.file_props.as_mut().unwrap().type_sel = 1;
+    app.apply(Act::SetFileProps);
+    assert_eq!(app.status, "\"BYTE\" is now SEQ");
+
+    // A new archive too.
+    let mut app = App::default();
+    app.apply(Act::NewArchive);
+    app.add("ONE".into(), &[0x01, 0x08]);
+    app.pane.selected = Some(0);
+    app.apply(Act::OpenFileProps);
+    app.file_props.as_mut().unwrap().addr = "4096".into();
+    app.apply(Act::SetFileProps);
+    assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [0x00, 0x10]);
+}
