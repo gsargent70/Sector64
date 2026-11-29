@@ -596,18 +596,15 @@ pub(crate) fn file_row(
     }
 
     let max_chars = ((name_end - name_x) / cw).max(0.0) as usize;
+    let full = node.shown.as_ref().unwrap_or(&node.name);
     let name = if max_chars == 0 {
         String::new()
-    } else if node.name.chars().count() > max_chars {
-        let mut s: String = node
-            .name
-            .chars()
-            .take(max_chars.saturating_sub(1))
-            .collect();
+    } else if full.chars().count() > max_chars {
+        let mut s: String = full.chars().take(max_chars.saturating_sub(1)).collect();
         s.push('…');
         s
     } else {
-        node.name.clone()
+        full.clone()
     };
     painter.text(pos2(name_x, cy), Align2::LEFT_CENTER, &name, mono, text_col);
 

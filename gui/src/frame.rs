@@ -130,6 +130,7 @@ impl App {
         let mut show_basic = self.show_basic;
         let mut show_new_disk = self.show_new_disk;
         let mut show_disk_name = self.show_disk_name;
+        let mut name_edit = self.name_edit.take();
         let mut disk_name = std::mem::take(&mut self.disk_name);
         let mut disk_id = std::mem::take(&mut self.disk_id);
         // Reordering works on directory order, so not while sorted.
@@ -424,6 +425,20 @@ impl App {
                         if is_disk { order_tip } else { disk_tip },
                     ) {
                         acts.push(Act::AddSeparator);
+                    }
+                    if menu_entry(
+                        ui,
+                        is_disk && has_sel,
+                        entry(&ic.blank, "Name Characters…", ""),
+                        "edit the selected name a character at a time, PETSCII graphics \
+                         included, for directory art",
+                        if is_disk {
+                            "select a file on the disk"
+                        } else {
+                            disk_tip
+                        },
+                    ) {
+                        acts.push(Act::OpenNameChars);
                     }
                     if menu_entry(
                         ui,
@@ -996,6 +1011,63 @@ impl App {
             }
         }
 
+        // Name Characters dialog. It takes the keyboard while it's open:
+        // typing, arrows, Backspace and Delete edit the name (so Delete
+        // doesn't scratch the file), Enter is OK and Esc is Cancel.
+        if let Some(ed) = &mut name_edit {
+            let mut ok = false;
+            let mut close = !is_disk;
+            ctx.input_mut(|i| {
+                i.events.retain(|e| match e {
+                    egui::Event::Text(t) => {
+                        t.chars()
+                            .filter_map(typed_name_byte)
+                            .for_each(|b| ed.put(b));
+                        false
+                    }
+                    egui::Event::Key { key, pressed, .. } => {
+                        use egui::Key::*;
+                        let key = *key;
+                        if !matches!(
+                            key,
+                            Backspace | Delete | ArrowLeft | ArrowRight | Enter | Escape
+                        ) {
+                            return true;
+                        }
+                        // Each key acts once, on the press; the release is
+                        // taken too, so nothing else sees either.
+                        if *pressed {
+                            match key {
+                                Backspace => ed.backspace(),
+                                Delete => ed.delete(),
+                                ArrowLeft => ed.move_cursor(false),
+                                ArrowRight => ed.move_cursor(true),
+                                Enter => ok = true,
+                                _ => close = true,
+                            }
+                        }
+                        false
+                    }
+                    _ => true,
+                })
+            });
+            egui::Window::new(
+                egui::RichText::new("NAME CHARACTERS")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| name_chars_ui(ui, ed, &mut ok, &mut close));
+            if ok {
+                acts.push(Act::SetNameRaw);
+            }
+            if close && !ok {
+                name_edit = None;
+            }
+        }
+
         // Esc closes the window in front, one per press, in this order. The
         // New Disk and Disk Name dialogs above have already taken Esc if open; with the
         // cursor in the BASIC editor's text, Esc leaves the text and closes
@@ -1388,7 +1460,8 @@ impl App {
 
         // Keyboard shortcuts. Single-key actions are suppressed while a text
         // field has focus; Ctrl combos always apply.
-        let typing = ctx.wants_keyboard_input();
+        // The Name Characters dialog has the keyboard while it's open.
+        let typing = ctx.wants_keyboard_input() || name_edit.is_some();
         let n = self.pane.nodes.len();
         let sel_name = sel_now
             .and_then(|s| self.pane.nodes.get(s))
@@ -1521,6 +1594,7 @@ impl App {
         self.new_name = new_name;
         self.new_id = new_id;
         self.show_disk_name = show_disk_name;
+        self.name_edit = name_edit;
         self.disk_name = disk_name;
         self.disk_id = disk_id;
         self.pane.rename_to = rename_to;

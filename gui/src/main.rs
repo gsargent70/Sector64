@@ -57,6 +57,10 @@ struct Node {
     /// Block count for sorting (disk entries); 0 when not applicable.
     blocks: u32,
     data: Result<Vec<u8>, String>,
+    /// The name as drawn, when it differs from `name`: a disk entry whose
+    /// name has PETSCII graphics, shown with the C64 font's glyphs. Filter,
+    /// rename and matching use `name`.
+    shown: Option<String>,
 }
 
 /// An open, editable disk and where it came from.
@@ -237,6 +241,8 @@ struct App {
     show_new_disk: bool,
     /// The Disk Name dialog is open, with the name and ID being typed.
     show_disk_name: bool,
+    /// The Name Characters dialog, when it's open.
+    name_edit: Option<NameEdit>,
     disk_name: String,
     disk_id: String,
     basic: BasicEditor,
@@ -299,6 +305,10 @@ enum Act {
     OpenDiskName,
     /// Give the disk the name and ID typed in the Disk Name dialog.
     SetHeader,
+    /// Open the Name Characters dialog on the selected entry.
+    OpenNameChars,
+    /// Write the Name Characters dialog's name to its entry.
+    SetNameRaw,
     /// A file was dropped on the window with nothing editable open: open it.
     /// The count is how many other dropped files were ignored.
     OpenDropped(PathBuf, usize),
@@ -446,6 +456,7 @@ impl Pane {
                     detail: String::new(), // size is in the SIZE column
                     blocks: 0,
                     data: Ok(f.data.clone()),
+                    shown: None,
                 })
                 .collect();
         }

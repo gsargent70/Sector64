@@ -166,3 +166,193 @@ pub(crate) fn disk_name_ui(
         }
     });
 }
+
+/// The Name Characters dialog: one directory entry's 16 name bytes being
+/// edited a character at a time, PETSCII graphics included.
+pub(crate) struct NameEdit {
+    /// The entry, in directory order.
+    pub(crate) index: usize,
+    pub(crate) bytes: [u8; 16],
+    /// How many bytes are in use; the rest is `$A0` padding.
+    pub(crate) len: usize,
+    /// Where the next character goes (16 when the name is full).
+    pub(crate) cursor: usize,
+}
+
+impl NameEdit {
+    pub(crate) fn new(index: usize, raw: [u8; 16]) -> NameEdit {
+        let len = raw
+            .iter()
+            .position(|&b| b == sector64::petscii::PAD)
+            .unwrap_or(16);
+        NameEdit {
+            index,
+            bytes: raw,
+            len,
+            cursor: len,
+        }
+    }
+
+    /// Put `b` at the cursor (over what's there) and move on.
+    pub(crate) fn put(&mut self, b: u8) {
+        if self.cursor < 16 && b != sector64::petscii::PAD {
+            self.bytes[self.cursor] = b;
+            self.cursor += 1;
+            self.len = self.len.max(self.cursor);
+        }
+    }
+
+    /// Remove the character at the cursor; the rest move left.
+    pub(crate) fn delete(&mut self) {
+        if self.cursor < self.len {
+            self.bytes
+                .copy_within(self.cursor + 1..self.len, self.cursor);
+            self.len -= 1;
+            self.bytes[self.len] = sector64::petscii::PAD;
+        }
+    }
+
+    /// Remove the character before the cursor.
+    pub(crate) fn backspace(&mut self) {
+        if self.cursor > 0 {
+            self.cursor -= 1;
+            self.delete();
+        }
+    }
+
+    pub(crate) fn move_cursor(&mut self, right: bool) {
+        self.cursor = if right {
+            (self.cursor + 1).min(self.len)
+        } else {
+            self.cursor.saturating_sub(1)
+        };
+    }
+
+    /// The 16 bytes as they'll be written: the name, then `$A0` padding.
+    pub(crate) fn raw(&self) -> [u8; 16] {
+        let mut out = [sector64::petscii::PAD; 16];
+        out[..self.len].copy_from_slice(&self.bytes[..self.len]);
+        out
+    }
+}
+
+/// The byte a typed character puts in a name: as the C64 shows it in its
+/// upper-case set (letters in either case become `$41`-`$5A`).
+pub(crate) fn typed_name_byte(c: char) -> Option<u8> {
+    let u = c.to_ascii_uppercase();
+    (u.is_ascii() && (0x20..=0x5F).contains(&(u as u32))).then_some(u as u8)
+}
+
+/// How one PETSCII code is drawn in the dialog, as the C64 shows it in its
+/// upper-case and graphics set: plain text for `$20`-`$5F`, the C64 font's
+/// glyph for the rest (so `$C1`-`$DA` are graphics, not letters), or the hex
+/// code without the font.
+pub(crate) fn name_cell_text(b: u8, font: bool) -> String {
+    if (0x20..=0x5F).contains(&b) {
+        return char::from(b).to_string();
+    }
+    match petscii_glyph(b).filter(|_| font) {
+        Some(g) => g.to_string(),
+        None => format!("{b:02X}"),
+    }
+}
+
+/// The Name Characters dialog's contents: the name's 16 cells (click one to
+/// put the cursor there), every printable PETSCII character to click in,
+/// and OK / Cancel. Typing, arrows, Backspace and Delete are handled by the
+/// caller.
+pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool, close: &mut bool) {
+    let font = C64_FONT.load(std::sync::atomic::Ordering::Relaxed);
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+    ui.label(
+        egui::RichText::new(
+            "Click a cell to move the cursor, then click characters below or type.",
+        )
+        .color(c64::TEXT_DIM),
+    );
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        ui.label("\"");
+        for i in 0..16 {
+            let text = if i < ed.len {
+                name_cell_text(ed.bytes[i], font)
+            } else {
+                " ".into()
+            };
+            let cell = egui::Button::new(egui::RichText::new(text).monospace())
+                .selected(i == ed.cursor)
+                .min_size(egui::vec2(22.0, 22.0));
+            let tip = if i < ed.len {
+                format!("${:02X}", ed.bytes[i])
+            } else {
+                "padding ($A0)".into()
+            };
+            if ui.add(cell).on_hover_text(tip).clicked() {
+                ed.cursor = i.min(ed.len);
+            }
+        }
+        ui.label("\"");
+    });
+    ui.horizontal(|ui| {
+        if ui.button("◀").on_hover_text("cursor left").clicked() {
+            ed.move_cursor(false);
+        }
+        if ui.button("▶").on_hover_text("cursor right").clicked() {
+            ed.move_cursor(true);
+        }
+        if ui
+            .button("Delete")
+            .on_hover_text("remove the character at the cursor")
+            .clicked()
+        {
+            ed.delete();
+        }
+        if ui.button("Clear").clicked() {
+            *ed = NameEdit::new(ed.index, [sector64::petscii::PAD; 16]);
+        }
+        ui.label(format!("{} of 16", ed.len));
+    });
+    ui.add_space(6.0);
+    if !font {
+        ui.label(
+            egui::RichText::new(
+                "The C64 Pro Mono font isn't installed, so graphics show as hex codes.",
+            )
+            .color(c64::WARN),
+        );
+    }
+    // Every printable code: $20-$7F, then $A1-$FF ($A0 pads the name).
+    egui::Grid::new("petscii_chars")
+        .spacing([2.0, 2.0])
+        .show(ui, |ui| {
+            for row in (0x20..0x80u16)
+                .step_by(16)
+                .chain((0xA0..0x100u16).step_by(16))
+            {
+                for b in row..row + 16 {
+                    let b = b as u8;
+                    if b == sector64::petscii::PAD {
+                        ui.label("");
+                        continue;
+                    }
+                    let cell =
+                        egui::Button::new(egui::RichText::new(name_cell_text(b, font)).monospace())
+                            .min_size(egui::vec2(22.0, 22.0));
+                    if ui.add(cell).on_hover_text(format!("${b:02X}")).clicked() {
+                        ed.put(b);
+                    }
+                }
+                ui.end_row();
+            }
+        });
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        if ui.button("OK").clicked() {
+            *ok = true;
+        }
+        if ui.button("Cancel").clicked() {
+            *close = true;
+        }
+    });
+}

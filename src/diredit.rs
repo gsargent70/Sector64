@@ -97,6 +97,16 @@ impl Disk {
         Ok(to)
     }
 
+    /// Give directory entry `index` these 16 name bytes exactly (PETSCII,
+    /// `$A0`-padded), so a name can hold graphics characters that text
+    /// can't express.
+    pub fn set_name_raw(&mut self, index: usize, name: &[u8; 16]) -> Result<()> {
+        let (at, mut b) = self.entry_bytes(index)?;
+        // Name bytes are slot offsets 5..21, so 3..19 here.
+        b[3..19].copy_from_slice(name);
+        self.put_entry_bytes(at, &b)
+    }
+
     /// Change the disk's name (up to 16 characters) and ID (2), as a
     /// directory listing's header line shows them. On a 1581 the ID's copies
     /// in the two BAM blocks change too.
@@ -247,5 +257,18 @@ mod tests {
         for bam in [1, 2] {
             assert_eq!(&d.block(40, bam).unwrap()[4..6], b"AB");
         }
+    }
+
+    #[test]
+    fn a_raw_name_keeps_every_byte() {
+        let mut d = disk_with(2);
+        let mut name = [0xA0; 16];
+        name[..6].copy_from_slice(&[0x60, 0x61, 0x7E, 0xB0, 0xDF, b'X']);
+        d.set_name_raw(1, &name).unwrap();
+        let e = &d.directory().unwrap()[1];
+        assert_eq!(e.name_raw, name);
+        assert_eq!(e.file_type, FileType::Prg, "only the name changed");
+        assert_eq!(d.directory().unwrap()[0].name, "F0");
+        assert!(d.set_name_raw(2, &name).is_err());
     }
 }

@@ -138,6 +138,7 @@ pub(crate) fn disk_nodes(disk: &Disk) -> (String, Vec<Node>) {
             detail,
             blocks: e.blocks as u32,
             data: disk.read_entry(e).map_err(|x| x.to_string()),
+            shown: glyph_name(&e.name_raw),
         });
     }
     (disk_title(disk, header), nodes)
@@ -335,6 +336,7 @@ pub(crate) fn open_path(path: &Path) -> Result<Opened, String> {
             name: f.name,
             blocks: 0,
             data: f.data.map_err(|e| e.to_string()),
+            shown: None,
         })
         .collect();
     Ok(Opened::List(archive.label.to_string(), nodes))

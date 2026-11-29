@@ -142,9 +142,9 @@ the right and the listing makes room for it:
              To, Add Files, Extract Selected, Extract All and
              Quit.
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
-             Move Down, Add Separator, Lock / Unlock, Disk
-             Name and ID, and Copy to Other Pane (in dual
-             view).
+             Move Down, Add Separator, Name Characters, Lock /
+             Unlock, Disk Name and ID, and Copy to Other Pane
+             (in dual view).
     View     Preview (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
@@ -498,6 +498,16 @@ EDITING THE DIRECTORY
         no blocks on the disk, the usual way to divide a
         directory into sections. Rename it (F2) to change its
         text; delete it like a file.
+    Name Characters…
+        Edit the selected name a character at a time, with every
+        printable PETSCII character to click in, graphics
+        included, for directory art. Click a cell to move the
+        cursor; typing, the arrows, Backspace and Delete work too
+        (Delete edits the name, not the disk). Enter or OK writes
+        it, Esc or Cancel doesn't. The characters are drawn as
+        the C64's upper-case and graphics set shows them; without
+        the C64 Pro Mono font, graphics show as hex codes. Names
+        with graphics show their glyphs in the listing too.
     Lock / Unlock (Ctrl+Shift+L)
         Lock the selected files, so the drive won't scratch
         them; the listing shows them with <. If they're all
