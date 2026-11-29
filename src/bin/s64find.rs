@@ -8,7 +8,8 @@
 //! character set wrote them, and a file whose name contains the text is
 //! listed too. `--hex` takes bytes such as `A9 00 8D`, with `??` for any
 //! byte. Each file with a match gets a line with its offsets (and, on a
-//! disk, the track and sector of the first); `-l` prints only the names.
+//! disk, the track and sector of the first); `-l` prints only the names,
+//! and `--json` prints the matches as JSON instead.
 //!
 //! Exit status, like `grep`: 0 when something matched, 1 when nothing did,
 //! 2 on an error.
@@ -22,18 +23,35 @@ use std::process::ExitCode;
 use common::Loaded;
 use sector64::search::{block_of_offset, Pattern};
 
-const USAGE: &str = "usage: s64find [--hex] [-l] [--max N] <pattern> <disk or archive>...";
+const USAGE: &str = "usage: s64find [--hex] [-l] [--max N] [--json] <pattern> <disk or archive>...";
 
 const TROUBLE: u8 = 2;
 
+/// One file that matched.
+struct Hit {
+    /// The disk or archive, as given.
+    input: String,
+    name: String,
+    kind: &'static str,
+    /// The pattern is in the file's name (text searches only).
+    in_name: bool,
+    /// Where it matches, the first `--max`.
+    offsets: Vec<usize>,
+    /// How many times it matches in all.
+    total: usize,
+    /// On a disk: the track, sector and byte of the first match.
+    block: Option<(u8, u8, usize)>,
+}
+
 fn main() -> ExitCode {
-    let (mut hex, mut names_only, mut max) = (false, false, 8usize);
+    let (mut hex, mut names_only, mut json, mut max) = (false, false, false, 8usize);
     let mut positional = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--hex") => hex = true,
             Some("-l") => names_only = true,
+            Some("--json") => json = true,
             Some("--max") => match args.next().and_then(|n| n.to_str()?.parse().ok()) {
                 Some(n) if n > 0 => max = n,
                 _ => {
@@ -68,39 +86,36 @@ fn main() -> ExitCode {
             return ExitCode::from(TROUBLE);
         }
     };
-    let (mut found, mut trouble) = (false, false);
+    let (mut hits, mut trouble) = (Vec::new(), false);
     for input in inputs {
         let path = Path::new(input);
         match common::load_any(path) {
-            Ok(loaded) => {
-                found |= search(&pattern, hex, names_only, max, path, loaded);
-            }
+            Ok(loaded) => hits.extend(search(&pattern, hex, max, path, loaded)),
             Err(e) => {
                 eprintln!("s64find: {e}");
                 trouble = true;
             }
         }
     }
+    if json {
+        outln!("{}", json_report(&query, hex, &hits).render());
+    } else {
+        for h in &hits {
+            outln!("{}", text_line(h, names_only));
+        }
+    }
     if trouble {
         ExitCode::from(TROUBLE)
-    } else if found {
+    } else if !hits.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
     }
 }
 
-/// Search one disk or archive, printing a line per file that matches.
-/// Returns whether any did.
-fn search(
-    pattern: &Pattern,
-    hex: bool,
-    names_only: bool,
-    max: usize,
-    path: &Path,
-    loaded: Loaded,
-) -> bool {
-    let shown = path.display();
+/// Search one disk or archive: the files that match.
+fn search(pattern: &Pattern, hex: bool, max: usize, path: &Path, loaded: Loaded) -> Vec<Hit> {
+    let shown = path.display().to_string();
     // On a disk, a match's offset maps to the block that holds it.
     let (files, chains) = match loaded {
         Loaded::Disk(disk) => {
@@ -109,13 +124,13 @@ fn search(
                 Ok(files) => (files, chains),
                 Err(e) => {
                     eprintln!("s64find: {shown}: {e}");
-                    return false;
+                    return Vec::new();
                 }
             }
         }
         Loaded::Archive(_, files) => (files, Vec::new()),
     };
-    let mut found = false;
+    let mut hits = Vec::new();
     for (i, f) in files.iter().enumerate() {
         let in_name = !hex && pattern.in_name(&f.name);
         let data = match &f.data {
@@ -129,39 +144,87 @@ fn search(
         if offsets.is_empty() && !in_name {
             continue;
         }
-        found = true;
-        let quoted = format!("\"{}\"", f.name);
-        if names_only {
-            outln!("{shown}: {quoted}");
-            continue;
-        }
-        let kind = if f.kind.is_empty() { "" } else { f.kind };
-        let mut line = format!("{shown}: {quoted:<18} {kind:<3}");
-        if in_name {
-            line += "  name";
-        }
-        if !offsets.is_empty() {
-            let total = if offsets.len() < max {
-                offsets.len()
-            } else {
-                pattern.count(data)
-            };
-            let list: Vec<String> = offsets.iter().map(|o| format!("${o:04X}")).collect();
-            let more = if total > offsets.len() {
-                format!(" (+{} more)", total - offsets.len())
-            } else {
-                String::new()
-            };
-            let matches = if total == 1 { "match" } else { "matches" };
-            line += &format!("  {total} {matches} at {}{more}", list.join(" "));
-            let block = chains
+        let total = if offsets.len() < max {
+            offsets.len()
+        } else {
+            pattern.count(data)
+        };
+        let block = offsets.first().and_then(|&first| {
+            chains
                 .get(i)
-                .and_then(|c| block_of_offset(c, data.len(), offsets[0]));
-            if let Some((t, s, at)) = block {
-                line += &format!("; first in track {t}, sector {s}, byte {at}");
-            }
-        }
-        outln!("{line}");
+                .and_then(|c| block_of_offset(c, data.len(), first))
+        });
+        hits.push(Hit {
+            input: shown.clone(),
+            name: f.name.clone(),
+            kind: f.kind,
+            in_name,
+            offsets,
+            total,
+            block,
+        });
     }
-    found
+    hits
+}
+
+/// A match as a line of text.
+fn text_line(h: &Hit, names_only: bool) -> String {
+    let quoted = format!("\"{}\"", h.name);
+    if names_only {
+        return format!("{}: {quoted}", h.input);
+    }
+    let mut line = format!("{}: {quoted:<18} {:<3}", h.input, h.kind);
+    if h.in_name {
+        line += "  name";
+    }
+    if !h.offsets.is_empty() {
+        let list: Vec<String> = h.offsets.iter().map(|o| format!("${o:04X}")).collect();
+        let more = if h.total > h.offsets.len() {
+            format!(" (+{} more)", h.total - h.offsets.len())
+        } else {
+            String::new()
+        };
+        let matches = if h.total == 1 { "match" } else { "matches" };
+        line += &format!("  {} {matches} at {}{more}", h.total, list.join(" "));
+        if let Some((t, s, at)) = h.block {
+            line += &format!("; first in track {t}, sector {s}, byte {at}");
+        }
+    }
+    line
+}
+
+/// The matches as JSON.
+fn json_report(query: &str, hex: bool, hits: &[Hit]) -> common::Json {
+    use common::Json;
+    let files = hits
+        .iter()
+        .map(|h| {
+            Json::Obj(vec![
+                ("input", Json::str(&h.input)),
+                ("name", Json::str(&h.name)),
+                ("type", Json::str(h.kind)),
+                ("in_name", Json::Bool(h.in_name)),
+                ("matches", Json::num(h.total)),
+                (
+                    "offsets",
+                    Json::Arr(h.offsets.iter().map(|&o| Json::num(o)).collect()),
+                ),
+                (
+                    "first_block",
+                    Json::opt(h.block, |(t, s, b)| {
+                        Json::Obj(vec![
+                            ("track", Json::num(t)),
+                            ("sector", Json::num(s)),
+                            ("byte", Json::num(b)),
+                        ])
+                    }),
+                ),
+            ])
+        })
+        .collect();
+    Json::Obj(vec![
+        ("pattern", Json::str(query)),
+        ("hex", Json::Bool(hex)),
+        ("files", Json::Arr(files)),
+    ])
 }

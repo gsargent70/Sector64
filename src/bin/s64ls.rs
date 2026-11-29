@@ -9,10 +9,27 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
+const USAGE: &str = "usage: s64ls [--json] <image>";
+
 fn main() -> ExitCode {
-    let mut args = std::env::args_os().skip(1);
-    let Some(path) = args.next() else {
-        eprintln!("usage: s64ls <image.d64>");
+    let mut json = false;
+    let mut path = None;
+    for arg in std::env::args_os().skip(1) {
+        match arg.to_str() {
+            Some("--json") => json = true,
+            Some(a) if a.starts_with("--") => {
+                eprintln!("s64ls: unknown option {a}\n{USAGE}");
+                return ExitCode::from(2);
+            }
+            _ if path.is_none() => path = Some(arg),
+            _ => {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let Some(path) = path else {
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
 
@@ -32,7 +49,12 @@ fn main() -> ExitCode {
         }
     };
 
-    match print_listing(&disk) {
+    let listed = if json {
+        print_json(&disk)
+    } else {
+        print_listing(&disk)
+    };
+    match listed {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("s64ls: {e}");
@@ -60,5 +82,49 @@ fn print_listing(disk: &Disk) -> sector64::Result<()> {
         }
         Err(e) => return Err(e),
     }
+    Ok(())
+}
+
+/// The listing as JSON: the header, blocks free (`null` where a format
+/// doesn't keep the count), and each entry with its raw name bytes, its
+/// start block and its size in bytes (`null` if it can't be read).
+fn print_json(disk: &Disk) -> sector64::Result<()> {
+    use common::{hex_string, Json};
+    let header = disk.header()?;
+    let files = disk
+        .directory()?
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            Json::Obj(vec![
+                ("index", Json::num(i + 1)),
+                ("name", Json::str(&e.name)),
+                ("name_hex", Json::str(hex_string(&e.name_raw))),
+                ("type", Json::str(e.file_type.mnemonic())),
+                ("blocks", Json::num(e.blocks)),
+                ("closed", Json::Bool(e.closed)),
+                ("locked", Json::Bool(e.locked)),
+                ("track", Json::num(e.first_track)),
+                ("sector", Json::num(e.first_sector)),
+                (
+                    "size",
+                    Json::opt(disk.read_entry(e).ok(), |d| Json::num(d.len())),
+                ),
+            ])
+        })
+        .collect();
+    let free = match disk.blocks_free() {
+        Ok(n) => Json::num(n),
+        Err(sector64::Error::UnsupportedGeometry) => Json::Null,
+        Err(e) => return Err(e),
+    };
+    let out = Json::Obj(vec![
+        ("name", Json::str(header.name)),
+        ("id", Json::str(header.id)),
+        ("dos_type", Json::str(header.dos_type)),
+        ("blocks_free", free),
+        ("files", Json::Arr(files)),
+    ]);
+    outln!("{}", out.render());
     Ok(())
 }

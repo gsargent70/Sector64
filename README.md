@@ -317,6 +317,7 @@ cargo run --bin s64basic -- menu.txt menu.prg            # BASIC text to a PRG
 cargo run --bin s64cmp -- a.d64 b.d64                    # compare two disks
 cargo run --bin s64conv -- disk.d64 disk.d81             # convert to another format
 cargo run --bin s64find -- "high score" *.d64            # search inside the files
+cargo run --bin s64ls -- --json disk.d64                # the listing as JSON
 cargo run --bin s64write -- format disk.d64 "my disk" 01 # create a blank image
 cargo run --bin s64write -- add disk.d64 hello hello.prg # write a host file in
 cargo run --bin s64write -- move disk.d64 hello 1        # first in the directory
