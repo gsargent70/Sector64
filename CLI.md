@@ -58,15 +58,25 @@ s64val --json suspect.d64 | jq '.used_but_free | length'
 
 ## Disk images
 
-### `s64ls` — list a disk directory
+### `s64ls` — list a disk or archive
 
 ```
-s64ls [--json] <image>
+s64ls [--json] <disk, archive or zip>
 ```
 
 Prints the directory of a disk image in the classic Commodore layout
 (the header line, each file with its block count and type, and the
-blocks-free line).
+blocks-free line). An archive (T64, LNX, LBR, P00, ARC/SDA, LHA/SFX,
+Wraptor, SID, or a ZIP) lists its name and kind, then each file's size in
+bytes, name and type, with the packed size and method for a compressed
+one and the reason for one that can't be read:
+
+```
+"milleborne" ARC/SDA archive
+8503    "MILLE BORNE/RB"   prg  packed 6068 (lz)
+16363   "MILLE MOD1"       prg  packed 9374 (huffman+rle)
+2 files.
+```
 
 ```sh
 s64ls games.d64
@@ -76,7 +86,10 @@ With `--json`: `name`, `id`, `dos_type`, `blocks_free` (`null` where the
 format keeps no count), and `files`, each with `index` (from 1, directory
 order), `name`, `name_hex` (the 16 raw name bytes, so PETSCII survives
 exactly), `type`, `blocks`, `closed`, `locked`, `track` and `sector` (its
-first block), and `size` in bytes (`null` if it can't be read).
+first block), and `size` in bytes (`null` if it can't be read). For an
+archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
+`index`, `name`, `type` (empty where the format keeps none), `size`,
+`packed` (`{size, method}` or `null`) and `error` (or `null`).
 
 ### `s64extract` — extract one file to stdout
 
@@ -472,7 +485,7 @@ s64tap game.tap
 
 | Command      | Purpose                                   | Writes to    |
 |--------------|-------------------------------------------|--------------|
-| `s64ls`      | List a disk directory (or `--json`)       | stdout       |
+| `s64ls`      | List a disk or archive (or `--json`)      | stdout       |
 | `s64extract` | Extract one file (or list it as BASIC)    | stdout       |
 | `s64val`     | Validate a disk, or draw its block map    | stdout + exit|
 | `s64cmp`     | Compare two disks or archives             | stdout + exit|

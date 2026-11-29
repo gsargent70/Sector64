@@ -128,7 +128,7 @@ fn search(pattern: &Pattern, hex: bool, max: usize, path: &Path, loaded: Loaded)
                 }
             }
         }
-        Loaded::Archive(_, files) => (files, Vec::new()),
+        Loaded::Archive(_, _, files) => (files, Vec::new()),
     };
     let mut hits = Vec::new();
     for (i, f) in files.iter().enumerate() {

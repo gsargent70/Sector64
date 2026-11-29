@@ -45,7 +45,6 @@ the core plus one front end.
 | FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
-| CLI-08 | `s64ls` for archives: list any container, not just disks | S |
 | CLI-09 | Shell completions and man pages for the CLI tools | S |
 | APP-20 | File associations: double-clicking a .d64 etc. opens Sector64 (Linux MIME types in the installer and .desktop file, Windows "Open with") | S |
 | APP-21 | Picture gallery: thumbnails of every picture on a disk at once, using the PIC decoder | M |
@@ -142,6 +141,7 @@ Checking and inspecting a disk's structure.
 | CLI-04 | `--json` output for scripts: `s64ls`, `s64val`, `s64cmp`, `s64find` | M | Done v1.0.15 | a small JSON writer in the CLI's `common` (the core stays dependency-free); exit statuses unchanged; tests read it back with a strict reader |
 | CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done v1.0.14 | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
+| CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done (unreleased, #77) | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
 
 ## 7. GUI and app (APP)
 

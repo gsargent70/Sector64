@@ -5,8 +5,11 @@ use std::process::Command;
 
 use sector64::{write_lnx, Disk, FileType, ImportFile};
 
-fn dir() -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cli_find");
+/// A fresh folder for one test (they run in parallel).
+fn dir(tag: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("cli_find")
+        .join(tag);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -55,7 +58,7 @@ fn inputs(at: &Path) -> (String, String) {
 
 #[test]
 fn text_finds_every_case_set_names_and_the_block() {
-    let at = dir();
+    let at = dir("t1");
     let (disk, lnx) = inputs(&at);
     let (code, out, err) = find(&["hello", &disk, &lnx]);
     assert_eq!(code, Some(0), "{err}");
@@ -104,7 +107,7 @@ fn text_finds_every_case_set_names_and_the_block() {
 
 #[test]
 fn hex_with_wildcards_and_grep_like_exit_codes() {
-    let at = dir();
+    let at = dir("t2");
     let (disk, _) = inputs(&at);
     let (code, out, _) = find(&["--hex", "A9 ?? 8D", &disk]);
     assert_eq!(code, Some(0));
