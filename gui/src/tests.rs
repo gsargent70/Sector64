@@ -2149,11 +2149,17 @@ fn name_edit_puts_deletes_and_pads() {
 #[test]
 fn graphics_names_draw_with_the_c64_fonts_glyphs() {
     let mut raw = [0xA0; 16];
-    raw[..4].copy_from_slice(&[b'H', 0x61, 0xB0, b'.']);
-    assert_eq!(petscii_glyph(0x61), Some('\u{E061}'));
+    raw[..4].copy_from_slice(&[b'H', 0x60, 0xB0, b'.']);
+    assert_eq!(petscii_glyph(0x60), Some('\u{E060}'));
     assert_eq!(petscii_glyph(0x05), None, "a control code");
     C64_FONT.store(true, std::sync::atomic::Ordering::Relaxed);
-    assert_eq!(glyph_name(&raw).as_deref(), Some("H\u{E061}\u{E0B0}."));
+    assert_eq!(glyph_name(&raw).as_deref(), Some("H\u{E060}\u{E0B0}."));
+    // GEOS's mixed-case names (ASCII lower case, $61-$7A) are letters,
+    // not graphics, in the listing.
+    let mut geos = [0xA0; 16];
+    geos[..8].copy_from_slice(b"ViewFont");
+    assert_eq!(glyph_name(&geos), None, "plain text shows it");
+    assert_eq!(sector64::petscii::field_to_string(&geos), "ViewFont");
     let mut plain = [0xA0; 16];
     plain[..2].copy_from_slice(b"OK");
     assert_eq!(glyph_name(&plain), None, "nothing to draw differently");

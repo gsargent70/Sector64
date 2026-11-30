@@ -3,7 +3,9 @@
 //! This is deliberately a small, legible approximation of the uppercase/
 //! graphics PETSCII set — enough to print a readable directory. It is not a
 //! full character-set emulation, and it uses none of the original program's
-//! font or rendering code. Bytes it does not map are shown as `.`.
+//! font or rendering code. Shifted letters (`$C1`-`$DA`, and `$61`-`$7A`,
+//! which the C64 draws the same way and GEOS uses for its mixed-case
+//! names) show in lower case; bytes it does not map are shown as `.`.
 
 /// Trailing padding byte used in CBM filenames (shifted space).
 pub const PAD: u8 = 0xA0;
@@ -15,6 +17,10 @@ pub fn char_of(b: u8) -> char {
         0x40..=0x5A => b as char,            // @, A-Z (uppercase PETSCII)
         0x5B..=0x5F => b as char,            // [ \ ] ^ _
         0xC1..=0xDA => (b - 0x60) as char,   // shifted letters -> a-z
+        // The same letters again: the C64 draws $61-$7A as it draws
+        // $C1-$DA. GEOS writes its mixed-case names in ASCII, so its
+        // lower-case letters are these bytes ("QuickMove128").
+        0x61..=0x7A => b as char,
         _ => '.',                            // graphics and controls: placeholder
     }
 }
@@ -179,6 +185,19 @@ mod text_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn geos_mixed_case_names_read_as_letters() {
+        // GEOS writes names in ASCII; the C64 draws $61-$7A like $C1-$DA.
+        assert_eq!(
+            field_to_string(b"QuickMove128\xA0\xA0\xA0\xA0"),
+            "QuickMove128"
+        );
+        assert_eq!(char_of(0x61), char_of(0xC1));
+        assert_eq!(char_of(0x7A), 'z');
+        assert_eq!(char_of(0x60), '.', "still graphics");
+        assert_eq!(char_of(0x7B), '.', "still graphics");
+    }
 
     #[test]
     fn maps_letters_and_padding() {
