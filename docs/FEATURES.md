@@ -40,6 +40,7 @@ the core plus one front end.
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
 | FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S |
 | FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M |
+| FMT-19 | GEOS VLIR files: read every record, so their size is right and extracting gives the whole file (or a CVT, GEOS's transfer format) | M; bug: today only the record-index block is read, so a 102-block VLIR file shows 254 bytes and extracts as that one block (seen on a user's Mac, and on our lharc D2M sample: `WrongisWrite 8.1`) |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
 | CLI-09 | Shell completions and man pages for the CLI tools | S |

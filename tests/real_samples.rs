@@ -216,3 +216,33 @@ fn real_disk_images_match_c1541() {
         eprintln!("ok: {label} ({} files, {compared} verified vs c1541, {skipped} skipped)", entries.len());
     }
 }
+
+/// GEOS files keep mixed-case names in ASCII; they list as letters, not as
+/// dots, and can be found by that name.
+#[test]
+fn geos_names_on_a_cmd_disk_read_as_letters() {
+    let Some(path) = samples_dir()
+        .map(|d| d.join("cbm-prog_lharc-c-source-port.d2m"))
+        .filter(|p| p.exists())
+    else {
+        eprintln!("skipping: lharc D2M sample not found");
+        return;
+    };
+    let disk = sector64::Disk::load(std::fs::read(&path).unwrap()).unwrap();
+    let names: Vec<String> = disk
+        .directory()
+        .unwrap()
+        .into_iter()
+        .map(|e| e.name)
+        .collect();
+    for want in [
+        "QuickMove128",
+        "WrongisWrite 8.1",
+        "ViewFont",
+        "USFont",
+        "SetTabs 128",
+    ] {
+        assert!(names.iter().any(|n| n == want), "{want} in {names:?}");
+    }
+    assert!(disk.find_entry("viewfont").unwrap().is_some());
+}
