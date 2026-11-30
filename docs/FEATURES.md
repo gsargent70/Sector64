@@ -70,7 +70,7 @@ ends).
 | FMT-12 | Write to D64/D71/D81 and CMD-native D2M | L | Done v1.0.0 | DNP BAM bit-order fix in v1.0.6 |
 | FMT-13 | Format conversion in one step (e.g. D64 → D81, archive or T64 → disk) | M | Done v1.0.14 | core `sector64::convert` (`convert_disk`, `convert_files`); CLI `s64conv` (13th tool); GUI File > Convert To; disk to disk keeps names, locks, separators, name and ID; a T64 stores every file as PRG (c1541's `tape` reads them so), so it notes SEQ/USR; REL and GEOS skipped with the reason (EDIT-08) |
 | FMT-16 | Open disk images and archives inside ZIP files | M | Done v1.0.15 | core `sector64::zip` + a clean-room DEFLATE decoder (`sector64::inflate`, RFC 1951) with CRC-32; a ZIP of one image opens it (read-only), others list members (double-click opens one); CLI tools take .zip; checked against Python zlib/zipfile and Info-ZIP |
-| FMT-15 | Extract PRGs from TAP files by decoding the C64's own (KERNAL) tape format | M | Done (unreleased, #80) | core `sector64::tapdecode` (speed calibrated per leader, check bits, checksums, either copy); .tap opens in the GUI and reads in s64ls/s64conv/s64cmp/s64find; s64tap lists files; turbo-loaded parts reported; on the real Azimuth tape, VICE loads the same bytes |
+| FMT-15 | Extract PRGs from TAP files by decoding the C64's own (KERNAL) tape format | M | Done v1.0.16 | core `sector64::tapdecode` (speed calibrated per leader, check bits, checksums, either copy); .tap opens in the GUI and reads in s64ls/s64conv/s64cmp/s64find; s64tap lists files; turbo-loaded parts reported; on the real Azimuth tape, VICE loads the same bytes |
 
 ## 2. Browse and preview (VIEW)
 
@@ -107,8 +107,8 @@ Changing disks and building archives.
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
 | EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done v1.0.15 | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
 | EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done v1.0.15 | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
-| EDIT-12 | Change a file's type (PRG/SEQ/USR/DEL) and a PRG's load address without the sector editor | S | Done (unreleased, #78) | core `Disk::set_type`, `Disk::set_load_address`, `diredit::parse_address`; GUI Edit > Type and Address… (disk or new archive, one undo step); `s64write type`/`address`; REL refused |
-| EDIT-13 | Text files in and out: a .txt added as a SEQ with ASCII-to-PETSCII conversion, and SEQs extracted as readable text | S | Done (unreleased, #79) | core `petscii::text_to_petscii`/`petscii_to_text` (lossless: no-text codes as `{$xx}`); Add Files takes .txt; File > Extract as Text; `s64write add … text`, `s64extract --text`; checked against petcat -text |
+| EDIT-12 | Change a file's type (PRG/SEQ/USR/DEL) and a PRG's load address without the sector editor | S | Done v1.0.16 | core `Disk::set_type`, `Disk::set_load_address`, `diredit::parse_address`; GUI Edit > Type and Address… (disk or new archive, one undo step); `s64write type`/`address`; REL refused |
+| EDIT-13 | Text files in and out: a .txt added as a SEQ with ASCII-to-PETSCII conversion, and SEQs extracted as readable text | S | Done v1.0.16 | core `petscii::text_to_petscii`/`petscii_to_text` (lossless: no-text codes as `{$xx}`); Add Files takes .txt; File > Extract as Text; `s64write add … text`, `s64extract --text`; checked against petcat -text |
 
 ## 4. Disk tools (DISK)
 
@@ -142,7 +142,7 @@ Checking and inspecting a disk's structure.
 | CLI-04 | `--json` output for scripts: `s64ls`, `s64val`, `s64cmp`, `s64find` | M | Done v1.0.15 | a small JSON writer in the CLI's `common` (the core stays dependency-free); exit statuses unchanged; tests read it back with a strict reader |
 | CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done v1.0.14 | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
-| CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done (unreleased, #77) | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
+| CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done v1.0.16 | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
 
 ## 7. GUI and app (APP)
 
@@ -188,3 +188,5 @@ the rows above give each feature's first release.
 - **v1.0.13:** EDIT-10, APP-14, APP-15, APP-16, APP-17, APP-18, APP-19
 - **v1.0.14:** EDIT-07, FMT-13, CLI-07, CLI-06, DISK-08, VIEW-09, VIEW-11
 - **v1.0.15:** CLI-04, EDIT-11, APP-07, DISK-09, FMT-16, EDIT-14
+- **v1.0.16:** CLI-08, EDIT-12, EDIT-13, FMT-15; fix: GEOS mixed-case names showed as dots (#81)
+- **v1.0.16:** CLI-08, EDIT-12, EDIT-13, FMT-15; fix: GEOS mixed-case names showed as dots (#81)
