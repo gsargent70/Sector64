@@ -123,10 +123,11 @@ file that isn't a BASIC program is an error (exit 1).
 s64extract --list games.d64 menu
 ```
 
-### `s64val` — validate a disk against its BAM
+### `s64val` — validate and repair a disk
 
 ```
 s64val [--map | --json] <image>
+s64val --repair [--all] [--dry-run] [--json] [-o <out>] <image>
 ```
 
 Walks every file's block chain and compares it to the Block Availability
@@ -166,6 +167,40 @@ It works on every disk image, G64 and D2M included.
 
 With `--json` (not with `--map`): `clean`, `blocks_used`, `blocks_free`,
 and `cross_linked` and `used_but_free` as lists of `{track, sector}`.
+
+With `--repair`, it fixes the disk, as the window's Tools > Validate /
+Repair does:
+- It ends broken chains (a file's or the directory's) at their last
+  readable block, and gives cross-linked files their own copies of the
+  blocks they share.
+- It removes entries that can't be read, and rebuilds the BAM: blocks in
+  use get marked used, lost blocks are freed, and wrong free counts are
+  corrected.
+
+Only the safe fixes are applied unless you add `--all`. The others can
+lose data, such as removing a file that was never closed, and are listed
+as `skipped`. The image is written back to the same file, or to `-o
+<out>`. `--dry-run` lists what it would do and writes nothing. A G64
+can't be written back as it was read, so it needs `-o` (a `.d64`).
+Freeing lost blocks counts as safe, but copy-protected disks can hide
+data in blocks no file uses: on one of those, look at `--dry-run` (or
+`--map`) first, or write to a copy with `-o`.
+
+```
+$ s64val --repair --dry-run damaged.d64
+  would fix  Mark 1 block in use but listed as free
+  would fix  Free 1 block that nothing uses
+  skipped    "NOTES": remove from the directory (it was never closed)
+Skipped fixes can lose data; add --all to apply them too.
+Dry run: nothing written.
+The disk still has problems.
+$ s64val --repair --all -o fixed.d64 damaged.d64
+```
+
+It exits `0` when the disk ends up clean and `1` when problems are left
+(or, on a dry run, when there's anything to fix). With `--json`: `fixes`
+(each with `fix`, `safe` and `applied`), `notes`, `applied` (how many),
+`written` (the file, or `null`) and `clean`.
 
 ### `s64basic` — turn BASIC text into a program
 

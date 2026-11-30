@@ -688,6 +688,9 @@ repaired. C128 boot sectors, GEOS disks with files on the border,
 and CMD disks with subdirectories never have blocks freed that
 might still be needed, and lines of directory art are left alone.
 
+The same repair runs from the command line, for scripts or many
+disks at once: s64val --repair (see CLI.md).
+
 Work on a copy of a disk you can't replace: if a file matters,
 extract what you can from it before repairing.
 

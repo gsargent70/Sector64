@@ -29,7 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M; follow-up to EDIT-06 |
-| CLI-05 | Repair from the command line (`s64val --repair`) | S; core done in DISK-04 |
 | FMT-14 | CMD-native subdirectories: list and map the files inside them | M; today only the top directory is read, so repair never frees blocks on such disks |
 | DISK-07 | Repair broken REL and GEOS files (rebuild side sectors, VLIR index) | L; DISK-04 can only remove them |
 | APP-10 | Open disk images from Finder (double-click, "Open with", drop on the Dock icon) | M; macOS sends these as Apple events winit 0.30 ignores; follow-up to APP-09 |
@@ -143,6 +142,7 @@ Checking and inspecting a disk's structure.
 | CLI-07 | Directory editing from the command line: `s64write name`, `lock`/`unlock`, `move`, `separator`; `#N` picks an entry by place | S | Done v1.0.14 | core from EDIT-07; `delete`/`rename` take `#N` too; checked with c1541 |
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
 | CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done v1.0.16 | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
+| CLI-05 | Repair from the command line (`s64val --repair`) | S | Done (unreleased, #83) | safe fixes by default, `--all` for those that can lose data, `--dry-run`, `-o`, `--json`; repeats until nothing more applies; a G64 needs `-o`; c1541 -validate changes nothing on the result |
 
 ## 7. GUI and app (APP)
 

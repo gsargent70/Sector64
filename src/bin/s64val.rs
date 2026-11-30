@@ -10,6 +10,12 @@
 //! sector, marked with the file (or DOS structure) that owns it, then a
 //! legend. The map carries on through damage; it exits non-zero only if a
 //! block is in conflict or a chain is broken.
+//!
+//! With `--repair`, lists what can be fixed and applies the fixes that are
+//! safe (the ones the GUI's Repair starts with ticked), writing the image
+//! back, or to `-o FILE`. `--all` applies every fix, including those that
+//! can lose data; `--dry-run` only lists them. Exits non-zero if the disk
+//! still isn't clean afterwards.
 
 #[macro_use]
 mod common;
@@ -18,15 +24,29 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
-const USAGE: &str = "usage: s64val [--map | --json] <image>";
+const USAGE: &str =
+    "usage: s64val [--map | --json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>";
 
 fn main() -> ExitCode {
     let (mut map, mut json) = (false, false);
+    let (mut repair, mut all, mut dry_run) = (false, false, false);
+    let mut out: Option<std::ffi::OsString> = None;
     let mut path = None;
-    for arg in std::env::args_os().skip(1) {
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--map") => map = true,
             Some("--json") => json = true,
+            Some("--repair") => repair = true,
+            Some("--all") => all = true,
+            Some("--dry-run") => dry_run = true,
+            Some("-o" | "--output") => match args.next() {
+                Some(o) => out = Some(o),
+                None => {
+                    eprintln!("s64val: -o needs a file name\n{USAGE}");
+                    return ExitCode::from(2);
+                }
+            },
             Some(a) if a.starts_with("--") => {
                 eprintln!("s64val: unknown option {a}\n{USAGE}");
                 return ExitCode::from(2);
@@ -46,6 +66,14 @@ fn main() -> ExitCode {
         eprintln!("s64val: --map draws a picture; it has no JSON form\n{USAGE}");
         return ExitCode::from(2);
     }
+    if map && repair {
+        eprintln!("s64val: use --map or --repair, not both\n{USAGE}");
+        return ExitCode::from(2);
+    }
+    if !repair && (all || dry_run || out.is_some()) {
+        eprintln!("s64val: --all, --dry-run and -o go with --repair\n{USAGE}");
+        return ExitCode::from(2);
+    }
 
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
@@ -54,6 +82,9 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // A G64 loads as its decoded sectors; writing those back would turn the
+    // file into a D64 with the wrong name.
+    let is_g64 = bytes.starts_with(b"GCR-1541");
     let disk = match Disk::load(bytes) {
         Ok(d) => d,
         Err(e) => {
@@ -64,6 +95,20 @@ fn main() -> ExitCode {
 
     if map {
         return print_map(&disk);
+    }
+    if repair {
+        let target = match (&out, is_g64 && !dry_run) {
+            (Some(o), _) => o.clone(),
+            (None, true) => {
+                eprintln!(
+                    "s64val: a G64 can't be written back as it was read; \
+                     give a .d64 to write to with -o"
+                );
+                return ExitCode::from(2);
+            }
+            (None, false) => path.clone(),
+        };
+        return run_repair(disk, all, dry_run, json, &target);
     }
 
     let report = match disk.validate() {
@@ -136,6 +181,130 @@ fn print_map(disk: &Disk) -> ExitCode {
     outln!("{}", map.to_text().trim_end());
     let (.., conflict) = map.counts();
     if conflict == 0 && map.problems.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// `--repair`: list the fixes, apply the chosen ones and write the image to
+/// `target` (unless it's a dry run), then check the result. A fix can leave
+/// more to do (a removed file's blocks are then lost), so it plans again,
+/// up to a few passes, until nothing more is applied.
+fn run_repair(
+    mut disk: Disk,
+    all: bool,
+    dry_run: bool,
+    json: bool,
+    target: &std::ffi::OsStr,
+) -> ExitCode {
+    // Every fix offered, whether it was on by default (the safe ones), and
+    // whether it was applied; and the notes.
+    let mut fixes: Vec<(String, bool, bool)> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    let mut applied = 0;
+    for _ in 0..4 {
+        let mut plan = disk.repair_plan();
+        for n in &plan.notes {
+            if !notes.contains(n) {
+                notes.push(n.clone());
+            }
+        }
+        let safe: Vec<bool> = plan.choices.iter().map(|c| c.apply).collect();
+        if all {
+            plan.choices.iter_mut().for_each(|c| c.apply = true);
+        }
+        let go = !dry_run && plan.choices.iter().any(|c| c.apply);
+        if go {
+            match disk.repair(&plan) {
+                Ok(n) => applied += n,
+                Err(e) => {
+                    eprintln!("s64val: repair failed, nothing written: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        for (c, safe) in plan.choices.iter().zip(safe) {
+            let entry = (c.fix.to_string(), safe, go && c.apply);
+            // A fix skipped again on a later pass is already listed.
+            if !fixes.contains(&entry) {
+                fixes.push(entry);
+            }
+        }
+        if !go {
+            break;
+        }
+    }
+    let written = applied > 0;
+    if written {
+        if let Err(e) = std::fs::write(target, disk.as_bytes()) {
+            eprintln!("s64val: cannot write {}: {e}", target.to_string_lossy());
+            return ExitCode::FAILURE;
+        }
+    }
+    let left = disk.repair_plan();
+    let clean = left.choices.is_empty() && disk.validate().is_ok_and(|r| r.is_clean());
+
+    if json {
+        use common::Json;
+        let list = fixes
+            .iter()
+            .map(|(fix, safe, done)| {
+                Json::Obj(vec![
+                    ("fix", Json::Str(fix.clone())),
+                    ("safe", Json::Bool(*safe)),
+                    ("applied", Json::Bool(*done)),
+                ])
+            })
+            .collect();
+        let out = Json::Obj(vec![
+            ("fixes", Json::Arr(list)),
+            (
+                "notes",
+                Json::Arr(notes.iter().map(|n| Json::Str(n.clone())).collect()),
+            ),
+            ("applied", Json::num(applied)),
+            (
+                "written",
+                if written {
+                    Json::Str(target.to_string_lossy().into_owned())
+                } else {
+                    Json::Null
+                },
+            ),
+            ("clean", Json::Bool(clean)),
+        ]);
+        outln!("{}", out.render());
+    } else {
+        if fixes.is_empty() {
+            outln!("Nothing to fix.");
+        }
+        for (fix, safe, done) in &fixes {
+            let mark = match (done, dry_run, safe | all) {
+                (true, ..) => "fixed    ",
+                (false, true, true) => "would fix",
+                _ => "skipped  ",
+            };
+            outln!("  {mark}  {fix}");
+        }
+        for n in &notes {
+            outln!("  note       {n}");
+        }
+        if !all && fixes.iter().any(|(_, safe, _)| !safe) {
+            outln!("Skipped fixes can lose data; add --all to apply them too.");
+        }
+        if written {
+            outln!("Applied {applied}, wrote {}.", target.to_string_lossy());
+        } else if dry_run && !fixes.is_empty() {
+            outln!("Dry run: nothing written.");
+        }
+        if clean {
+            outln!("OK: the disk is clean.");
+        } else {
+            outln!("The disk still has problems.");
+        }
+    }
+    if clean {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

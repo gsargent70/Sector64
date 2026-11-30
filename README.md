@@ -321,6 +321,7 @@ cargo run --bin s64val -- disk.d64                       # validate vs. the BAM
 cargo run --bin s64extract -- --list disk.d64 MENU       # list a BASIC program
 cargo run --bin s64extract -- --text disk.d64 README     # a SEQ as readable text
 cargo run --bin s64val -- --map disk.d64                 # draw the block map
+cargo run --bin s64val -- --repair disk.d64              # fix what's safe to fix
 cargo run --bin s64basic -- menu.txt menu.prg            # BASIC text to a PRG
 cargo run --bin s64cmp -- a.d64 b.d64                    # compare two disks
 cargo run --bin s64conv -- disk.d64 disk.d81             # convert to another format
@@ -397,7 +398,7 @@ against a real disk.
 | `src/error.rs`     | error type (every malformed input is a recoverable error) |
 | `src/bin/s64ls.rs` | CLI directory listing |
 | `src/bin/s64extract.rs` | CLI: extract one file to stdout, or list it as BASIC |
-| `src/bin/s64val.rs` | CLI: validate the disk against its BAM, or draw its block map |
+| `src/bin/s64val.rs` | CLI: validate the disk against its BAM, draw its block map, or repair it |
 | `src/listing.rs`   | any disk or archive as one flat list of files |
 | `src/tokenize.rs`  | BASIC text to a PRG (V2, 7.0, Simons'), the reverse of `basic.rs` |
 | `src/bin/s64basic.rs` | CLI: turn a BASIC program's text into a PRG |
