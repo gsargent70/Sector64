@@ -99,6 +99,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   capitals. Its `geosread` drops the data of a VLIR file whose first
   records are missing (fonts); ours is right there, so that case isn't
   compared.
+- `tests/cartconv_crt.rs` checks the CRT reader (`src/crt.rs`) against
+  VICE's **`cartconv`**: it builds CRTs of eighteen cartridge types from
+  random binaries, compares the header and every CHIP packet with
+  `cartconv -f`, and the chips' bytes with `cartconv`'s CRT-to-binary
+  output. `cartconv` exits 1 even for `--version`, so only check it runs.
 - `tests/petcat_text.rs` checks the text conversion (`petscii::
   text_to_petscii` / `petscii_to_text`) against `petcat -text`, over the
   characters both mean the same way (`$5C` is `£` here, `\` in petcat).

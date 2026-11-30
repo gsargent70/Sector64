@@ -115,6 +115,8 @@ enum PreviewMode {
     Pic,
     /// A SID music file's header: title, author, addresses, songs.
     Sid,
+    /// A CRT cartridge image: its hardware, mode and chips.
+    Crt,
 }
 
 /// The sprite/character sheet the GFX preview shows, and what it was drawn

@@ -37,7 +37,6 @@ the core plus one front end.
 | DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S |
 | DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion |
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
-| FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S |
 | FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
@@ -70,6 +69,7 @@ ends).
 | FMT-16 | Open disk images and archives inside ZIP files | M | Done v1.0.15 | core `sector64::zip` + a clean-room DEFLATE decoder (`sector64::inflate`, RFC 1951) with CRC-32; a ZIP of one image opens it (read-only), others list members (double-click opens one); CLI tools take .zip; checked against Python zlib/zipfile and Info-ZIP |
 | FMT-15 | Extract PRGs from TAP files by decoding the C64's own (KERNAL) tape format | M | Done v1.0.16 | core `sector64::tapdecode` (speed calibrated per leader, check bits, checksums, either copy); .tap opens in the GUI and reads in s64ls/s64conv/s64cmp/s64find; s64tap lists files; turbo-loaded parts reported; on the real Azimuth tape, VICE loads the same bytes |
 | FMT-19 | GEOS VLIR files: read every record, so their size is right and extracting gives the whole file, as a CVT | M | Done (unreleased, #84) | core `src/vlir.rs` (`Disk::is_vlir`, `read_whole`, `vlir::is_cvt`); found from the entry, so CMD and plain-header disks too; listed at full size, extracted as NAME.cvt; byte for byte as `c1541 geosread` (tests/c1541_geos.rs), except fonts with leading missing records, where c1541 drops the data; disk-to-disk copy and s64conv now refuse VLIR files on any disk instead of copying the index |
+| FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S | Done (unreleased, #85) | core `src/crt.rs` (C64, C128, CBM-II, VIC-20, Plus/4 signatures; hardware names for the types cartconv lists); .crt lists as the cartridge then one row per chip; GUI CRT preview mode; s64ls/s64cmp/s64find/s64conv read it; 18 types checked against cartconv -f and its CRT-to-bin output |
 
 ## 2. Browse and preview (VIEW)
 

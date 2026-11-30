@@ -143,6 +143,17 @@ job with those failure modes designed out:
   reads back a file this crate added to a real D2M (and every file already
   there is unchanged), and a file it adds validates clean here.
 
+- **CRT** (`crt::parse_crt` → `Crt`, `crt::describe`): cartridge images as
+  emulators keep them. The header (machine, version, hardware type with its
+  name for the ninety-odd types VICE's `cartconv` knows, EXROM/GAME and the
+  C64 mapping they give, revision, name) and every CHIP packet (type, bank,
+  load address, bytes), big-endian, bounds-checked, damage noted. A `.crt`
+  lists as the cartridge (the GUI's CRT preview describes it) then one row
+  per chip, which extracts as that bank. Checked against `cartconv`
+  (tests/cartconv_crt.rs): eighteen cartridge types built by it read the same
+  as `cartconv -f` reads them, and the chips' bytes are the binary it turns
+  each back into.
+
 - **TAP** (`parse_tap` → `TapImage`, `tapdecode::tape_files`, `s64tap`): the raw
   datasette pulse stream, version 0/1/2, and the files on it in the C64's own
   (KERNAL) tape format: pulses classified short/medium/long against each
@@ -399,6 +410,7 @@ against a real disk.
 | `src/container.rs` | T64 / LNX / LBR / Zip-Code importers |
 | `src/g64.rs`       | G64 GCR bitstream decode → D64 |
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
+| `src/crt.rs`       | CRT cartridge images: header and chip packets |
 | `src/vlir.rs`      | GEOS VLIR files on a disk, read whole as a CVT |
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |
 | `src/tap.rs`       | TAP datasette pulse-stream decode |

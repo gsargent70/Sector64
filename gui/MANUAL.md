@@ -23,7 +23,7 @@ This manual describes every feature of the graphical browser
        - Filtering
        - Selecting files
        - Keyboard navigation
-  6. The preview pane (HEX / TEXT / BASIC / DIS / GFX / PIC / SID)
+  6. The preview pane (HEX / TEXT / BASIC / DIS / GFX / PIC / SID / CRT)
   7. Extracting files
   8. Editing a disk image
        - Creating a new disk
@@ -91,6 +91,12 @@ Archives (read + extract):
 Music:
     .sid  (PSID / RSID, as in the High Voltage SID Collection;
            opens as a listing of one tune — see SID in section 6)
+
+Cartridges:
+    .crt  (the cartridge images VICE and other emulators use;
+           the first row is the whole cartridge, see CRT in
+           section 6, then one row per ROM bank, which extracts
+           as that bank's bytes)
 
 ZIP files (.zip), as most C64 downloads come:
     A ZIP holding one disk image or archive opens as that file
@@ -302,7 +308,7 @@ KEYBOARD NAVIGATION
 
 
 ----------------------------------------------------------------
- 6. THE PREVIEW PANE (HEX / TEXT / BASIC / DIS / GFX / PIC / SID)
+ 6. THE PREVIEW PANE (HEX / TEXT / BASIC / DIS / GFX / PIC / SID / CRT)
 ----------------------------------------------------------------
 
 The preview pane is hidden by default. Click Preview in the menu
@@ -417,8 +423,20 @@ file. Use the toggle in its header to switch views:
          SID file's player from its init routine. A tune saved
          as a plain PRG has no header, so SID can't describe it.
 
+  CRT    A CRT cartridge image (select the first row of an
+         opened .crt): its name; the machine it's for; the
+         hardware, the kind of cartridge board, which decides
+         how it switches banks (a plain 8K or 16K cartridge,
+         Ocean, Magic Desk, EasyFlash, Action Replay and some
+         ninety more); for a C64 cartridge, how it's mapped in
+         (8K game, 16K game or Ultimax, from its EXROM and GAME
+         lines); and every chip in it, with its bank number,
+         load address and size. The rows after the first are
+         those chips: extract one for that ROM bank's bytes, or
+         look at it with HEX or DIS.
+
 The pane sizes itself: wide enough for a whole hex line, or for
-40 columns of text, BASIC, disassembly, graphics, pictures or SID details (a C64 screen's width), whichever
+40 columns of text, BASIC, disassembly, graphics, pictures, SID or CRT details (a C64 screen's width), whichever
 mode is on. Long BASIC lines wrap at any character, as they do on
 a C64 screen.
 If the window is too narrow for that and the listing, the pane

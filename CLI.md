@@ -67,7 +67,7 @@ s64ls [--json] <disk, archive or zip>
 Prints the directory of a disk image in the classic Commodore layout
 (the header line, each file with its block count and type, and the
 blocks-free line). An archive (T64, LNX, LBR, P00, ARC/SDA, LHA/SFX,
-Wraptor, SID, or a ZIP) lists its name and kind, then each file's size in
+Wraptor, SID, TAP, a CRT cartridge, or a ZIP) lists its name and kind, then each file's size in
 bytes, name and type, with the packed size and method for a compressed
 one and the reason for one that can't be read:
 

@@ -6,7 +6,7 @@ use crate::*;
 pub(crate) const TEXT_PREVIEW_COLS: usize = 40;
 
 /// The preview pane's modes: what each toggle is called and does.
-pub(crate) const PREVIEW_MODES: [(PreviewMode, &str, &str); 7] = [
+pub(crate) const PREVIEW_MODES: [(PreviewMode, &str, &str); 8] = [
     (PreviewMode::Hex, "HEX", "show an offset + hex + ASCII dump"),
     (PreviewMode::Text, "TEXT", "show the bytes as PETSCII text"),
     (
@@ -33,6 +33,11 @@ pub(crate) const PREVIEW_MODES: [(PreviewMode, &str, &str); 7] = [
         PreviewMode::Sid,
         "SID",
         "show a SID music file's title, author, addresses and songs",
+    ),
+    (
+        PreviewMode::Crt,
+        "CRT",
+        "show a CRT cartridge image's hardware, mode and banks",
     ),
 ];
 
@@ -83,7 +88,8 @@ pub(crate) fn preview_width(
         | PreviewMode::Gfx
         | PreviewMode::Dis
         | PreviewMode::Pic
-        | PreviewMode::Sid => TEXT_PREVIEW_COLS,
+        | PreviewMode::Sid
+        | PreviewMode::Crt => TEXT_PREVIEW_COLS,
     };
     // "PREVIEW — NAME" plus the HEX / TEXT / BASIC / DIS / GFX / PIC toggle.
     let header_chars = "PREVIEW — ".chars().count() + name.map_or(0, |n| n.chars().count()) + 30;
@@ -478,6 +484,21 @@ pub(crate) fn pic_ui(
 /// the file isn't BASIC. `data` is the whole file, load address included;
 /// `dialect` is the one to list in, or `None` to detect it (a detected
 /// BASIC 7.0 or Simons' BASIC program says so on its first line).
+/// The CRT preview: a cartridge image's hardware, mode and chips, or why
+/// there isn't one.
+pub(crate) fn crt_preview(data: &[u8]) -> String {
+    match sector64::crt::parse_crt(data) {
+        Ok(crt) => sector64::crt::describe(&crt),
+        Err(_) if sector64::crt::is_crt(data) => {
+            "(it starts like a CRT cartridge image, but its header is cut short)".into()
+        }
+        Err(_) => "(not a CRT cartridge image: those start with C64 CARTRIDGE. In an \
+                   opened .crt, the first row is the whole cartridge; the rows after \
+                   it are its banks)"
+            .into(),
+    }
+}
+
 /// The SID preview: a SID music file's header, or why there isn't one.
 pub(crate) fn sid_preview(data: &[u8]) -> String {
     match sector64::sid::parse_sid(data) {

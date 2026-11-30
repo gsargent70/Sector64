@@ -27,6 +27,7 @@ pub mod compare;
 pub mod bam;
 pub mod container;
 pub mod convert;
+pub mod crt;
 pub mod cvt;
 pub mod directory;
 pub mod diredit;

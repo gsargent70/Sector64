@@ -2677,3 +2677,76 @@ fn geos_vlir_files_list_whole_and_extract_as_cvt() {
     assert_eq!(plain.len(), 19311);
     assert_eq!(extract_name("HEADER.C", plain), "HEADER.C");
 }
+
+/// A two-bank Ocean cartridge, from the CRT layout.
+fn tiny_crt() -> Vec<u8> {
+    let mut b = b"C64 CARTRIDGE   ".to_vec();
+    b.extend(0x40u32.to_be_bytes());
+    b.extend([1, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0]); // v1.0, Ocean, EXROM 0, GAME 0
+    let mut name = b"TINY CART".to_vec();
+    name.resize(32, 0);
+    b.extend(name);
+    for bank in 0u16..2 {
+        b.extend(b"CHIP");
+        b.extend(0x2010u32.to_be_bytes());
+        b.extend(0u16.to_be_bytes());
+        b.extend(bank.to_be_bytes());
+        b.extend(0x8000u16.to_be_bytes());
+        b.extend(0x2000u16.to_be_bytes());
+        b.extend(vec![0xA0 + bank as u8; 0x2000]);
+    }
+    b
+}
+
+#[test]
+fn a_crt_lists_its_banks_and_shows_its_hardware() {
+    let dir = scratch("crt");
+    let path = dir.join("tiny.crt");
+    std::fs::write(&path, tiny_crt()).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    let rows: Vec<(&str, &str)> = app
+        .pane
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.badge.as_str()))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("TINY CART", "crt"),
+            ("ROM BANK 00 8000-9FFF", "rom"),
+            ("ROM BANK 01 8000-9FFF", "rom"),
+        ],
+        "{}",
+        app.status
+    );
+    assert_eq!(
+        app.pane.nodes[2].data.as_ref().unwrap(),
+        &vec![0xA1; 0x2000]
+    );
+    app.pane.selected = Some(0);
+    app.show_preview = true;
+    app.preview_mode = PreviewMode::Crt;
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    let text = app.pane.hex_cache.as_ref().unwrap().3.clone();
+    for want in [
+        "Cartridge: \"TINY CART\"",
+        "Hardware:  Ocean (ID 5)",
+        "Mode:      16K game (EXROM 0, GAME 0)",
+        "Chips:     2, 16 KiB in all",
+        "   1  ROM     $8000  $2000",
+    ] {
+        assert!(text.contains(want), "{want:?} in:\n{text}");
+    }
+    // A bank row isn't a cartridge image; the preview says where to look.
+    assert!(crt_preview(&[0xA1; 16]).contains("the first row is the whole cartridge"));
+
+    // Extracting a bank writes its bytes under a usable name.
+    app.out_dir = dir.display().to_string();
+    app.pane.selected = Some(1);
+    app.extract_selected();
+    let bank = std::fs::read(dir.join("ROM BANK 00 8000-9FFF")).unwrap();
+    assert_eq!(bank, vec![0xA0; 0x2000]);
+}

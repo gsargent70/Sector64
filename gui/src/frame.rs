@@ -64,6 +64,7 @@ impl App {
                             // only marks that there is something to show.
                             PreviewMode::Gfx | PreviewMode::Pic => "gfx".into(),
                             PreviewMode::Sid => sid_preview(d),
+                            PreviewMode::Crt => crt_preview(d),
                         },
                         Err(e) => format!("(not extractable: {e})"),
                     };

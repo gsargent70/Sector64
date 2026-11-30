@@ -58,6 +58,7 @@ pub fn read_archive(ext: &str, bytes: &[u8]) -> Option<Result<Archive>> {
         "sid" => ("SID music file", sid_file(bytes)),
         "zip" => ("ZIP archive", zip_files(bytes)),
         "tap" => ("TAP tape image", tap_files(bytes)),
+        "crt" => ("CRT cartridge image", crt_files(bytes)),
         _ => return None,
     };
     Some(files.map(|files| Archive { label, files }))
@@ -137,6 +138,54 @@ fn tap_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
                  rest with a faster loader of their own, which can't be read as files"
                     .into(),
             )),
+            packed: None,
+        });
+    }
+    Ok(files)
+}
+
+/// A cartridge: a first row for the whole image (its CRT preview shows the
+/// hardware, mode and banks), then each chip's bytes, named by type, bank
+/// and addresses (`ROM BANK 03 8000-9FFF`). A damaged packet ends the list
+/// with a row saying why.
+fn crt_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
+    let crt = crate::crt::parse_crt(bytes)?;
+    let mut files = vec![ListedFile {
+        name: if crt.name.is_empty() {
+            "CARTRIDGE".into()
+        } else {
+            crt.name.clone()
+        },
+        kind: "crt",
+        data: Ok(bytes.to_vec()),
+        packed: None,
+    }];
+    for c in &crt.chips {
+        let end = usize::from(c.load) + c.data.len().max(1) - 1;
+        files.push(ListedFile {
+            name: format!(
+                "{} BANK {:02} {:04X}-{:04X}",
+                c.kind_name().to_uppercase(),
+                c.bank,
+                c.load,
+                end
+            ),
+            kind: match c.kind {
+                0 => "rom",
+                1 => "ram",
+                2 => "flash",
+                3 => "eeprom",
+                _ => "chip",
+            },
+            data: Ok(c.data.clone()),
+            packed: None,
+        });
+    }
+    for n in crt.notes {
+        files.push(ListedFile {
+            name: "(damaged)".into(),
+            kind: "",
+            data: Err(crate::Error::BadMember(n)),
             packed: None,
         });
     }
