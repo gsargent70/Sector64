@@ -69,12 +69,16 @@ left it.
 ----------------------------------------------------------------
 
 Disk images (read):
-    .d64  .d71  .d81  .g64  .d2m
+    .d64  .d71  .d81  .d80  .d82  .x64  .g64  .d2m
     Zip-Code sets  (1!NAME … 4!NAME — open any one of the four
                     parts; all four must be in the same folder)
 
 Disk images (read + write / edit):
     .d64  .d71  .d81
+    .d80  .d82   (the CBM 8050 and 8250, PET and CBM-II drives)
+    .x64  (an old VICE disk file: a header, then a disk; it's saved
+           back with its header, or as the plain disk under another
+           name)
 
 Archives (read + extract):
     .arc  .sda   (ARC / self-dissolving ARC)
@@ -489,7 +493,8 @@ file's icon and description. Tools such as VICE's c1541
  8. EDITING A DISK IMAGE
 ----------------------------------------------------------------
 
-For the writable sector formats (.d64, .d71, .d81) Sector64 is a
+For the writable sector formats (.d64, .d71, .d81, .d80, .d82,
+.x64) Sector64 is a
 full editor. Changes are made in memory; the title shows
 "•modified" until you save.
 
@@ -499,8 +504,9 @@ CREATING A NEW DISK
   Disk dialog:
       Disk name   up to 16 characters
       ID          two characters, shown after the name
-      Format      D64 (1541, 664 blocks free), D71 (1571, 1328)
-                  or D81 (1581, 3160)
+      Format      D64 (1541, 664 blocks free), D71 (1571, 1328),
+                  D81 (1581, 3160), D80 (8050, 2052) or D82
+                  (8250, 4133)
   Click Create or press Enter; Esc or Cancel closes it. A freshly
   formatted, empty image is created (unsaved). Use Save As… to
   write it to a file.
@@ -654,8 +660,8 @@ before you save.
 CONVERTING TO ANOTHER FORMAT
 
   File > Convert To ▸ writes everything in the pane (unsaved
-  edits included) to a new file of another format: a D64, D71
-  or D81 disk, or a T64, LNX or LBR archive. Pick the format,
+  edits included) to a new file of another format: a D64, D71,
+  D81, D80 or D82 disk, or a T64, LNX or LBR archive. Pick the format,
   then where to save it. The pane itself doesn't change.
     - Disk to disk keeps each entry exactly: names, types,
       locks, separator lines, and the disk's name and ID.

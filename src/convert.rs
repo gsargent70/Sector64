@@ -1,5 +1,5 @@
 //! Format conversion in one step: a disk or an archive's files, written out
-//! as a new D64, D71 or D81 disk or a T64, LNX or LBR archive.
+//! as a new D64, D71, D81, D80 or D82 disk or a T64, LNX or LBR archive.
 //!
 //! Disk to disk keeps each entry exactly (its name bytes, type, lock flag,
 //! and separators) through [`Disk::copy_file_from`]. Everything else goes
@@ -19,6 +19,8 @@ pub enum Target {
     D64,
     D71,
     D81,
+    D80,
+    D82,
     T64,
     Lnx,
     Lbr,
@@ -26,10 +28,12 @@ pub enum Target {
 
 impl Target {
     /// Every target, disks first.
-    pub const ALL: [Target; 6] = [
+    pub const ALL: [Target; 8] = [
         Target::D64,
         Target::D71,
         Target::D81,
+        Target::D80,
+        Target::D82,
         Target::T64,
         Target::Lnx,
         Target::Lbr,
@@ -48,6 +52,8 @@ impl Target {
             Target::D64 => "d64",
             Target::D71 => "d71",
             Target::D81 => "d81",
+            Target::D80 => "d80",
+            Target::D82 => "d82",
             Target::T64 => "t64",
             Target::Lnx => "lnx",
             Target::Lbr => "lbr",
@@ -56,13 +62,18 @@ impl Target {
 
     /// A disk image rather than an archive.
     pub fn is_disk(self) -> bool {
-        matches!(self, Target::D64 | Target::D71 | Target::D81)
+        matches!(
+            self,
+            Target::D64 | Target::D71 | Target::D81 | Target::D80 | Target::D82
+        )
     }
 
     fn blank(self, name: &str, id: &str) -> Disk {
         match self {
             Target::D71 => Disk::format_d71(name, id),
             Target::D81 => Disk::format_d81(name, id),
+            Target::D80 => Disk::format_d80(name, id),
+            Target::D82 => Disk::format_d82(name, id),
             _ => Disk::format(name, id),
         }
     }

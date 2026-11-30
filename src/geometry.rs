@@ -1,4 +1,4 @@
-//! 1541 disk geometry and bounds-checked track/sector addressing.
+//! Disk geometry (1541 and the other CBM and CMD drives) and bounds-checked track/sector addressing.
 //!
 //! This is the module that, in the Windows original, lacked any range check:
 //! its offset function computed `(track_start[track] + sector) * 256` with no
@@ -73,6 +73,23 @@ pub enum Geometry {
     /// sector`. The header is at 1/1 and the directory at 1/34. `blocks` is the
     /// total block count (the last track may be partial).
     CmdNative { blocks: u32 },
+    /// CBM 8050 D80: 77 tracks in four speed zones (29, 27, 25 and 23
+    /// sectors), the header at 39/0, the BAM at 38/0 and 38/3, and the
+    /// directory from 39/1.
+    Cbm8050,
+    /// CBM 8250 D82: two 8050 sides, 154 tracks (side 1 repeats side 0's
+    /// zones), with two more BAM blocks at 38/6 and 38/9.
+    Cbm8250,
+}
+
+/// Sectors on a track of an 8050 side (1–77).
+fn sectors_8050(track: u8) -> u8 {
+    match track {
+        1..=39 => 29,
+        40..=53 => 27,
+        54..=64 => 25,
+        _ => 23, // 65..=77
+    }
 }
 
 impl Geometry {
@@ -82,6 +99,8 @@ impl Geometry {
             Geometry::Cbm1541 { tracks } => tracks,
             Geometry::Cbm1571 => 70,
             Geometry::Cbm1581 => 80,
+            Geometry::Cbm8050 => 77,
+            Geometry::Cbm8250 => 154,
             // 256 sectors per track; the last track may be partial. Capped at
             // 255 tracks (the T/S link track byte is one byte).
             Geometry::CmdNative { blocks } => blocks.div_ceil(256).min(255) as u8,
@@ -101,6 +120,10 @@ impl Geometry {
                 }
             }
             Geometry::Cbm1581 => (1..=80).contains(&track).then_some(40),
+            Geometry::Cbm8050 => (1..=77).contains(&track).then(|| sectors_8050(track)),
+            Geometry::Cbm8250 => (1..=154)
+                .contains(&track)
+                .then(|| sectors_8050((track - 1) % 77 + 1)),
             // A full CMD-native track has 256 sectors, which does not fit a u8
             // count; CMD-native addressing goes through the overridden
             // [`Self::ts_to_block`] / [`Self::sector_count`] instead.
@@ -171,6 +194,7 @@ impl Geometry {
             Geometry::Cbm1541 { .. } | Geometry::Cbm1571 => 18,
             Geometry::Cbm1581 => 40,
             Geometry::CmdNative { .. } => 1,
+            Geometry::Cbm8050 | Geometry::Cbm8250 => 39,
         }
     }
 
@@ -178,6 +202,7 @@ impl Geometry {
     pub fn directory_first_sector(self) -> u8 {
         match self {
             Geometry::Cbm1541 { .. } | Geometry::Cbm1571 => 1,
+            Geometry::Cbm8050 | Geometry::Cbm8250 => 1,
             Geometry::Cbm1581 => 3,
             Geometry::CmdNative { .. } => 34,
         }
@@ -262,6 +287,24 @@ mod tests {
         assert!(g.ts_to_block(26, 79).is_ok());
         assert!(g.ts_to_block(26, 80).is_err());
         assert!(g.ts_to_block(27, 0).is_err());
+    }
+
+    #[test]
+    fn d80_and_d82_geometry() {
+        let g = Geometry::Cbm8050;
+        assert_eq!(g.total_blocks(), 2083);
+        assert_eq!(g.sectors_per_track(39), Some(29));
+        assert_eq!(g.sectors_per_track(40), Some(27));
+        assert_eq!(g.sectors_per_track(77), Some(23));
+        assert_eq!(g.sectors_per_track(78), None);
+        assert_eq!(g.directory_track(), 39);
+        assert_eq!(g.ts_to_block(39, 0).unwrap(), 38 * 29);
+        let g = Geometry::Cbm8250;
+        assert_eq!(g.total_blocks(), 4166);
+        assert_eq!(g.sectors_per_track(78), Some(29));
+        assert_eq!(g.sectors_per_track(154), Some(23));
+        assert_eq!(g.ts_to_block(78, 0).unwrap(), 2083);
+        assert!(g.ts_to_block(154, 23).is_err());
     }
 
     #[test]

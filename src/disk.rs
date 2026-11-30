@@ -21,7 +21,16 @@ pub struct Disk {
     /// 1541 extended-BAM format; detected at load for 40-track images. Unused
     /// for the 1581.
     dos: DosFormat,
+    /// Where the disk starts in `data`: 64 past an X64 file's header, else 0.
+    /// The header is kept, so the image saves back as the X64 it came from.
+    base: usize,
 }
+
+/// The signature an X64 file (an old VICE disk image: a 64-byte header, then
+/// the disk) starts with.
+const X64_MAGIC: [u8; 4] = [0x43, 0x15, 0x41, 0x64];
+/// The X64 header's length.
+const X64_HEADER: usize = 64;
 
 /// The disk header fields from track 18, sector 0.
 #[derive(Debug, Clone)]
@@ -72,22 +81,30 @@ impl Disk {
     /// for data reads.
     pub fn load(bytes: impl Into<Vec<u8>>) -> Result<Disk> {
         let mut data = bytes.into();
+        // An X64 is a disk with a 64-byte header in front: read past it.
+        let base = if data.len() > X64_HEADER && data.starts_with(&X64_MAGIC) {
+            X64_HEADER
+        } else {
+            0
+        };
         // A G64 is a GCR bitstream image; decode it to a sector-level D64 first,
         // then read it with the ordinary machinery.
         if data.starts_with(b"GCR-1541") {
             data = crate::g64::to_d64(&data)?;
         }
-        let geom = match data.len() {
+        let geom = match data.len() - base {
             174848 | 175531 => Geometry::Cbm1541 { tracks: 35 },
             196608 | 197376 => Geometry::Cbm1541 { tracks: 40 },
             349696 | 351062 => Geometry::Cbm1571,
             819200 | 822400 => Geometry::Cbm1581,
+            533248 | 535331 => Geometry::Cbm8050,
+            1066496 | 1070662 => Geometry::Cbm8250,
             // CMD FD-2000 image (.d2m), 6480 blocks. The container holds one
             // partition, either a CMD-native (DNP) one — its header is a 1581-
             // style block at track 1 / sector 1 with DOS version 'H' — or a
             // 1581 one, whose header sits at 1581 track 40 / sector 0 (block
             // 1560) with DOS version 'D'. Probe both to pick the geometry.
-            1658880 => {
+            1658880 if base == 0 => {
                 if data.get(258) == Some(&b'H') {
                     // The native partition's track count is in its BAM header at
                     // track 1 / sector 2, byte 8 ("last available track"); the
@@ -110,6 +127,7 @@ impl Disk {
             track_count: geom.tracks(),
             data_len,
             dos: DosFormat::Cbm,
+            base,
         };
         // For 1541 40-track images, guess the extended-BAM format from the sector.
         if matches!(geom, Geometry::Cbm1541 { tracks } if tracks > bam::BAM_TRACKS) {
@@ -131,6 +149,7 @@ impl Disk {
             track_count,
             data_len,
             dos: DosFormat::Cbm,
+            base: 0,
         };
 
         let bam_off = geometry::ts_to_offset(DIRECTORY_TRACK, 0, track_count).unwrap();
@@ -180,9 +199,21 @@ impl Disk {
         disk
     }
 
-    /// The raw image bytes, for saving to a `.d64` file.
+    /// The raw image bytes, for saving back to the file it came from (an
+    /// X64 keeps its header).
     pub fn as_bytes(&self) -> &[u8] {
         &self.data
+    }
+
+    /// The disk alone, without an X64 file's header: what a `.d64` (or
+    /// other plain image) of it holds.
+    pub fn image_bytes(&self) -> &[u8] {
+        &self.data[self.base..]
+    }
+
+    /// Whether the image came from an X64 file (see [`Disk::as_bytes`]).
+    pub fn is_x64(&self) -> bool {
+        self.base != 0
     }
 
     pub fn track_count(&self) -> u8 {
@@ -233,6 +264,7 @@ impl Disk {
             track_count: geom.tracks(),
             data_len,
             dos: DosFormat::Cbm,
+            base: 0,
         };
         let id_bytes = petscii::encode_field(id, 2);
 
@@ -286,6 +318,77 @@ impl Disk {
         disk
     }
 
+    /// Create a blank, freshly formatted CBM 8050 (D80) disk.
+    pub fn format_d80(name: &str, id: &str) -> Disk {
+        Disk::format_8050(Geometry::Cbm8050, name, id)
+    }
+
+    /// Create a blank, freshly formatted CBM 8250 (D82, double-sided) disk.
+    pub fn format_d82(name: &str, id: &str) -> Disk {
+        Disk::format_8050(Geometry::Cbm8250, name, id)
+    }
+
+    /// An 8050 or 8250 disk, laid out as VICE's `c1541` formats one: the
+    /// header at 39/0, the BAM blocks at 38/0, 38/3 (and 38/6, 38/9 on an
+    /// 8250) linked in turn, then the directory at 39/1.
+    fn format_8050(geom: Geometry, name: &str, id: &str) -> Disk {
+        let data_len = geom.total_blocks() as usize * BLOCK_SIZE;
+        let mut disk = Disk {
+            data: vec![0u8; data_len],
+            geom,
+            track_count: geom.tracks(),
+            data_len,
+            dos: DosFormat::Cbm,
+            base: 0,
+        };
+        {
+            let b = disk.block_mut(39, 0).unwrap();
+            b[0] = 38;
+            b[1] = 0;
+            b[2] = b'C';
+            b[0x06..0x16].copy_from_slice(&petscii::encode_field(name, 16));
+            b[0x16] = petscii::PAD;
+            b[0x17] = petscii::PAD;
+            b[0x18..0x1A].copy_from_slice(&petscii::encode_field(id, 2));
+            b[0x1A] = petscii::PAD;
+            b[0x1B] = b'2';
+            b[0x1C] = b'C';
+            b[0x1D..0x21].fill(petscii::PAD);
+        }
+        let tracks = geom.tracks();
+        let bam_blocks = usize::from(tracks).div_ceil(50) as u8;
+        for k in 0..bam_blocks {
+            let lo = k * 50 + 1;
+            let hi = (lo + 49).min(tracks);
+            let b = disk.block_mut(38, k * 3).unwrap();
+            (b[0], b[1]) = if k + 1 < bam_blocks {
+                (38, k * 3 + 3)
+            } else {
+                (39, 1)
+            };
+            b[2] = b'C';
+            b[4] = lo;
+            b[5] = hi + 1;
+        }
+        for track in 1..=tracks {
+            let spt = geom.sectors_per_track(track).unwrap();
+            let (count, bitmap, _) = disk.bam_cell(track).unwrap();
+            disk.data[count] = spt;
+            let bits = (1u32 << spt) - 1;
+            disk.data[bitmap..bitmap + 4].copy_from_slice(&bits.to_le_bytes());
+        }
+        {
+            let b = disk.block_mut(39, 1).unwrap();
+            b[1] = 0xFF;
+        }
+        disk.bam_set(39, 0, true);
+        disk.bam_set(39, 1, true);
+        for k in 0..bam_blocks {
+            disk.bam_set(38, k * 3, true);
+        }
+        disk
+    }
+
     /// Create a blank, freshly formatted 1571 (D71, 70-track double-sided) disk.
     pub fn format_d71(name: &str, id: &str) -> Disk {
         let geom = Geometry::Cbm1571;
@@ -296,6 +399,7 @@ impl Disk {
             track_count: geom.tracks(),
             data_len,
             dos: DosFormat::Cbm,
+            base: 0,
         };
 
         // Header / side-0 BAM sector (18/0).
@@ -365,6 +469,7 @@ impl Disk {
                 offset,
                 data_len: self.data_len,
             })?;
+        let (offset, end) = (self.base + offset, self.base + end);
         Ok(&self.data[offset..end])
     }
 
@@ -383,6 +488,11 @@ impl Disk {
                 name: petscii::field_to_string(&b[0x04..0x14]),
                 id: petscii::field_to_string(&b[0x16..0x18]),
                 dos_type: petscii::field_to_string(&b[0x19..0x1B]),
+            }),
+            Geometry::Cbm8050 | Geometry::Cbm8250 => Ok(Header {
+                name: petscii::field_to_string(&b[0x06..0x16]),
+                id: petscii::field_to_string(&b[0x18..0x1A]),
+                dos_type: petscii::field_to_string(&b[0x1B..0x1D]),
             }),
         }
     }
@@ -684,6 +794,7 @@ impl Disk {
                 offset,
                 data_len: self.data_len,
             })?;
+        let (offset, end) = (self.base + offset, self.base + end);
         Ok(&mut self.data[offset..end])
     }
 
@@ -696,7 +807,7 @@ impl Disk {
         }
         match self.geom {
             Geometry::Cbm1541 { .. } => {
-                let bam_off = self.geom.ts_to_offset(18, 0).ok()?;
+                let bam_off = self.base + self.geom.ts_to_offset(18, 0).ok()?;
                 if track <= bam::BAM_TRACKS {
                     let base = bam_off + 4 + (track as usize - 1) * 4;
                     Some((base, base + 1, 3))
@@ -711,7 +822,7 @@ impl Disk {
                 }
             }
             Geometry::Cbm1571 => {
-                let bam_off = self.geom.ts_to_offset(18, 0).ok()?;
+                let bam_off = self.base + self.geom.ts_to_offset(18, 0).ok()?;
                 if track <= 35 {
                     // Side 0: identical to the 1541 BAM.
                     let base = bam_off + 4 + (track as usize - 1) * 4;
@@ -719,7 +830,8 @@ impl Disk {
                 } else {
                     // Side 1: free counts live at $DD in 18/0, bitmaps in 53/0.
                     let count = bam_off + 0xDD + (track as usize - 36);
-                    let bitmap = self.geom.ts_to_offset(53, 0).ok()? + (track as usize - 36) * 3;
+                    let bitmap =
+                        self.base + self.geom.ts_to_offset(53, 0).ok()? + (track as usize - 36) * 3;
                     Some((count, bitmap, 3))
                 }
             }
@@ -729,9 +841,18 @@ impl Disk {
                 } else {
                     (2u8, track as usize - 41)
                 };
-                let sec_off = self.geom.ts_to_offset(40, sector).ok()?;
+                let sec_off = self.base + self.geom.ts_to_offset(40, sector).ok()?;
                 let base = sec_off + 0x10 + idx * 6;
                 Some((base, base + 1, 5))
+            }
+            // 8050 / 8250: BAM blocks on track 38 (sectors 0, 3, 6, 9), each
+            // covering 50 tracks from offset 6, 5 bytes a track: the free
+            // count, then a 4-byte bitmap.
+            Geometry::Cbm8050 | Geometry::Cbm8250 => {
+                let i = track as usize - 1;
+                let sec_off = self.base + self.geom.ts_to_offset(38, (i / 50 * 3) as u8).ok()?;
+                let base = sec_off + 6 + (i % 50) * 5;
+                Some((base, base + 1, 4))
             }
             // CMD-native (DNP): a 32-byte bitmap per track (bit set = free,
             // MSB-first; see `bam_bit`), with no per-track free-count byte. The map lives on
@@ -744,7 +865,7 @@ impl Disk {
                 } else {
                     (3 + (t - 8) / 8, ((t - 8) % 8) * 32)
                 };
-                let base = self.geom.ts_to_offset(1, sector as u8).ok()? + within;
+                let base = self.base + self.geom.ts_to_offset(1, sector as u8).ok()? + within;
                 // No count byte: report the bitmap itself for both fields.
                 Some((base, base, 32))
             }
@@ -1588,6 +1709,59 @@ mod tests {
         assert_eq!(disk.read_entry(&e).unwrap(), data);
         assert!(disk.validate().unwrap().is_clean());
         assert_eq!(disk.blocks_free().unwrap(), 1328 - n_blocks as u16);
+    }
+
+    #[test]
+    fn d80_and_d82_write_read_and_map() {
+        for mut disk in [Disk::format_d80("PET", "80"), Disk::format_d82("PET", "82")] {
+            let free = disk.blocks_free().unwrap();
+            assert_eq!(free, if disk.track_count() == 77 { 2052 } else { 4133 });
+            let data: Vec<u8> = (0..5000u32).map(|i| (i * 7) as u8).collect();
+            disk.write_file("PROGRAM", FileType::Prg, &data).unwrap();
+            assert_eq!(disk.blocks_free().unwrap(), free - 20);
+            let e = disk.find_entry("PROGRAM").unwrap().unwrap();
+            assert_eq!(disk.read_entry(&e).unwrap(), data);
+            assert!(disk.validate().unwrap().is_clean());
+            assert!(disk.repair_plan().choices.is_empty());
+            assert!(disk.block_map().problems.is_empty());
+            disk.set_header("RENAMED", "R2").unwrap();
+            let h = disk.header().unwrap();
+            assert_eq!(
+                (h.name.as_str(), h.id.as_str(), h.dos_type.as_str()),
+                ("RENAMED", "R2", "2C")
+            );
+            // With an error map on the end, it still loads.
+            let mut bytes = disk.as_bytes().to_vec();
+            bytes.resize(bytes.len() + disk.geometry().total_blocks() as usize, 1);
+            assert_eq!(Disk::load(bytes).unwrap().header().unwrap().name, "RENAMED");
+        }
+    }
+
+    #[test]
+    fn an_x64_is_read_past_its_header_and_saved_with_it() {
+        let mut d = Disk::format_d81("INNER", "81");
+        d.write_file("A", FileType::Prg, &[1, 8, 2]).unwrap();
+        let mut header = X64_MAGIC.to_vec();
+        header.extend([1, 2, 8, 80]);
+        header.resize(X64_HEADER, 0);
+        let mut x64 = header.clone();
+        x64.extend_from_slice(d.as_bytes());
+        let mut disk = Disk::load(x64).unwrap();
+        assert!(disk.is_x64());
+        assert_eq!(disk.geometry(), Geometry::Cbm1581);
+        assert_eq!(disk.header().unwrap().name, "INNER");
+        disk.write_file("B", FileType::Seq, b"hello").unwrap();
+        assert_eq!(&disk.as_bytes()[..X64_HEADER], &header[..]);
+        let inner = Disk::load(disk.image_bytes().to_vec()).unwrap();
+        assert!(!inner.is_x64());
+        let b = inner.find_entry("B").unwrap().unwrap();
+        assert_eq!(inner.read_entry(&b).unwrap(), b"hello");
+        // A header with no disk of a known size behind it isn't one, and a
+        // D2M's size isn't taken from an X64.
+        assert!(Disk::load(header.clone()).is_err());
+        let mut odd = header;
+        odd.resize(X64_HEADER + 1658880, 0);
+        assert!(Disk::load(odd).is_err());
     }
 
     #[test]

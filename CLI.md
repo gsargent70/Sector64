@@ -313,10 +313,10 @@ no difference to it.
 ### `s64conv` — convert a disk or archive to another format
 
 ```
-s64conv [--force] <input> <output.d64|.d71|.d81|.t64|.lnx|.lbr>
+s64conv [--force] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
 ```
 
-Writes every file of a disk image (D64, D71, D81, G64, D2M, or a Zip-Code
+Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, D2M, or a Zip-Code
 set) or archive (any Sector64 reads) to a new disk or archive, whose
 format the output's extension picks.
 
@@ -348,7 +348,7 @@ left out (they're listed on stderr), and `2` when nothing was written.
 ### `s64write` — create and edit disk images
 
 ```
-s64write format    <image> <disk name> <id> [d64|d71|d81]
+s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]
 s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 s64write delete    <image> <entry>
 s64write rename    <image> <entry> <new name>
@@ -366,11 +366,11 @@ s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
 s64write unzip     <out.d64> <zipcode base>
 ```
 
-Creates and edits a D64, D71 or D81 image in place (CMD-native D2M
-images can be edited too). Edits are written back to the same file.
+Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD-native
+D2M images and X64 files can be edited too; an X64 keeps its header). Edits are written back to the same file.
 
-- `format` writes a fresh, empty image (a D64 unless you say `d71` or
-  `d81`). It won't replace an existing file.
+- `format` writes a fresh, empty image (a D64 unless you say `d71`,
+  `d81`, `d80` or `d82`). It won't replace an existing file.
 - `add` stores a host file's raw bytes as a new directory entry (type
   defaults to `prg`; for a PRG the bytes include the two-byte load
   address). With `text`, a host text file is converted to PETSCII and

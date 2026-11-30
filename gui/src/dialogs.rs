@@ -53,10 +53,12 @@ pub(crate) fn manual_section(title: &str) -> &'static str {
 /// What the unsaved-changes prompt says, given which disks have unsaved
 /// changes (e.g. "the open disk").
 /// The disk formats File > New > Disk Image offers, by `new_fmt`.
-pub(crate) const NEW_DISK_FORMATS: [(&str, &str); 3] = [
+pub(crate) const NEW_DISK_FORMATS: [(&str, &str); 5] = [
     ("D64", "1541, 664 blocks free"),
     ("D71", "1571, 1328 blocks free"),
     ("D81", "1581, 3160 blocks free"),
+    ("D80", "8050, 2052 blocks free"),
+    ("D82", "8250, 4133 blocks free"),
 ];
 
 /// The New Disk dialog's contents: name, ID, format, and Create / Cancel.

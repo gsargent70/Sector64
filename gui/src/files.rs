@@ -276,6 +276,8 @@ pub(crate) fn default_disk_name(disk: &Disk) -> &'static str {
         Geometry::Cbm1581 => "disk.d81",
         Geometry::CmdNative { .. } => "disk.d2m",
         Geometry::Cbm1541 { .. } => "disk.d64",
+        Geometry::Cbm8050 => "disk.d80",
+        Geometry::Cbm8250 => "disk.d82",
     }
 }
 
@@ -359,7 +361,7 @@ pub(crate) fn open_path_counted(
         // The sector formats are editable, as is a CMD-native (DNP) D2M (its
         // header byte at 1/1 is 'H'); G64 and 1581-partition D2Ms are read-only.
         let dnp_d2m = ext == "d2m" && bytes.get(258) == Some(&b'H');
-        if matches!(ext.as_str(), "d64" | "d71" | "d81") || dnp_d2m {
+        if matches!(ext.as_str(), "d64" | "d71" | "d81" | "d80" | "d82" | "x64") || dnp_d2m {
             return Ok(Opened::Disk(disk));
         }
         let (title, nodes) = disk_nodes(&disk);

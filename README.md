@@ -1,8 +1,8 @@
 # Sector64
 
 A small, clean-room Rust library (crate `sector64`) for Commodore **D64**
-(1541), **D71** (1571), and **D81** (1581) disk images — reading, writing, and
-validation.
+(1541), **D71** (1571), **D81** (1581) and **D80/D82** (CBM 8050/8250) disk
+images, plain or in an X64 file — reading, writing, and validation.
 
 Written from the publicly documented 1541 disk format. 
 It is intended as the format-engine core you can build a
@@ -77,6 +77,18 @@ job with those failure modes designed out:
   split BAM — free counts at `$DD` in 18/0, bitmaps in 53/0. Reading, writing
   (including files that span both sides), scratch/rename and validation all
   work, confirmed byte-for-byte against `c1541` in both directions.
+
+- **8050 / D80 and 8250 / D82** (`Disk::format_d80`, `format_d82`, `load`
+  auto-detects by size): the PET and CBM-II drives' 77-track (154 on the
+  double-sided 8250) geometry in four speed zones, the header at 39/0 and
+  the BAM in 38/0 and 38/3 (and 38/6, 38/9). A blank disk is byte for byte
+  what `c1541` formats; files go both ways, and `c1541 -validate` leaves
+  the BAM Sector64 writes unchanged.
+
+- **X64** (`load`; `Disk::is_x64`, `image_bytes`): an old VICE disk file, a
+  64-byte header and then a disk image of any of the sizes above. It's read
+  past the header and saved with it; `image_bytes` is the disk alone (what
+  VICE, which no longer reads X64 files, is given).
 
 - **Archive creation** (`write_t64`, `write_lnx`, `write_lbr`, `write_p00`,
   `s64pack`): builds **T64**, **LNX**, **LBR** and **P00** archives from a set
@@ -252,7 +264,7 @@ cargo run -p sector64-gui                 # open the window
 cargo run -p sector64-gui -- disk.d64     # open a file on launch
 ```
 
-Open a `.d64/.d71/.d81/.g64/.d2m` disk, an `.arc/.sda/.lha/.lzh/.sfx/.lbr/
+Open a `.d64/.d71/.d81/.d80/.d82/.x64/.g64/.d2m` disk, an `.arc/.sda/.lha/.lzh/.sfx/.lbr/
 .t64/.lnx/.p00/.wr3` archive, a `.sid` tune or a `.zip` holding any of them, click a file, and **Extract selected** (or
 **Extract all**) to the chosen output directory. The side pane **previews** the
 selected file as a hex dump, PETSCII text, or a BASIC program listed as
@@ -261,7 +273,7 @@ automatically, or picked by hand), as 6502 machine code (disassembled from the
 address a BASIC `SYS` line jumps to), as a Koala Painter, Art Studio, Advanced
 Art Studio or Doodle! picture, as sprites and characters (hires or
 multicolour, lined up with the memory a PRG loads to), or as a SID tune's
-details (title, author, songs, load/init/play addresses, clock and SID chip); for an open D64/D71/D81, **Validate
+details (title, author, songs, load/init/play addresses, clock and SID chip); for an open disk, **Validate
 / Repair** cross-checks every file chain against the BAM and offers fixes to
 tick. The **disk map** draws
 every block of any disk image as a track-by-sector grid, coloured by the file
@@ -273,7 +285,7 @@ edit. **Find in Files** searches every listed file for text (matched in any C64
 case) or hex bytes (with `??` wildcards) and jumps to each match in the hex
 preview or the Sector Editor. **Dual Panes** splits the window into two panes,
 each with its own disk or archive, and F5 copies the selected files from one to
-the other: from any disk or archive onto a D64/D71/D81/D2M or a new archive. **Compare
+the other: from any disk or archive onto a D64/D71/D81/D80/D82/D2M or a new archive. **Compare
 Panes** lists which files match byte for byte, which differ (and where),
 and which are on only one side, and can copy the missing ones across. The **BASIC editor** writes a program, or
 lists one from a disk to change, and puts it on the disk as a PRG. **Run in VICE** starts the open disk, or the selected program, in the
@@ -281,7 +293,7 @@ VICE emulator (on a copy, unsaved edits included), and plays a selected SID tune
 VICE's `vsid` player. Members that need a
 not-yet-implemented decoder are listed with the reason instead of bytes.
 
-For the writable formats (`.d64/.d71/.d81` and CMD-native `.d2m`) it is also an
+For the writable formats (`.d64/.d71/.d81/.d80/.d82/.x64` and CMD-native `.d2m`) it is also an
 **editor**: create a blank image (File > New > Disk Image…, Ctrl+N), add host
 files (File > Add Files…, several at once, or drag-and-drop; `.prg`/`.seq`/`.usr`
 and PC64 `.P00` files keep their type), rename, delete, reorder the directory

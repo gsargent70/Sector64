@@ -227,8 +227,9 @@ impl App {
                 let dlg = open_dialog(
                     "Commodore disks & archives",
                     &[
-                        "d64", "d71", "d81", "g64", "d2m", "arc", "sda", "lha", "lzh", "sfx",
-                        "lbr", "t64", "lnx", "wr3", "p00", "sid", "zip", "tap", "crt",
+                        "d64", "d71", "d81", "d80", "d82", "x64", "g64", "d2m", "arc", "sda",
+                        "lha", "lzh", "sfx", "lbr", "t64", "lnx", "wr3", "p00", "sid", "zip",
+                        "tap", "crt",
                     ],
                 );
                 if let Some(p) = dlg.pick_file() {
@@ -461,6 +462,8 @@ impl App {
         let (disk, kind) = match self.new_fmt {
             1 => (Disk::format_d71(&self.new_name, &self.new_id), "D71"),
             2 => (Disk::format_d81(&self.new_name, &self.new_id), "D81"),
+            3 => (Disk::format_d80(&self.new_name, &self.new_id), "D80"),
+            4 => (Disk::format_d82(&self.new_name, &self.new_id), "D82"),
             _ => (Disk::format(&self.new_name, &self.new_id), "D64"),
         };
         self.pane.clear_history();
@@ -537,6 +540,11 @@ impl App {
                 Geometry::Cbm1571 => "d71",
                 Geometry::Cbm1581 => "d81",
                 Geometry::CmdNative { .. } => "d2m",
+                Geometry::Cbm8050 | Geometry::Cbm8250 => {
+                    return Err("an 8050 or 8250 disk is for a PET or CBM-II drive; \
+                                a C64 can't load from it"
+                        .into())
+                }
             };
             return Ok(VicePlan {
                 file_name: format!("{stem}.{ext}"),
@@ -617,7 +625,8 @@ impl App {
         let bytes = match (self.pane.map_disk(), selected) {
             // A tune is written on its own, even from a disk.
             (_, Some(Node { data: Ok(d), .. })) if plan.sid => d.as_slice(),
-            (Some(disk), _) => disk.as_bytes(),
+            // VICE no longer reads X64 files: give it the disk inside.
+            (Some(disk), _) => disk.image_bytes(),
             (None, Some(Node { data: Ok(d), .. })) => d.as_slice(),
             _ => return,
         };
@@ -1645,8 +1654,8 @@ impl App {
             return;
         };
         let path = if save_as || ed.path.is_none() {
-            let dlg =
-                rfd::FileDialog::new().add_filter("disk image", &["d64", "d71", "d81", "d2m"]);
+            let dlg = rfd::FileDialog::new()
+                .add_filter("disk image", &["d64", "d71", "d81", "d80", "d82", "d2m"]);
             let dlg = if let Some(p) = &ed.path {
                 dlg.set_directory(p.parent().unwrap_or(Path::new(".")))
                     .set_file_name(p.file_name().and_then(|n| n.to_str()).unwrap_or("disk.d64"))
@@ -1660,7 +1669,16 @@ impl App {
         } else {
             ed.path.clone().unwrap()
         };
-        match std::fs::write(&path, ed.disk.as_bytes()) {
+        // An X64 keeps its header only when it's saved as an X64.
+        let x64 = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("x64"));
+        let bytes = if x64 {
+            ed.disk.as_bytes()
+        } else {
+            ed.disk.image_bytes()
+        };
+        match std::fs::write(&path, bytes) {
             Ok(()) => {
                 ed.path = Some(path.clone());
                 ed.dirty = false;

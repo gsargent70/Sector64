@@ -34,8 +34,9 @@ impl Rng {
 
 /// Image sizes that pass `Disk::load`'s detection (so the content, not the
 /// length, is what gets fuzzed).
-const VALID_SIZES: [usize; 8] =
-    [174848, 175531, 196608, 197376, 349696, 351062, 819200, 822400];
+const VALID_SIZES: [usize; 10] = [
+    174848, 175531, 196608, 197376, 349696, 351062, 819200, 822400, 533248, 535331,
+];
 
 /// Run every read path on an image. Results are discarded; the point is that
 /// nothing panics.
@@ -60,10 +61,12 @@ fn exercise(bytes: Vec<u8>) {
 
 /// A valid disk of one of the three families, with some files written.
 fn base_disk(rng: &mut Rng) -> Vec<u8> {
-    let mut disk = match rng.range(3) {
-        0 => Disk::format("fuzz", "fz"),
-        1 => Disk::format_d71("fuzz", "fz"),
-        _ => Disk::format_d81("fuzz", "fz"),
+    let mut disk = match rng.range(12) {
+        0..=3 => Disk::format("fuzz", "fz"),
+        4..=6 => Disk::format_d71("fuzz", "fz"),
+        7..=9 => Disk::format_d81("fuzz", "fz"),
+        10 => Disk::format_d80("fuzz", "fz"),
+        _ => Disk::format_d82("fuzz", "fz"),
     };
     for _ in 0..rng.range(4) {
         let len = rng.range(2000);
@@ -72,6 +75,13 @@ fn base_disk(rng: &mut Rng) -> Vec<u8> {
         let ty = [FileType::Prg, FileType::Seq, FileType::Usr][rng.range(3)];
         let name = format!("f{}", rng.next() % 1000);
         let _ = disk.write_file(&name, ty, &data);
+    }
+    // Now and then behind an X64 file's header.
+    if rng.range(6) == 0 {
+        let mut x64 = vec![0x43, 0x15, 0x41, 0x64, 1, 2];
+        x64.resize(64, 0);
+        x64.extend_from_slice(disk.as_bytes());
+        return x64;
     }
     disk.as_bytes().to_vec()
 }

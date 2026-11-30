@@ -2750,3 +2750,37 @@ fn a_crt_lists_its_banks_and_shows_its_hardware() {
     let bank = std::fs::read(dir.join("ROM BANK 00 8000-9FFF")).unwrap();
     assert_eq!(bank, vec![0xA0; 0x2000]);
 }
+
+#[test]
+fn d80_d82_and_x64_disks_open_editable() {
+    let dir = std::env::temp_dir().join(format!("s64-d80-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut d80 = Disk::format_d80("PET DISK", "80");
+    d80.write_file("HELLO", FileType::Prg, &[1, 4, 0, 0])
+        .unwrap();
+    let mut x64 = vec![0x43, 0x15, 0x41, 0x64, 1, 2, 0, 35];
+    x64.resize(64, 0);
+    x64.extend_from_slice(Disk::format("WRAPPED", "64").as_bytes());
+    let cases = [
+        ("a.d80", d80.as_bytes().to_vec(), "disk.d80"),
+        (
+            "b.d82",
+            Disk::format_d82("BIG", "82").as_bytes().to_vec(),
+            "disk.d82",
+        ),
+        ("c.x64", x64, "disk.d64"),
+    ];
+    for (name, bytes, default) in cases {
+        let p = dir.join(name);
+        std::fs::write(&p, &bytes).unwrap();
+        let Opened::Disk(disk) = open_path(&p).unwrap() else {
+            panic!("{name} opens as an editable disk");
+        };
+        assert_eq!(disk.as_bytes(), &bytes[..], "{name} saves as it was");
+        assert_eq!(default_disk_name(&disk), default);
+    }
+    let nodes = disk_nodes(&Disk::load(d80.as_bytes().to_vec()).unwrap()).1;
+    assert_eq!(nodes[0].name, "HELLO");
+    assert!(sector64::listing::opens("x.D80") && sector64::listing::opens("x.x64"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

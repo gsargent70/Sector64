@@ -232,3 +232,16 @@ fn text_goes_in_with_add_and_out_with_extract_text() {
     assert!(o.status.success());
     assert_eq!(String::from_utf8(o.stdout).unwrap(), "Line One\nline two\n");
 }
+
+#[test]
+fn format_makes_8050_and_8250_disks() {
+    let at = dir("pet");
+    for (kind, free) in [("d80", 2052), ("d82", 4133)] {
+        let img = at.join(format!("disk.{kind}"));
+        let i = img.to_str().unwrap().to_string();
+        ok(&["format", &i, "pet disk", "01", kind]);
+        let d = Disk::load(std::fs::read(&img).unwrap()).unwrap();
+        assert_eq!(d.header().unwrap().dos_type, "2C");
+        assert_eq!(d.blocks_free().unwrap(), free);
+    }
+}

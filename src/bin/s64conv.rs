@@ -1,7 +1,7 @@
 //! `s64conv` — convert a disk image or archive to another format in one step.
 //!
 //! ```text
-//! s64conv [--force] <input> <output.d64|.d71|.d81|.t64|.lnx|.lbr>
+//! s64conv [--force] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
 //! ```
 //!
 //! The input is any disk image (D64, D71, D81, G64, D2M, a Zip-Code set) or
@@ -23,7 +23,7 @@ use std::process::ExitCode;
 use common::Loaded;
 use sector64::convert::{convert_disk, convert_files, Converted, Target};
 
-const USAGE: &str = "usage: s64conv [--force] <input> <output.d64|.d71|.d81|.t64|.lnx|.lbr>";
+const USAGE: &str = "usage: s64conv [--force] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>";
 
 const TROUBLE: u8 = 2;
 
@@ -51,7 +51,7 @@ fn main() -> ExitCode {
         .unwrap_or_default();
     let Some(to) = Target::from_ext(ext) else {
         eprintln!(
-            "s64conv: {}: the output must end in .d64, .d71, .d81, .t64, .lnx or .lbr",
+            "s64conv: {}: the output must end in .d64, .d71, .d81, .d80, .d82, .t64, .lnx or .lbr",
             output.display()
         );
         return ExitCode::from(TROUBLE);

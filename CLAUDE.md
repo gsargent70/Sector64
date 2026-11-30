@@ -99,6 +99,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   capitals. Its `geosread` drops the data of a VLIR file whose first
   records are missing (fonts); ours is right there, so that case isn't
   compared.
+- `tests/c1541_d80.rs` checks D80/D82 (CBM 8050/8250) against `c1541`:
+  a blank disk byte for byte, files both ways, and `c1541 -validate`
+  leaving our BAM as it is. `c1541` no longer reads X64 files, so the X64
+  test builds the 64-byte header by hand and checks the disk inside.
 - `tests/cartconv_crt.rs` checks the CRT reader (`src/crt.rs`) against
   VICE's **`cartconv`**: it builds CRTs of eighteen cartridge types from
   random binaries, compares the header and every CHIP packet with

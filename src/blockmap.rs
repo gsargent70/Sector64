@@ -259,6 +259,9 @@ impl Disk {
             Geometry::Cbm1581 => vec![(dir, 0), (dir, 1), (dir, 2)],
             // CMD native: boot block, header and BAM fill 1/0 to 1/33.
             Geometry::CmdNative { .. } => (0..34).map(|s| (1, s)).collect(),
+            // 8050 / 8250: the header at 39/0 and the BAM blocks on track 38.
+            Geometry::Cbm8050 => vec![(dir, 0), (38, 0), (38, 3)],
+            Geometry::Cbm8250 => vec![(dir, 0), (38, 0), (38, 3), (38, 6), (38, 9)],
         };
         for (t, s) in system {
             map.claim(t, s, Owner::System);

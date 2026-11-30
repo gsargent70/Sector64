@@ -1,7 +1,7 @@
 //! `s64write` — create and edit D64 images from the shell.
 //!
 //! ```text
-//! s64write format    <image> <disk name> <id> [d64|d71|d81]
+//! s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]
 //! s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 //! s64write delete    <image> <entry>
 //! s64write rename    <image> <entry> <new name>
@@ -68,7 +68,7 @@ fn main() -> ExitCode {
         _ => {
             eprintln!(
                 "usage:\n  \
-                 s64write format    <image> <disk name> <id> [d64|d71|d81]\n  \
+                 s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]\n  \
                  s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]\n  \
                  s64write delete    <image> <entry>\n  \
                  s64write rename    <image> <entry> <new name>\n  \
@@ -129,7 +129,9 @@ fn cmd_format(image: &str, name: &str, id: &str, kind: Option<&str>) -> Result<S
         None | Some("d64") => Disk::format(name, id),
         Some("d71") => Disk::format_d71(name, id),
         Some("d81") => Disk::format_d81(name, id),
-        Some(other) => return Err(format!("unknown disk kind '{other}' (use d64, d71, or d81)")),
+        Some("d80") => Disk::format_d80(name, id),
+        Some("d82") => Disk::format_d82(name, id),
+        Some(other) => return Err(format!("unknown disk kind '{other}' (use d64, d71, d81, d80 or d82)")),
     };
     save(image, &disk)?;
     Ok(format!(

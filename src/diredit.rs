@@ -148,6 +148,7 @@ impl Disk {
         let (name_at, id_at) = match geom {
             Geometry::Cbm1541 { .. } | Geometry::Cbm1571 => (0x90, 0xA2),
             Geometry::Cbm1581 | Geometry::CmdNative { .. } => (0x04, 0x16),
+            Geometry::Cbm8050 | Geometry::Cbm8250 => (0x06, 0x18),
         };
         let b = self.block_mut(t, s)?;
         b[name_at..name_at + 16].copy_from_slice(&name);
