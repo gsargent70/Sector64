@@ -1709,7 +1709,7 @@ impl App {
             } else {
                 self.out_dir.clone()
             };
-            let dest = PathBuf::from(&dir).join(sanitize(&name));
+            let dest = PathBuf::from(&dir).join(extract_name(&name, &data));
             match std::fs::write(&dest, &data) {
                 Ok(()) => self.status = format!("Wrote {} ({} bytes)", dest.display(), data.len()),
                 Err(e) => self.status = format!("Write failed: {e}"),
@@ -1726,7 +1726,7 @@ impl App {
         for i in targets {
             match &self.pane.nodes[i].data {
                 Ok(d) => {
-                    let dest = PathBuf::from(&dir).join(sanitize(&self.pane.nodes[i].name));
+                    let dest = PathBuf::from(&dir).join(extract_name(&self.pane.nodes[i].name, d));
                     if std::fs::write(&dest, d).is_ok() {
                         ok += 1;
                     } else {
@@ -1749,7 +1749,7 @@ impl App {
         for node in &self.pane.nodes {
             match &node.data {
                 Ok(d) => {
-                    let dest = PathBuf::from(&dir).join(sanitize(&node.name));
+                    let dest = PathBuf::from(&dir).join(extract_name(&node.name, d));
                     if std::fs::write(&dest, d).is_ok() {
                         ok += 1;
                     } else {

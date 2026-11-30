@@ -39,7 +39,6 @@ the core plus one front end.
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
 | FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S |
 | FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M |
-| FMT-19 | GEOS VLIR files: read every record, so their size is right and extracting gives the whole file (or a CVT, GEOS's transfer format) | M; bug: today only the record-index block is read, so a 102-block VLIR file shows 254 bytes and extracts as that one block (seen on a user's Mac, and on our lharc D2M sample: `WrongisWrite 8.1`) |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
 | CLI-09 | Shell completions and man pages for the CLI tools | S |
@@ -70,6 +69,7 @@ ends).
 | FMT-13 | Format conversion in one step (e.g. D64 → D81, archive or T64 → disk) | M | Done v1.0.14 | core `sector64::convert` (`convert_disk`, `convert_files`); CLI `s64conv` (13th tool); GUI File > Convert To; disk to disk keeps names, locks, separators, name and ID; a T64 stores every file as PRG (c1541's `tape` reads them so), so it notes SEQ/USR; REL and GEOS skipped with the reason (EDIT-08) |
 | FMT-16 | Open disk images and archives inside ZIP files | M | Done v1.0.15 | core `sector64::zip` + a clean-room DEFLATE decoder (`sector64::inflate`, RFC 1951) with CRC-32; a ZIP of one image opens it (read-only), others list members (double-click opens one); CLI tools take .zip; checked against Python zlib/zipfile and Info-ZIP |
 | FMT-15 | Extract PRGs from TAP files by decoding the C64's own (KERNAL) tape format | M | Done v1.0.16 | core `sector64::tapdecode` (speed calibrated per leader, check bits, checksums, either copy); .tap opens in the GUI and reads in s64ls/s64conv/s64cmp/s64find; s64tap lists files; turbo-loaded parts reported; on the real Azimuth tape, VICE loads the same bytes |
+| FMT-19 | GEOS VLIR files: read every record, so their size is right and extracting gives the whole file, as a CVT | M | Done (unreleased, #84) | core `src/vlir.rs` (`Disk::is_vlir`, `read_whole`, `vlir::is_cvt`); found from the entry, so CMD and plain-header disks too; listed at full size, extracted as NAME.cvt; byte for byte as `c1541 geosread` (tests/c1541_geos.rs), except fonts with leading missing records, where c1541 drops the data; disk-to-disk copy and s64conv now refuse VLIR files on any disk instead of copying the index |
 
 ## 2. Browse and preview (VIEW)
 

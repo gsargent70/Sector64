@@ -2643,3 +2643,37 @@ fn text_files_go_in_as_petscii_seqs_and_come_back_out_as_text() {
     assert_eq!(back, text);
     assert!(app.status.starts_with("Wrote "), "{}", app.status);
 }
+
+/// A GEOS VLIR file lists at its whole size and extracts as NAME.cvt (it
+/// used to list as 254 bytes: its record index). Uses the lharc D2M sample.
+#[test]
+fn geos_vlir_files_list_whole_and_extract_as_cvt() {
+    let dir = match std::env::var("SECTOR64_SAMPLES") {
+        Ok(p) => PathBuf::from(p),
+        Err(_) => match std::env::var("HOME") {
+            Ok(h) => PathBuf::from(h).join("Downloads/Sector64 Test Files"),
+            Err(_) => return,
+        },
+    };
+    let path = dir.join("cbm-prog_lharc-c-source-port.d2m");
+    if !path.is_file() {
+        eprintln!("skipping: lharc D2M sample not present");
+        return;
+    }
+    let nodes = match open_path(&path).unwrap() {
+        Opened::Disk(disk) => disk_nodes(&disk).1,
+        Opened::ReadOnlyDisk(_, nodes, _) => nodes,
+        _ => panic!("a D2M opens as a disk"),
+    };
+    let node = |name: &str| nodes.iter().find(|n| n.name == name).unwrap();
+    let font = node("ViewFont").data.as_ref().unwrap();
+    assert_eq!(font.len(), 1643);
+    let cvt = sector64::parse_cvt(font).unwrap();
+    assert_eq!(cvt.record_data[7].len(), 881);
+    assert_eq!(extract_name("ViewFont", font), "ViewFont.cvt");
+    assert_eq!(node("WrongisWrite 8.1").data.as_ref().unwrap().len(), 13057);
+    // A plain file is as it was, and keeps its name.
+    let plain = node("HEADER.C").data.as_ref().unwrap();
+    assert_eq!(plain.len(), 19311);
+    assert_eq!(extract_name("HEADER.C", plain), "HEADER.C");
+}

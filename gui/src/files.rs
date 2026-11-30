@@ -88,6 +88,18 @@ pub(crate) fn host_import(
     }
 }
 
+/// The host file name a listed file is extracted to: its name made safe,
+/// plus `.cvt` when it comes out as a GEOS CVT (a VLIR file read whole),
+/// so other tools know what it is.
+pub(crate) fn extract_name(name: &str, data: &[u8]) -> String {
+    let base = sanitize(name);
+    if sector64::vlir::is_cvt(data) && !base.to_ascii_lowercase().ends_with(".cvt") {
+        format!("{base}.cvt")
+    } else {
+        base
+    }
+}
+
 /// Replace characters unsafe in a host file name.
 pub(crate) fn sanitize(name: &str) -> String {
     let n: String = name
@@ -146,7 +158,8 @@ pub(crate) fn disk_nodes(disk: &Disk) -> (String, Vec<Node>) {
             badge: e.file_type.mnemonic().to_string(),
             detail,
             blocks: e.blocks as u32,
-            data: disk.read_entry(e).map_err(|x| x.to_string()),
+            // A GEOS VLIR file whole, as a CVT.
+            data: disk.read_whole(e).map_err(|x| x.to_string()),
             shown: glyph_name(&e.name_raw),
         });
     }

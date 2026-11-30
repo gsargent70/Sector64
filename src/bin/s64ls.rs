@@ -112,7 +112,7 @@ fn print_json(disk: &Disk) -> sector64::Result<()> {
                 ("sector", Json::num(e.first_sector)),
                 (
                     "size",
-                    Json::opt(disk.read_entry(e).ok(), |d| Json::num(d.len())),
+                    Json::opt(disk.read_whole(e).ok(), |d| Json::num(d.len())),
                 ),
             ])
         })

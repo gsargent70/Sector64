@@ -92,6 +92,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   keyboard buffer ($0277/$C6), and waits for the picked program's output.
   The monitor's first reply line follows the previous prompt on the same
   line. Skipped without `x64sc`.
+- `tests/c1541_geos.rs` checks GEOS VLIR files read whole
+  (`Disk::read_whole`, `src/vlir.rs`) against `c1541 geoswrite` +
+  `geosread`, byte for byte, using the samples' CVTs. c1541 turns typed
+  names into PETSCII, so GEOS's lower-case names can't be typed: use `*` or
+  capitals. Its `geosread` drops the data of a VLIR file whose first
+  records are missing (fonts); ours is right there, so that case isn't
+  compared.
 - `tests/petcat_text.rs` checks the text conversion (`petscii::
   text_to_petscii` / `petscii_to_text`) against `petcat -text`, over the
   characters both mean the same way (`$5C` is `£` here, `\` in petcat).

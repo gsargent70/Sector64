@@ -155,7 +155,8 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
         }
         let why = if e.file_type == FileType::Rel {
             Some("REL files can't be converted yet".to_string())
-        } else if src.is_geos() && (e.side_track != 0 || e.rel_record_len != 0) {
+        } else if (src.is_geos() && (e.side_track != 0 || e.rel_record_len != 0)) || src.is_vlir(e)
+        {
             Some("GEOS files can't be converted yet".to_string())
         } else {
             None

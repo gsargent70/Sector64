@@ -50,6 +50,7 @@ fn exercise(bytes: Vec<u8>) {
     if let Ok(dir) = disk.directory() {
         for entry in dir.iter().take(48) {
             let _ = disk.read_entry(entry);
+            let _ = disk.read_whole(entry);
             let _ = disk.file_block_chain(entry.first_track, entry.first_sector);
             let _ = disk.side_sector_chain(entry);
             let _ = disk.read_rel(entry);

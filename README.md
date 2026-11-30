@@ -166,6 +166,17 @@ job with those failure modes designed out:
   tile the file, and each record's length matches its index entry. (No local
   GEOS tool exists to check the bytes, so the split follows the documented
   record geometry rather than an oracle.)
+- **GEOS VLIR files on a disk** (`Disk::is_vlir`, `Disk::read_whole`,
+  `vlir::is_cvt`): a VLIR file's entry points at a record index, not data,
+  so read as a plain file it's 254 bytes. `read_whole` reads every record and
+  gives the file as a CVT, laid out exactly as VICE's `c1541 geosread`
+  writes one (tests/c1541_geos.rs; the samples' records come back
+  identical). It's detected from the entry itself, so it works whatever the
+  disk header says (CMD disks too). The listing, the GUI (which names the
+  extracted file `.cvt`), `s64ls`, `s64extract`, `s64find` and `s64cmp`
+  use it. One difference from c1541: a VLIR file whose first records are
+  missing (fonts number their records by point size) comes out whole here;
+  `c1541 geosread` writes it with no data.
 
 - **ZIP** (`zip::parse_zip`, `inflate::inflate`): stored and deflated
   members, each checked against its CRC-32, with a DEFLATE decoder written
@@ -388,6 +399,7 @@ against a real disk.
 | `src/container.rs` | T64 / LNX / LBR / Zip-Code importers |
 | `src/g64.rs`       | G64 GCR bitstream decode → D64 |
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
+| `src/vlir.rs`      | GEOS VLIR files on a disk, read whole as a CVT |
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |
 | `src/tap.rs`       | TAP datasette pulse-stream decode |
 | `src/tapdecode.rs` | the C64's own tape format: the files on a TAP |

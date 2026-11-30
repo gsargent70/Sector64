@@ -96,7 +96,8 @@ fn main() -> ExitCode {
         }
     };
 
-    let data = match disk.read_entry(&entry) {
+    // A GEOS VLIR file comes out whole, as a CVT.
+    let data = match disk.read_whole(&entry) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("s64extract: reading \"{name}\": {e}");
@@ -141,11 +142,15 @@ fn main() -> ExitCode {
     }
 
     common::write_stdout(&data);
-    eprintln!(
-        "s64extract: {} bytes from \"{}\" ({})",
-        data.len(),
-        entry.name,
+    let kind = if disk.is_vlir(&entry) {
+        "a GEOS VLIR file, as a CVT"
+    } else {
         entry.file_type.mnemonic()
+    };
+    eprintln!(
+        "s64extract: {} bytes from \"{}\" ({kind})",
+        data.len(),
+        entry.name
     );
     ExitCode::SUCCESS
 }

@@ -1112,7 +1112,9 @@ impl Disk {
         if entry.file_type == FileType::Rel {
             return Err(Error::CannotCopy("REL files"));
         }
-        if src.is_geos() && (entry.side_track != 0 || entry.rel_record_len != 0) {
+        if (src.is_geos() && (entry.side_track != 0 || entry.rel_record_len != 0))
+            || src.is_vlir(entry)
+        {
             return Err(Error::CannotCopy("GEOS files"));
         }
         // Directory art copies as directory art, at the end; its name can

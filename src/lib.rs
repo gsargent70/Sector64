@@ -43,6 +43,7 @@ pub mod tap;
 pub mod tapdecode;
 pub mod tokenize;
 pub mod undelete;
+pub mod vlir;
 pub mod wr3;
 pub mod zip;
 pub mod petscii;

@@ -103,8 +103,10 @@ instead of raw bytes, converted from PETSCII the way `petcat -text` does
 `{$xx}`).
 
 Writes the raw bytes of the named file to stdout. `<name>` is matched
-case-insensitively against the displayed directory name. Redirect to
-save:
+case-insensitively against the displayed directory name. A GEOS VLIR
+file comes out whole, as a CVT (every record, its INFO block and its
+directory entry, as VICE's `c1541 geosread` writes one), so save it as
+`.cvt`. Redirect to save:
 
 ```sh
 s64extract games.d64 "ZORK I" > zork.prg

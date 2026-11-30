@@ -34,7 +34,8 @@ pub fn disk_files(disk: &Disk) -> Result<Vec<ListedFile>> {
         .directory()?
         .into_iter()
         .map(|e| ListedFile {
-            data: disk.read_entry(&e),
+            // A GEOS VLIR file whole, as a CVT.
+            data: disk.read_whole(&e),
             kind: e.file_type.mnemonic(),
             name: e.name,
             packed: None,

@@ -459,6 +459,13 @@ of its Commodore name. The status line and a toast report how
 many files were written (and how many were skipped, if any could
 not be decoded).
 
+GEOS VLIR files (most GEOS applications, fonts and documents)
+keep their data in separate records. They are listed at their
+whole size and extract as NAME.cvt, the CVT ("ConVerT") file
+GEOS users move files around in, with every record and the
+file's icon and description. Tools such as VICE's c1541
+(geoswrite) and GEOS's own Convert put a CVT back on a disk.
+
 
 ----------------------------------------------------------------
  8. EDITING A DISK IMAGE
@@ -838,8 +845,9 @@ line says why:
   - a file of the same name is already on the disk
   - the disk is full
   - REL files: their side sectors belong to the disk they're on
-  - GEOS files on a GEOS disk: a plain copy would lose the info
-    block and VLIR records, which GEOS needs
+  - GEOS files: a plain copy would lose the info block and VLIR
+    records, which GEOS needs (into a new archive, a VLIR file
+    goes as its CVT)
 
 Each pane has its own Undo, so Ctrl+Z in the pane a copy went
 into takes it back off. Save that pane's disk with Ctrl+S or

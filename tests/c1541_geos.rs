@@ -1,0 +1,113 @@
+//! GEOS VLIR files read whole, against VICE's `c1541`.
+//!
+//! `c1541 geoswrite` puts a CVT's GEOS file on a disk, and `c1541 geosread`
+//! writes it back out as a CVT. Sector64's [`Disk::read_whole`] of the same
+//! file has to give exactly what `geosread` gives. The CVTs come from the
+//! samples directory (`$SECTOR64_SAMPLES`, default `~/Downloads/Sector64
+//! Test Files`). Skipped without `c1541` or the samples.
+//!
+//! One case is left out on purpose: `c1541 geosread` gets a VLIR file whose
+//! first records are missing wrong (a GEOS font, say, whose records are
+//! numbered by point size). It writes the first present record's track and
+//! sector into the index and none of the data. Sector64 writes that record
+//! (`vlir.rs` tests it, and so does the GUI's D2M sample test).
+
+use std::path::PathBuf;
+use std::process::Command;
+
+use sector64::cvt::parse_cvt;
+use sector64::Disk;
+
+fn c1541_available() -> bool {
+    Command::new("c1541")
+        .arg("-help")
+        .output()
+        .map(|o| o.status.success() || !o.stdout.is_empty() || !o.stderr.is_empty())
+        .unwrap_or(false)
+}
+
+fn samples_dir() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("SECTOR64_SAMPLES") {
+        let p = PathBuf::from(p);
+        return p.is_dir().then_some(p);
+    }
+    let home = std::env::var("HOME").ok()?;
+    let p = PathBuf::from(home).join("Downloads/Sector64 Test Files");
+    p.is_dir().then_some(p)
+}
+
+fn c1541(args: &[&str]) {
+    let out = Command::new("c1541").args(args).output().unwrap();
+    assert!(
+        out.status.success(),
+        "c1541 {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn vlir_files_read_whole_match_c1541_geosread() {
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not on PATH");
+        return;
+    }
+    let Some(samples) = samples_dir() else {
+        eprintln!("skipping: no samples directory");
+        return;
+    };
+    // The sample CVT, and the name to ask c1541 for: it turns typed letters
+    // into PETSCII, which never gives GEOS's lower case, so "*" (the first
+    // file) or a name in capitals.
+    let cases = [
+        ("GEOSSYM.CVT", "*", "geosSym"),
+        ("DESKTOPV1.32.CVT", "DESK TOP", "DESK TOP"),
+    ];
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c1541_geos");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut checked = 0;
+    for (i, (sample, ask, name)) in cases.iter().enumerate() {
+        let src = samples.join(sample);
+        if !src.is_file() {
+            eprintln!("skipping {sample}: not in the samples");
+            continue;
+        }
+        let image = dir.join(format!("g{i}.d64"));
+        let theirs = dir.join(format!("c1541_{i}.cvt"));
+        let (image_s, theirs_s) = (image.to_str().unwrap(), theirs.to_str().unwrap());
+        c1541(&[
+            "-format",
+            "geos,01",
+            "d64",
+            image_s,
+            "-geoswrite",
+            src.to_str().unwrap(),
+        ]);
+        c1541(&[image_s, "-geosread", ask, theirs_s]);
+        let theirs = std::fs::read(&theirs).unwrap();
+
+        let disk = Disk::load(std::fs::read(&image).unwrap()).unwrap();
+        let e = disk.find_entry(name).unwrap().expect("the GEOS file");
+        assert!(disk.is_vlir(&e), "{name} is VLIR");
+        assert_eq!(disk.read_entry(&e).unwrap().len(), 254, "only its index");
+        let ours = disk.read_whole(&e).unwrap();
+        assert_eq!(ours.len(), theirs.len(), "{name}");
+        assert!(ours == theirs, "{name}: differs from c1541 geosread");
+
+        // And it's the sample's file: the INFO block, the record index and
+        // every record are the same (the sample's own first block names
+        // where it once was on a disk, and it's padded at the end).
+        let (a, b) = (
+            parse_cvt(&ours).unwrap(),
+            parse_cvt(&std::fs::read(&src).unwrap()).unwrap(),
+        );
+        assert_eq!(a.info_block, b.info_block, "{name}");
+        assert_eq!(a.records, b.records, "{name}");
+        assert_eq!(
+            a.record_data[..a.records.len() - 1],
+            b.record_data[..b.records.len() - 1]
+        );
+        checked += 1;
+    }
+    eprintln!("checked {checked} VLIR file(s) against c1541");
+}
