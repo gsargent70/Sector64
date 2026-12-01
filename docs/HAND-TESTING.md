@@ -1,0 +1,106 @@
+# Hand testing
+
+Things the automated tests, the oracles (VICE's `c1541`, `cartconv`,
+`petcat`, `x64sc`) and CI can't check, so they need a person:
+
+- real Commodore drives and hardware
+- real GEOS
+- operating systems and desktops we can't drive from here
+- disk images and pictures from real collections (which can't be committed)
+- how things look and feel
+
+Each feature's PR adds its items here. Tick an item when it's been tried,
+with the date and what happened, and move it to **Done** in the next
+change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
+
+## To test
+
+### EDIT-08: REL and GEOS files copy between disks (#89, v1.0.18)
+
+- [ ] Copy a REL file (a database or address book from a real disk) to
+      another disk with F5, then use it from the program that made it, in
+      VICE or on a real C64. Its records should read and write as before.
+- [ ] With a GEOS boot disk of your own in VICE: copy a GEOS application
+      and a geoWrite or geoPaint document onto another GEOS disk with
+      Sector64. GEOS should show their icons, the application should run,
+      and the document should open whole.
+- [ ] Convert a disk with REL files to a D81 (File > Convert To), then use
+      the REL files from the D81 in VICE with a 1581.
+
+### DISK-10: disk health report (#90, v1.0.18)
+
+- [ ] Run Tools > Disk Health on a few copy-protected originals from your
+      collection (G64 dumps, and D64s with error tables). Do the read
+      errors and "signs of copy protection" match what you know about
+      those disks?
+- [ ] Run it on clean disks: no warnings, and the notes make sense.
+- [ ] Look and feel: the window at a small and a large window size, the
+      verdict at the top, and Esc closing it.
+
+### APP-21: picture gallery (#91, v1.0.18)
+
+- [ ] Open a disk of real Koala Painter, Art Studio, Advanced Art Studio
+      or Doodle! pictures and press Ctrl+G. Every picture should show, and
+      none of the other files. (Only made-up pictures have been tested.)
+- [ ] Click a thumbnail: the file is selected and shows full size in the
+      PIC preview, in dual-pane view too.
+- [ ] Resize the gallery window. Then add, delete or undo a file while it's
+      open: the thumbnails follow.
+
+### CLI-09: man pages and shell completions (#92, #94, v1.0.18)
+
+- [ ] After `sh packaging/install.sh`: `man s64val` opens in a new shell,
+      and Tab completes options and subcommands (`s64write <Tab>`,
+      `s64val --<Tab>`, a file name with spaces) in your own bash.
+- [ ] zsh and fish, if you use them. Neither is installed here, so their
+      completions have never been run.
+- [ ] macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
+
+### APP-20: open files by double-clicking (#87, v1.0.17)
+
+- [ ] On your own desktop after `install.sh`: double-clicking a `.d64`,
+      `.t64`, `.crt` and `.sid` opens Sector64. A `.crt` certificate still
+      opens as a certificate. A type already set to VICE stays with VICE.
+      (Only tested in throwaway folders.)
+- [ ] On a real Windows PC: run `register-file-types.cmd`, then
+      double-click a `.d64`. "Open with" offers Sector64, and
+      `unregister-file-types.cmd` undoes it. (Only tested under Wine.)
+
+### FMT-18: D80, D82 and X64 disks (#86, v1.0.17)
+
+- [ ] Make a D80 and a D82 in Sector64 with a few files, and load them in
+      VICE's `xpet` (8050) and `xcbm2` (8250) with a real PET or CBM-II
+      program. (`c1541` agrees with them; a real PET DOS hasn't been
+      tried.)
+- [ ] Open an X64 from an old collection, change it, save it, and check it
+      still opens in the program it came from.
+
+### FMT-17: CRT cartridges (#85, v1.0.17)
+
+- [ ] Open the CRT files in your collection. The hardware names and banks
+      should look right, and an extracted bank should match what you
+      expect.
+
+### Real drives
+
+- [ ] If you have a 1541 and a ZoomFloppy or XUM1541: write a disk
+      Sector64 made, with files written and directory edits (rename,
+      reorder, a separator), using OpenCBM's `d64copy`. LOAD"$",8 and load
+      a program on a real C64. (Sector64 writes interleave 1 until EDIT-18,
+      so expect slow loads.) This is also groundwork for TOOL-03.
+
+### macOS (APP-09)
+
+- [ ] The Apple Silicon build has never been tried by hand: open a disk,
+      extract, edit and save, Run in VICE, file dialogs, drag and drop.
+- [ ] The Intel build on a newer macOS than 14 (Sonoma).
+
+### Windows
+
+- [ ] Use the Windows zip on a real PC for a session: open, edit and
+      save, drag and drop, Run in VICE, the Disk Health and Gallery
+      windows. CI only builds it.
+
+## Done
+
+Nothing yet.

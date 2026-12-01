@@ -404,6 +404,9 @@ Example listing:
 
 ## Testing
 
+What can only be checked by hand (real drives, GEOS, other systems, look and
+feel) is listed in [docs/HAND-TESTING.md](docs/HAND-TESTING.md).
+
 Three tiers, the latter two validating against implementations this crate does
 not share code with:
 

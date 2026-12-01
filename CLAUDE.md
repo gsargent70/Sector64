@@ -227,8 +227,15 @@ be executable (mode 755). `sector64.desktop` has
   ideas and follow-ups to it as they come up, and update a feature's row in
   the same PR that builds it; on release, turn `Done (unreleased, #PR)`
   into `Done vX.Y.Z`.
-- One branch and one PR per change. The user approves with "merge", then
-  squash-merge and delete the branch.
+- **Hand-testing list:** `docs/HAND-TESTING.md` is the user's list of what
+  the tests, oracles and CI can't check: real drives and GEOS, other
+  operating systems and desktops, real collections, look and feel. The PR
+  that ships a feature adds its items there. At the end of each task, show
+  the open items, with the `docs/FEATURES.md` ones.
+- One branch and one PR per change. The user approves with "merge"; merge
+  locally (`git merge --ff-only`, then push main) and delete the branch.
+  Never `gh pr merge`: GitHub's merges put the user's private email in the
+  commits.
 - Commit messages end with the Co-Authored-By line from the system prompt.
   PR bodies end with the Claude Code line.
 - `Cargo.lock` is gitignored in this repo; leave it untracked.
