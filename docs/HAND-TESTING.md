@@ -24,6 +24,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
+### EDIT-16: add .cvt and .R00 files (#100)
+
+- [ ] Add a few GEOS applications from your collection as `.cvt` files to
+      a GEOS disk, then boot it in GEOS: they should show their icons and
+      run.
+- [ ] Add a `.R00` REL file (from PC64 or another tool) and read its
+      records in the program that uses it.
+
 ### FMT-14: CMD subdirectories (#99)
 
 - [ ] If you have CMD disk images with subdirectories (from an FD-2000/4000

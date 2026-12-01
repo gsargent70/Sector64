@@ -562,13 +562,19 @@ ADDING FILES
       as RETURN), named README.
     - PC64 files (.P00, .S00, .U00, .D00): the name stored
       inside the file, and the type its extension's letter
-      gives.
+      gives. An .R00 becomes a REL file, with the record length
+      stored in it and side sectors built for the disk.
+    - A GEOS .cvt file (what extracting a GEOS file gives): a
+      GEOS file again, with its icon, description and every
+      record, named as inside it. It needs a GEOS disk.
     - Anything else: the type picked under "other files as"
       in File > Add Files ▸ (prg, seq or usr), keeping its whole
       name, so a file extracted as GAME V1.2 comes back as
       GAME V1.2.
-  Names are uppercased and cut to 16 characters. REL files
-  (.rel, .R00) can't be added. Everything added at once is one
+  Names are uppercased and cut to 16 characters. A bare .rel
+  file can't be added, since it doesn't say its record length;
+  REL and GEOS files can't go into a new archive yet. Everything
+  added at once is one
   undo step, and a toast says what was added and anything that
   couldn't be.
 

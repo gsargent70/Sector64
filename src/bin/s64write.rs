@@ -15,7 +15,7 @@
 //! s64write address   <image> <entry> <$hex|decimal>
 //! s64write deleted   <image>
 //! s64write undelete  <image> <scratched> [prg|seq|usr]
-//! s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
+//! s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>
 //! s64write unzip     <out.d64> <zipcode base>
 //! ```
 //!
@@ -49,7 +49,7 @@ const USAGE: &str = "usage:\n  \
     s64write address   <image> <entry> <$hex|decimal>\n  \
     s64write deleted   <image>\n  \
     s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
-    s64write import    <image> <archive.t64|.lnx|.lbr|.p00>\n  \
+    s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>\n  \
     s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n\
     An <entry> is a file's name or #N, the Nth entry in directory order.";
 
@@ -227,6 +227,40 @@ fn p00_file_type(lower: &str) -> Option<FileType> {
 fn cmd_import(image: &str, archive: &str) -> Result<String, String> {
     let bytes = std::fs::read(archive).map_err(|e| format!("cannot read {archive}: {e}"))?;
     let lower = archive.to_ascii_lowercase();
+    // One GEOS file, whole, or one REL file with its record length.
+    let special = if lower.ends_with(".cvt") {
+        Some(None)
+    } else if p00_file_type(&lower) == Some(FileType::Rel) {
+        let len = sector64::p00_record_length(&bytes)
+            .ok_or_else(|| format!("{archive}: its PC64 header gives no record length"))?;
+        Some(Some(len))
+    } else {
+        None
+    };
+    if let Some(rel) = special {
+        let mut disk = load(image)?;
+        let name = match rel {
+            None => {
+                let name = sector64::cvt::parse_cvt(&bytes)
+                    .map_err(|_| format!("{archive}: not a GEOS CVT file"))?
+                    .name;
+                disk.write_cvt(&bytes)
+                    .map_err(|e| format!("importing \"{name}\": {e}"))?;
+                name
+            }
+            Some(len) => {
+                let f = sector64::parse_p00(&bytes).map_err(|e| format!("{archive}: {e}"))?;
+                disk.write_rel(&f.name, len, &f.data)
+                    .map_err(|e| format!("importing \"{}\": {e}", f.name))?;
+                f.name
+            }
+        };
+        save(image, &disk)?;
+        return Ok(format!(
+            "imported \"{name}\" from {archive}, {} blocks free",
+            disk.blocks_free().unwrap_or(0)
+        ));
+    }
     let files = if lower.ends_with(".t64") {
         sector64::parse_t64(&bytes).map_err(|e| format!("{archive}: {e}"))?
     } else if lower.ends_with(".lnx") {
@@ -239,7 +273,7 @@ fn cmd_import(image: &str, archive: &str) -> Result<String, String> {
         vec![f]
     } else {
         return Err(format!(
-            "unsupported archive '{archive}' (expected .t64, .lnx, .lbr or .p00/.s00/.u00/.r00/.d00)"
+            "unsupported archive '{archive}' (expected .t64, .lnx, .lbr, .cvt or .p00/.s00/.u00/.r00/.d00)"
         ));
     };
     let mut disk = load(image)?;

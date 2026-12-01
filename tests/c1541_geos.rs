@@ -216,3 +216,69 @@ fn geos_files_copy_whole_between_geos_disks() {
     }
     eprintln!("checked {checked} GEOS copies against c1541");
 }
+
+/// A CVT added to a GEOS disk (EDIT-16) is the file `c1541 geoswrite` makes
+/// of it: `geosread` gives the same CVT back from both, but for where the
+/// blocks are, and `c1541`'s validate changes nothing.
+#[test]
+fn a_cvt_added_by_sector64_reads_as_c1541_geoswrite_makes_it() {
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not on PATH");
+        return;
+    }
+    let Some(samples) = samples_dir() else {
+        eprintln!("skipping: no samples directory");
+        return;
+    };
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c1541_geos_add");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut checked = 0;
+    for (i, (sample, ask)) in [("GEOSSYM.CVT", "*"), ("DESKTOPV1.32.CVT", "DESK TOP")]
+        .iter()
+        .enumerate()
+    {
+        let src = samples.join(sample);
+        let Ok(cvt) = std::fs::read(&src) else {
+            eprintln!("skipping {sample}: not in the samples");
+            continue;
+        };
+        let theirs = dir.join(format!("theirs{i}.d64"));
+        let theirs_s = theirs.to_str().unwrap();
+        c1541(&["-format", "geos,01", "d64", theirs_s]);
+        std::fs::write(&theirs, make_geos(&std::fs::read(&theirs).unwrap())).unwrap();
+        c1541(&[theirs_s, "-geoswrite", src.to_str().unwrap()]);
+
+        let mut d = Disk::load(make_geos(Disk::format("GEOS", "01").as_bytes())).unwrap();
+        d.write_cvt(&cvt).unwrap();
+        // Not twice, and not onto a disk that isn't GEOS.
+        assert!(matches!(
+            d.write_cvt(&cvt),
+            Err(sector64::Error::FileExists)
+        ));
+        assert!(Disk::format("PLAIN", "01").write_cvt(&cvt).is_err());
+        assert!(d.validate().unwrap().is_clean());
+        assert!(d.repair_plan().choices.is_empty(), "{sample}");
+        let ours = dir.join(format!("ours{i}.d64"));
+        let ours_s = ours.to_str().unwrap();
+        std::fs::write(&ours, d.as_bytes()).unwrap();
+
+        let (a, b) = (dir.join(format!("a{i}.cvt")), dir.join(format!("b{i}.cvt")));
+        c1541(&[theirs_s, "-geosread", ask, a.to_str().unwrap()]);
+        c1541(&[ours_s, "-geosread", ask, b.to_str().unwrap()]);
+        let (mut a, mut b) = (std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+        for x in [&mut a, &mut b] {
+            for at in [1, 2, 0x13, 0x14] {
+                x[at] = 0;
+            }
+        }
+        assert!(a == b, "{sample}: c1541 reads the added file differently");
+        c1541(&[ours_s, "-validate"]);
+        assert!(
+            std::fs::read(&ours).unwrap() == d.as_bytes(),
+            "{sample}: c1541 -validate changed the disk"
+        );
+        checked += 1;
+    }
+    eprintln!("added {checked} CVTs and checked them against c1541");
+}

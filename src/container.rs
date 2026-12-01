@@ -262,6 +262,14 @@ pub fn parse_p00(bytes: &[u8]) -> Result<ImportFile> {
     })
 }
 
+/// A PC64 `.R00` file's record length (byte 25 of its header), for writing
+/// it as a REL file. `None` for a file without a header, or a length of 0.
+pub fn p00_record_length(bytes: &[u8]) -> Option<u8> {
+    (bytes.len() >= 26 && &bytes[..7] == b"C64File")
+        .then(|| bytes[25])
+        .filter(|&n| n != 0)
+}
+
 /// The Lynx/LBR/P00 type character for a CBM file type.
 fn type_char(ft: FileType) -> u8 {
     match ft {

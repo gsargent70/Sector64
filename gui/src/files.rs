@@ -21,22 +21,73 @@ pub(crate) fn cbm_name_from(path: &Path) -> String {
     stem.to_uppercase().chars().take(16).collect()
 }
 
+/// A host file on its way onto a disk: its Commodore name, type and data,
+/// and how it's written.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Incoming {
+    pub(crate) file: ImportFile,
+    pub(crate) kind: Kind,
+}
+
+/// How an [`Incoming`] file is written.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Kind {
+    /// One chain of blocks.
+    Plain,
+    /// A REL file with this record length (from a `.R00`).
+    Rel(u8),
+    /// A GEOS file, its data a whole CVT.
+    Geos,
+}
+
+impl Incoming {
+    fn plain(file: ImportFile) -> Incoming {
+        Incoming {
+            file,
+            kind: Kind::Plain,
+        }
+    }
+
+    /// Put it on `disk`.
+    pub(crate) fn write(&self, disk: &mut Disk) -> sector64::Result<()> {
+        let f = &self.file;
+        match self.kind {
+            Kind::Plain => disk.write_file(&f.name, f.file_type, &f.data),
+            Kind::Rel(len) => disk.write_rel(&f.name, len, &f.data),
+            Kind::Geos => disk.write_cvt(&f.data),
+        }
+    }
+}
+
 /// What a host file becomes on a disk: its Commodore name, type and data.
 ///
 /// - `.prg`, `.seq`, `.usr`, `.del` (any case) set the type, and the name is
 ///   the rest of the file name.
 /// - PC64 files (`.P00`, `.S00`, `.U00`, `.D00`) keep the name in their
-///   header, and the type is the extension's letter.
+///   header, and the type is the extension's letter. An `.R00` is a REL
+///   file, its record length in the header.
+/// - A `.cvt` is a GEOS file, named inside it.
 /// - Anything else gets `fallback`, and keeps its whole file name, so a file
 ///   extracted as `GAME V1.2` comes back with its dot.
 ///
-/// REL files are refused: adding one would need its record length and side
-/// sectors, which a plain host file doesn't carry.
+/// A bare `.rel` is refused: it doesn't say its record length.
 pub(crate) fn host_import(
     path: &Path,
     bytes: Vec<u8>,
     fallback: FileType,
-) -> std::result::Result<ImportFile, String> {
+) -> std::result::Result<Incoming, String> {
+    host_file(path, bytes, fallback).map(|i| match i {
+        Ok(file) => Incoming::plain(file),
+        Err(special) => special,
+    })
+}
+
+/// [`host_import`]: a plain file, or (as `Err`) a special one.
+fn host_file(
+    path: &Path,
+    bytes: Vec<u8>,
+    fallback: FileType,
+) -> std::result::Result<std::result::Result<ImportFile, Incoming>, String> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -52,38 +103,60 @@ pub(crate) fn host_import(
         _ => None,
     };
     match (ext.as_str(), pc64) {
-        ("prg", _) => Ok(named(FileType::Prg)),
+        ("prg", _) => Ok(Ok(named(FileType::Prg))),
         // Host text: converted to PETSCII, as a C64 text file (a SEQ).
-        ("txt", _) => Ok(ImportFile {
+        ("txt", _) => Ok(Ok(ImportFile {
             name: cbm_name_from(path),
             file_type: FileType::Seq,
             data: sector64::petscii::text_to_petscii(&String::from_utf8_lossy(&bytes)),
-        }),
-        ("seq", _) => Ok(named(FileType::Seq)),
-        ("usr", _) => Ok(named(FileType::Usr)),
-        ("del", _) => Ok(named(FileType::Del)),
-        ("rel", _) | (_, Some(b'r')) => Err("REL files can't be added".into()),
+        })),
+        ("seq", _) => Ok(Ok(named(FileType::Seq))),
+        ("usr", _) => Ok(Ok(named(FileType::Usr))),
+        ("del", _) => Ok(Ok(named(FileType::Del))),
+        ("rel", _) => Err("a REL file needs its record length: add it as a PC64 .R00 file".into()),
+        ("cvt", _) => {
+            if !sector64::vlir::is_cvt(&bytes) {
+                return Err("not a GEOS CVT file: its signature is missing".into());
+            }
+            Ok(Err(Incoming {
+                file: ImportFile {
+                    name: sector64::petscii::field_to_string(&bytes[3..19]),
+                    file_type: FileType::Usr,
+                    data: bytes,
+                },
+                kind: Kind::Geos,
+            }))
+        }
         (_, Some(t)) => {
             let mut f = sector64::parse_p00(&bytes)
                 .map_err(|_| "not a PC64 file: its C64File header is missing".to_string())?;
+            if f.name.is_empty() {
+                f.name = cbm_name_from(path);
+            }
+            if t == b'r' {
+                let len = sector64::p00_record_length(&bytes)
+                    .ok_or("its PC64 header gives no record length")?;
+                f.file_type = FileType::Rel;
+                return Ok(Err(Incoming {
+                    file: f,
+                    kind: Kind::Rel(len),
+                }));
+            }
             f.file_type = match t {
                 b's' => FileType::Seq,
                 b'u' => FileType::Usr,
                 b'd' => FileType::Del,
                 _ => FileType::Prg,
             };
-            if f.name.is_empty() {
-                f.name = cbm_name_from(path);
-            }
-            Ok(f)
+            Ok(Ok(f))
         }
         _ => {
             let whole = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
-            Ok(ImportFile {
+            Ok(Ok(ImportFile {
                 name: whole.to_uppercase().chars().take(16).collect(),
                 file_type: fallback,
                 data: bytes,
-            })
+            }))
         }
     }
 }

@@ -262,6 +262,60 @@ impl Disk {
     }
 }
 
+impl Disk {
+    /// Add a GEOS file from a CVT (as [`Disk::read_vlir_cvt`] and VICE's
+    /// `c1541 geosread` write one, sequential or VLIR): its directory entry
+    /// (name, GEOS type, date), its info block, and its data or every
+    /// record. Only onto a GEOS disk, as for [`Disk::copy_file_from`].
+    ///
+    /// Refused, leaving the disk as it was: [`Error::InvalidContainer`] for
+    /// bytes that aren't a CVT, [`Error::FileExists`] for a name already
+    /// here, [`Error::DiskFull`] when it doesn't fit.
+    pub fn write_cvt(&mut self, cvt: &[u8]) -> Result<()> {
+        if !is_cvt(cvt) {
+            return Err(Error::InvalidContainer);
+        }
+        if !self.is_geos() {
+            return Err(Error::CannotCopy("GEOS files onto a disk that isn't GEOS"));
+        }
+        let mut entry = [0u8; SLOT_SIZE - 2];
+        entry.copy_from_slice(&cvt[..SLOT_SIZE - 2]);
+        let name = crate::petscii::field_to_string(&entry[3..19]);
+        if self.entry_location(&name)?.is_some() {
+            return Err(Error::FileExists);
+        }
+        let info = &cvt[BLOCK..2 * BLOCK];
+        // Byte 21 of the entry: 1 for VLIR, 0 for one chain.
+        let body = if entry[21] == 1 {
+            let index = cvt
+                .get(2 * BLOCK..3 * BLOCK)
+                .ok_or(Error::InvalidContainer)?;
+            let mut data = &cvt[3 * BLOCK..];
+            let mut records = Vec::with_capacity(127);
+            for pair in index.chunks_exact(2).take(127) {
+                let (blocks, last) = (usize::from(pair[0]), pair[1]);
+                if blocks == 0 {
+                    records.push(VlirSlot::NoRecord(last));
+                    continue;
+                }
+                // Whole blocks, but the file's very last one is cut short.
+                let take = (blocks * BLOCK).min(data.len());
+                let mut record = data[..take].to_vec();
+                if record.is_empty() {
+                    return Err(Error::InvalidContainer);
+                }
+                record.resize(blocks * BLOCK, 0);
+                data = &data[take..];
+                records.push(VlirSlot::Record { data: record, last });
+            }
+            GeosBody::Vlir(records)
+        } else {
+            GeosBody::Sequential(cvt[2 * BLOCK..].to_vec())
+        };
+        self.write_geos(entry, info, &body)
+    }
+}
+
 /// A GEOS file's data, as it's copied.
 enum GeosBody {
     /// One chain of blocks.
@@ -381,6 +435,38 @@ mod tests {
         d.block_mut(18, 0).unwrap()[0xAD..0xAD + 16].copy_from_slice(b"GEOS format V1.0");
         assert!(d.is_geos());
         d
+    }
+
+    #[test]
+    fn a_cvt_goes_back_onto_a_geos_disk_whole() {
+        let (d, recs) = vlir_disk();
+        let cvt = d
+            .read_whole(&d.find_entry("MYVLIR").unwrap().unwrap())
+            .unwrap();
+        let mut g = geos_disk();
+        let free = g.blocks_free().unwrap();
+        g.write_cvt(&cvt).unwrap();
+        let e = g.find_entry("MYVLIR").unwrap().unwrap();
+        assert!(g.is_vlir(&e));
+        let again = parse_cvt(&g.read_whole(&e).unwrap()).unwrap();
+        assert_eq!(
+            again.records[1],
+            (0, 0xFF),
+            "the missing record stays missing"
+        );
+        assert_eq!(&again.record_data[..3], &recs[..]);
+        assert_eq!(again.info_block, vec![0xAA; 254]);
+        assert_eq!(
+            usize::from(free - g.blocks_free().unwrap()),
+            usize::from(e.blocks)
+        );
+        assert!(g.validate().unwrap().is_clean());
+
+        // Not a CVT, or no room: the disk as it was.
+        let before = g.as_bytes().to_vec();
+        assert_eq!(g.write_cvt(b"hello"), Err(Error::InvalidContainer));
+        assert_eq!(g.write_cvt(&cvt), Err(Error::FileExists));
+        assert_eq!(g.as_bytes(), &before[..]);
     }
 
     #[test]

@@ -68,7 +68,8 @@ pub use blockmap::{BamState, BlockMap, BlockStatus, MapBlock, Owner};
 pub use cvt::{geos_type_name, parse_cvt, CvtInfo, GeosStructure};
 pub use bam::{Bam, DosFormat};
 pub use container::{
-    parse_lbr, parse_lnx, parse_p00, parse_t64, parse_zipcode, write_lbr, write_lnx, write_p00,
+    p00_record_length, parse_lbr, parse_lnx, parse_p00, parse_t64, parse_zipcode, write_lbr,
+    write_lnx, write_p00,
     write_t64, write_zipcode, ImportFile,
 };
 pub use directory::{Entry, FileType};

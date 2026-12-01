@@ -678,7 +678,7 @@ fn c128_programs_and_safe_file_names() {
 fn host_files_take_their_type_from_their_name_or_pc64_header() {
     let get = |name: &str, bytes: &[u8]| {
         host_import(Path::new(name), bytes.to_vec(), FileType::Usr)
-            .map(|f| (f.name, f.file_type, f.data))
+            .map(|f| (f.file.name, f.file.file_type, f.file.data))
     };
     assert_eq!(
         get("game.prg", b"\x01\x08"),
@@ -707,7 +707,21 @@ fn host_files_take_their_type_from_their_name_or_pc64_header() {
     assert_eq!(get("x.P01", &p00).map(|f| f.1), Ok(FileType::Prg));
     assert!(get("x.p00", b"not a pc64 file").is_err());
     assert!(get("x.rel", b"").is_err());
+    // An .R00 without a record length can't be a REL file.
     assert!(get("x.r00", &p00).is_err());
+    p00[25] = 30;
+    let rel = host_import(Path::new("x.r00"), p00, FileType::Usr).unwrap();
+    assert_eq!(rel.kind, Kind::Rel(30));
+    assert_eq!(rel.file.file_type, FileType::Rel);
+    // A CVT: GEOS, named inside it.
+    let mut cvt = vec![0u8; 508];
+    cvt[3..9].copy_from_slice(b"GeoApp");
+    cvt[9..19].fill(0xA0);
+    cvt[0x1E..0x3A].copy_from_slice(b"SEQ formatted GEOS file V1.0");
+    let geos = host_import(Path::new("app.cvt"), cvt, FileType::Usr).unwrap();
+    assert_eq!(geos.kind, Kind::Geos);
+    assert_eq!(geos.file.name, "GeoApp");
+    assert!(get("bad.cvt", &[0; 600]).is_err());
 }
 
 #[test]
@@ -734,7 +748,7 @@ fn adding_several_files_is_one_undo_step_and_reports_what_failed() {
     assert_eq!(listed, [("INTRO", "prg"), ("README", "seq")]);
     assert_eq!(
         app.status,
-        "Added 2 files; cannot add data.rel (REL files can't be added)"
+        "Added 2 files; cannot add data.rel (a REL file needs its record length: add it as a PC64 .R00 file)"
     );
     assert!(ToastKind::of(&app.status) == ToastKind::Error);
     assert_eq!(app.pane.undo.len(), 1);

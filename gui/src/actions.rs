@@ -1107,7 +1107,10 @@ impl App {
             file_type: self.fallback_type(),
             data: bytes.to_vec(),
         };
-        self.add_imports(vec![Ok(file)]);
+        self.add_imports(vec![Ok(Incoming {
+            file,
+            kind: Kind::Plain,
+        })]);
     }
 
     /// Add host files: each one's name and type come from its file name
@@ -1132,31 +1135,36 @@ impl App {
 
     /// Put files on the open disk or new archive as one undo step, and say
     /// what was added and what couldn't be.
-    pub(crate) fn add_imports(&mut self, files: Vec<std::result::Result<ImportFile, String>>) {
+    pub(crate) fn add_imports(&mut self, files: Vec<std::result::Result<Incoming, String>>) {
         let before = self.pane.snapshot();
         let mut added: Vec<(String, usize)> = Vec::new();
         let mut failed: Vec<String> = Vec::new();
         for file in files {
-            let file = match file {
+            let incoming = match file {
                 Ok(f) => f,
                 Err(e) => {
                     failed.push(e);
                     continue;
                 }
             };
+            let file = &incoming.file;
             let put = if let Some(ed) = &mut self.pane.disk {
-                ed.disk
-                    .write_file(&file.name, file.file_type, &file.data)
+                incoming
+                    .write(&mut ed.disk)
                     .map(|()| ed.dirty = true)
                     .map_err(|e| e.to_string())
             } else if let Some(stage) = &mut self.pane.archive {
-                stage.push(file.clone());
-                Ok(())
+                if incoming.kind == Kind::Plain {
+                    stage.push(file.clone());
+                    Ok(())
+                } else {
+                    Err("REL and GEOS files can't go into an archive yet".into())
+                }
             } else {
                 Err("open a disk or start a new archive first".into())
             };
             match put {
-                Ok(()) => added.push((file.name, file.data.len())),
+                Ok(()) => added.push((file.name.clone(), file.data.len())),
                 Err(e) => failed.push(format!("\"{}\" ({e})", file.name)),
             }
         }

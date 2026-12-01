@@ -437,7 +437,7 @@ s64write type      <image> <entry> <prg|seq|usr|del>
 s64write address   <image> <entry> <$hex|decimal>
 s64write deleted   <image>
 s64write undelete  <image> <scratched> [prg|seq|usr]
-s64write import    <image> <archive.t64|.lnx|.lbr|.p00>
+s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>
 s64write unzip     <out.d64> <zipcode base>
 ```
 
@@ -474,6 +474,10 @@ D2M images and X64 files can be edited too; an X64 keeps its header). Edits are 
   again.
 - `import` adds every file of a T64, LNX, LBR or P00 archive; `unzip`
   joins a Zip-Code set (`1!base` to `4!base`) into a D64.
+  - A PC64 `.R00` becomes a REL file, with the record length from its
+    header and side sectors built for the disk.
+  - A `.cvt` becomes a GEOS file, with its info block and every VLIR
+    record, named inside the CVT. It goes onto a GEOS disk only.
 
 An `<entry>` is a file's name (the first with that name, in any case),
 or `#N` for the Nth entry in directory order. Separators all share one

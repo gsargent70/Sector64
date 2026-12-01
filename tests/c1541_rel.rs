@@ -195,3 +195,42 @@ fn a_rel_file_takes_the_blocks_c1541_gives_it() {
         }
     }
 }
+
+/// A PC64 `.R00` imported with `s64write import` (EDIT-16) is a REL file
+/// `c1541` reads record for record, with the record length from its header.
+#[test]
+fn an_r00_imported_by_s64write_reads_in_c1541() {
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not found");
+        return;
+    }
+    let dir = tmp("c1541_rel_r00");
+    for kind in KINDS {
+        let records = pseudo_bytes(7, 40 * 600);
+        let mut r00 = b"C64File\0".to_vec();
+        r00.extend(b"ADDRESSES\0\0\0\0\0\0\0");
+        r00.extend([0, 40]);
+        r00.extend(&records);
+        let host = dir.join("addresses.r00");
+        fs::write(&host, &r00).unwrap();
+        let img = dir.join(format!("r00.{kind}"));
+        fs::write(&img, blank(kind).as_bytes()).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_s64write"))
+            .args([OsStr::new("import"), img.as_os_str(), host.as_os_str()])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let d = Disk::load(fs::read(&img).unwrap()).unwrap();
+        let e = d.find_entry("ADDRESSES").unwrap().unwrap();
+        assert_eq!((e.file_type, e.rel_record_len), (FileType::Rel, 40));
+        assert!(d.validate().unwrap().is_clean());
+        assert!(
+            c1541_read_rel(&img, "addresses", &dir.join("out.bin")) == records,
+            "{kind}"
+        );
+    }
+}
