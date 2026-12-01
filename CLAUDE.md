@@ -92,6 +92,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   keyboard buffer ($0277/$C6), and waits for the picked program's output.
   The monitor's first reply line follows the previous prompt on the same
   line. Skipped without `x64sc`.
+- `tests/c1541_rel.rs` copies REL files `c1541` writes onto every disk
+  kind and checks `c1541` reads them back record for record (`-read
+  "name,l"`; a record length of 1 confuses its `-write "name,l,N"`)
 - `tests/c1541_geos.rs` checks GEOS VLIR files read whole
   (`Disk::read_whole`, `src/vlir.rs`) against `c1541 geoswrite` +
   `geosread`, byte for byte, using the samples' CVTs. c1541 turns typed
@@ -99,6 +102,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   capitals. Its `geosread` drops the data of a VLIR file whose first
   records are missing (fonts); ours is right there, so that case isn't
   compared.
+  It also copies them between GEOS disks and compares `geosread` of both.
+  `c1541 -validate` keeps a VLIR file's records only on a disk whose
+  header says GEOS, and frees them elsewhere, which is why GEOS files
+  copy only onto GEOS disks.
 - `tests/c1541_d80.rs` checks D80/D82 (CBM 8050/8250) against `c1541`:
   a blank disk byte for byte, files both ways, and `c1541 -validate`
   leaving our BAM as it is. `c1541` no longer reads X64 files, so the X64

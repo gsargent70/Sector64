@@ -2,10 +2,11 @@
 //! as a new D64, D71, D81, D80 or D82 disk or a T64, LNX or LBR archive.
 //!
 //! Disk to disk keeps each entry exactly (its name bytes, type, lock flag,
-//! and separators) through [`Disk::copy_file_from`]. Everything else goes
-//! file by file. Files that can't go across (REL files, GEOS files, a full
-//! disk, an unreadable member) are listed with the reason rather than
-//! stopping the conversion.
+//! and separators) through [`Disk::copy_file_from`], REL files included,
+//! with side sectors built for the new disk. Everything else goes file by
+//! file. Files that can't go across (GEOS files, which need a GEOS disk; REL
+//! files into an archive; a full disk; an unreadable member) are listed with
+//! the reason rather than stopping the conversion.
 
 use crate::container::{write_lbr, write_lnx, write_t64, ImportFile};
 use crate::directory::FileType;
@@ -165,10 +166,9 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
             continue;
         }
         let why = if e.file_type == FileType::Rel {
-            Some("REL files can't be converted yet".to_string())
-        } else if (src.is_geos() && (e.side_track != 0 || e.rel_record_len != 0)) || src.is_vlir(e)
-        {
-            Some("GEOS files can't be converted yet".to_string())
+            Some("REL files can't go into an archive yet".to_string())
+        } else if src.is_geos_file(e) {
+            Some("GEOS files can't go into an archive yet".to_string())
         } else {
             None
         };
@@ -268,6 +268,28 @@ mod tests {
         assert!(c.skipped.is_empty());
         assert!(d.validate().unwrap().is_clean());
         assert_eq!(Disk::load(c.bytes).unwrap().directory().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_rel_file_converts_onto_a_disk_but_not_into_an_archive() {
+        let mut src = source();
+        let records: Vec<u8> = (0..30 * 200).map(|i| i as u8).collect();
+        src.write_rel("DATA", 30, &records).unwrap();
+        let c = convert_disk(&src, Target::D81).unwrap();
+        assert!(c.skipped.is_empty());
+        let d = c.disk.unwrap();
+        let e = d.find_entry("DATA").unwrap().unwrap();
+        assert_eq!(d.read_rel(&e).unwrap().records.concat(), records);
+        assert!(d.repair_plan().choices.is_empty());
+
+        let c = convert_disk(&src, Target::Lnx).unwrap();
+        assert_eq!(
+            c.skipped,
+            [(
+                "DATA".to_string(),
+                "REL files can't go into an archive yet".to_string()
+            )]
+        );
     }
 
     #[test]

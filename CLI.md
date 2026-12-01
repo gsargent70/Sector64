@@ -328,8 +328,10 @@ format the output's extension picks.
 - Separators are left out of an archive, and a T64 records every file as
   PRG (VICE reads them that way); `s64conv` says so on stderr. LNX and
   LBR keep the types.
-- REL files and GEOS files aren't converted yet, and are listed with the
-  reason, as is anything that doesn't fit on the new disk.
+- Disk to disk, a REL file comes along with side sectors built for the new
+  disk. GEOS files need a GEOS disk, so they're listed with the reason and
+  left out, as are REL and GEOS files going into an archive and anything
+  that doesn't fit on the new disk.
 
 It won't replace an existing output file unless given `--force`.
 

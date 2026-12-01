@@ -108,6 +108,140 @@ impl Disk {
         Ok(out)
     }
 
+    /// Whether an entry is a GEOS file, with an info block (and maybe VLIR
+    /// records) that a byte copy would lose: a VLIR file on any disk (see
+    /// [`Disk::is_vlir`]), or, on a GEOS disk, a file whose entry names an
+    /// info block or a structure.
+    pub fn is_geos_file(&self, e: &Entry) -> bool {
+        e.file_type != FileType::Rel
+            && !self.is_placeholder(e)
+            && (self.is_vlir(e) || (self.is_geos() && (e.side_track != 0 || e.rel_record_len != 0)))
+    }
+
+    /// Copy the GEOS file `e` from `src`: its info block, and its data or
+    /// every VLIR record, each to new blocks, under its own directory entry
+    /// (name, type, lock flag, GEOS type and date). Only onto a GEOS disk.
+    pub(crate) fn copy_geos_from(&mut self, src: &Disk, e: &Entry) -> Result<()> {
+        if !self.is_geos() {
+            return Err(Error::CannotCopy("GEOS files onto a disk that isn't GEOS"));
+        }
+        let damaged = Error::CannotCopy("a damaged GEOS file");
+        if e.side_track == 0 {
+            return Err(damaged);
+        }
+        let slot = src.raw_slot(e)?;
+        let info = src.block(e.side_track, e.side_sector)?[2..].to_vec();
+        let body = if src.is_vlir(e) {
+            let index = src.block(e.first_track, e.first_sector)?.to_vec();
+            let records = index[2..]
+                .chunks_exact(2)
+                .map(|p| match (p[0], p[1]) {
+                    (0, s) => Ok(VlirSlot::NoRecord(s)),
+                    (t, s) => src.raw_chain(t, s),
+                })
+                .collect::<Result<_>>()?;
+            GeosBody::Vlir(records)
+        } else if e.rel_record_len == 0 {
+            GeosBody::Sequential(src.read_entry(e)?)
+        } else {
+            return Err(damaged);
+        };
+        let mut entry = [0u8; SLOT_SIZE - 2];
+        entry.copy_from_slice(&slot[2..]);
+        self.write_geos(entry, &info, &body)
+    }
+
+    /// Write a GEOS file: a new info block holding `info`, then the body,
+    /// under the directory entry `entry` (a slot's 30 bytes, whose block
+    /// pointers and count are filled in here). Leaves the disk unchanged if
+    /// it doesn't fit.
+    fn write_geos(
+        &mut self,
+        mut entry: [u8; SLOT_SIZE - 2],
+        info: &[u8],
+        body: &GeosBody,
+    ) -> Result<()> {
+        let blocks_for = |data: &[u8]| data.len().div_ceil(BLOCK).max(1);
+        let total = 1 + match body {
+            GeosBody::Sequential(data) => blocks_for(data),
+            GeosBody::Vlir(records) => {
+                1 + records
+                    .iter()
+                    .map(|r| match r {
+                        VlirSlot::Record { data, .. } => data.len() / BLOCK,
+                        VlirSlot::NoRecord(_) => 0,
+                    })
+                    .sum::<usize>()
+            }
+        };
+        if self.count_free_data_blocks() < total {
+            return Err(Error::DiskFull);
+        }
+        let at = self.find_dir_slot()?;
+
+        let info_at = self.allocate_data_block()?;
+        let alloc_chain = |d: &mut Disk, data: &[u8]| -> Result<(u8, u8)> {
+            let chain = (0..blocks_for(data))
+                .map(|_| d.allocate_data_block())
+                .collect::<Result<Vec<_>>>()?;
+            d.write_chain(&chain, data)?;
+            Ok(chain[0])
+        };
+        let first = match body {
+            GeosBody::Sequential(data) => alloc_chain(self, data)?,
+            GeosBody::Vlir(records) => {
+                let index_at = self.allocate_data_block()?;
+                let mut index = [0u8; 256];
+                index[1] = 0xFF;
+                for (i, r) in records.iter().enumerate() {
+                    (index[2 + 2 * i], index[3 + 2 * i]) = match r {
+                        VlirSlot::NoRecord(s) => (0, *s),
+                        VlirSlot::Record { data, last } => {
+                            let chain = (0..data.len() / BLOCK)
+                                .map(|_| self.allocate_data_block())
+                                .collect::<Result<Vec<_>>>()?;
+                            for (j, (&(t, s), bytes)) in
+                                chain.iter().zip(data.chunks_exact(BLOCK)).enumerate()
+                            {
+                                let link = chain.get(j + 1).copied().unwrap_or((0, *last));
+                                let b = self.block_mut(t, s)?;
+                                (b[0], b[1]) = link;
+                                b[2..].copy_from_slice(bytes);
+                            }
+                            chain[0]
+                        }
+                    };
+                }
+                self.block_mut(index_at.0, index_at.1)?
+                    .copy_from_slice(&index);
+                index_at
+            }
+        };
+        let b = self.block_mut(info_at.0, info_at.1)?;
+        b.fill(0);
+        b[1] = 0xFF;
+        b[2..2 + info.len().min(BLOCK)].copy_from_slice(&info[..info.len().min(BLOCK)]);
+
+        // Closed, at its new blocks, with its new size.
+        entry[0] |= 0x80;
+        (entry[1], entry[2]) = first;
+        (entry[19], entry[20]) = info_at;
+        entry[28..30].copy_from_slice(&(total as u16).to_le_bytes());
+        self.write_slot(at, &entry)
+    }
+
+    /// A VLIR record's chain from `t`/`s`, its blocks whole.
+    fn raw_chain(&self, t: u8, s: u8) -> Result<VlirSlot> {
+        let chain = self.file_block_chain(t, s)?;
+        let mut data = Vec::with_capacity(chain.len() * BLOCK);
+        for &(t, s) in &chain {
+            data.extend_from_slice(&self.block(t, s)?[2..]);
+        }
+        let &(lt, ls) = chain.last().ok_or(Error::InvalidContainer)?;
+        let last = self.block(lt, ls)?[1];
+        Ok(VlirSlot::Record { data, last })
+    }
+
     /// The raw directory slot of an entry.
     fn raw_slot(&self, e: &Entry) -> Result<[u8; SLOT_SIZE]> {
         for ((t, s, i), x) in self.entry_slots()? {
@@ -121,6 +255,25 @@ impl Disk {
         }
         Err(Error::FileNotFound)
     }
+}
+
+/// A GEOS file's data, as it's copied.
+enum GeosBody {
+    /// One chain of blocks.
+    Sequential(Vec<u8>),
+    /// The 127 slots of a VLIR index.
+    Vlir(Vec<VlirSlot>),
+}
+
+/// One slot of a VLIR record index.
+enum VlirSlot {
+    /// No record here: `00 FF` (a missing record) or `00 00` (past the
+    /// last), kept as it was.
+    NoRecord(u8),
+    /// A record: its blocks whole, past their links (what's after the last
+    /// byte used is kept too, as GEOS and CVT files keep it), and the last
+    /// block's last-byte-used.
+    Record { data: Vec<u8>, last: u8 },
 }
 
 /// Whether bytes are a CVT file (they carry its signature), so an extracted
@@ -201,18 +354,94 @@ mod tests {
         assert_eq!(info.info_block, vec![0xAA; 254]);
         assert_eq!(info.records[1], (0, 0xFF), "the missing record");
         assert_eq!(&info.record_data[..3], &recs[..]);
-        // Copying it to another disk is refused (that would copy only the
-        // index), though this disk's header doesn't say GEOS.
-        assert!(!d.is_geos());
+        // It's a GEOS file though this disk's header doesn't say GEOS, and
+        // it only copies onto a GEOS disk.
+        assert!(!d.is_geos() && d.is_geos_file(&e));
         let mut other = Disk::format("OTHER", "O1");
+        let before = other.as_bytes().to_vec();
         assert_eq!(
             other.copy_file_from(&d, &e),
-            Err(Error::CannotCopy("GEOS files"))
+            Err(Error::CannotCopy("GEOS files onto a disk that isn't GEOS"))
         );
+        assert_eq!(other.as_bytes(), &before[..]);
         // Other files are read as before.
         let r0 = d.find_entry("R0").unwrap().unwrap();
         assert!(!d.is_vlir(&r0));
         assert_eq!(d.read_whole(&r0).unwrap(), recs[0]);
+    }
+
+    /// A blank disk with the GEOS signature in its header.
+    fn geos_disk() -> Disk {
+        let mut d = Disk::format("GEOS DISK", "G2");
+        d.block_mut(18, 0).unwrap()[0xAD..0xAD + 16].copy_from_slice(b"GEOS format V1.0");
+        assert!(d.is_geos());
+        d
+    }
+
+    #[test]
+    fn a_vlir_file_copies_whole_onto_a_geos_disk() {
+        let (d, recs) = vlir_disk();
+        let e = d.find_entry("MYVLIR").unwrap().unwrap();
+        let mut other = geos_disk();
+        other
+            .write_file("FIRST", FileType::Prg, b"in the way")
+            .unwrap();
+        let free = other.blocks_free().unwrap();
+        other.copy_file_from(&d, &e).unwrap();
+
+        let c = other.find_entry("MYVLIR").unwrap().unwrap();
+        assert!(other.is_vlir(&c));
+        // Index, info block, two blocks of record 0 and one of record 2.
+        assert_eq!(c.blocks, 5);
+        assert_eq!(free - other.blocks_free().unwrap(), 5);
+        let (a, b) = (
+            parse_cvt(&d.read_whole(&e).unwrap()).unwrap(),
+            parse_cvt(&other.read_whole(&c).unwrap()).unwrap(),
+        );
+        assert_eq!(b.info_block, a.info_block);
+        assert_eq!(b.records, a.records);
+        assert_eq!(&b.record_data[..3], &recs[..]);
+        assert_eq!(b.geos_file_type, 7);
+        // Nothing for a check to complain of, nor a repair to free.
+        assert!(other.validate().unwrap().is_clean());
+        assert!(other.repair_plan().choices.is_empty());
+        // A second copy is refused: the name is taken.
+        assert_eq!(other.copy_file_from(&d, &e), Err(Error::FileExists));
+    }
+
+    #[test]
+    fn a_sequential_geos_file_copies_with_its_info_block() {
+        let mut src = geos_disk();
+        let data: Vec<u8> = (0..600u32).map(|i| (i * 5) as u8).collect();
+        src.write_file("NOTES", FileType::Usr, &data).unwrap();
+        src.write_file("ICON", FileType::Usr, &[0x55; 254]).unwrap();
+        let info = src.find_entry("ICON").unwrap().unwrap();
+        let dir = src.block_mut(18, 1).unwrap();
+        let o = (0..8)
+            .map(|i| i * 32)
+            .find(|&o| &dir[o + 5..o + 10] == b"NOTES")
+            .unwrap();
+        (dir[o + 21], dir[o + 22]) = (info.first_track, info.first_sector);
+        dir[o + 24] = 3; // GEOS data
+        dir[o + 25..o + 30].copy_from_slice(&[88, 7, 4, 12, 30]);
+        dir[o + 2] |= 0x40; // locked
+        let e = src.find_entry("NOTES").unwrap().unwrap();
+        assert!(src.is_geos_file(&e) && !src.is_vlir(&e));
+
+        let mut other = geos_disk();
+        other.copy_file_from(&src, &e).unwrap();
+        let c = other.find_entry("NOTES").unwrap().unwrap();
+        assert!(c.locked && c.closed);
+        assert_eq!(c.blocks, 4, "three of data and the info block");
+        assert_eq!(other.read_entry(&c).unwrap(), data);
+        assert_eq!(
+            other.block(c.side_track, c.side_sector).unwrap()[2..],
+            [0x55; 254]
+        );
+        let slot = other.raw_slot(&c).unwrap();
+        assert_eq!(slot[24], 3);
+        assert_eq!(&slot[25..30], &[88, 7, 4, 12, 30]);
+        assert!(other.repair_plan().choices.is_empty());
     }
 
     #[test]

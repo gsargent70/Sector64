@@ -56,8 +56,12 @@ job with those failure modes designed out:
   byte on full keywords, and the C64 and C128 ROMs (run in VICE) on abbreviations.
 - **Relative files** (`Disk::side_sector_chain`, `rel_data_blocks`,
   `read_rel` → `RelFile`): follows a REL file's side-sector chain, gathers the
-  data-block pointers it indexes, and splits the data into fixed-length
-  records — same cycle/bounds guards as the other walks.
+  data-block pointers it indexes (past the super side sector a 1581, 8250 or
+  CMD disk puts first), and splits the data into fixed-length records — same
+  cycle/bounds guards as the other walks. `write_rel` writes one, side
+  sectors and all, and `copy_file_from` copies one to another disk that way;
+  `c1541` reads the copies record for record as it reads its own
+  (`tests/c1541_rel.rs`).
 
 - **Writing** (`Disk::format`, `write_file`, `scratch`, `rename`, `as_bytes`):
   format a blank disk, allocate blocks through the BAM, write a file's data
@@ -408,8 +412,8 @@ not share code with:
 4. **Emulator-minted REL** (`tests/rel_fixture.rs`): reads `fixtures/rel.d64`, a
    relative file created by the emulated 1541 DOS (VICE `x64sc` running
    `fixtures/makerel.bas`), and checks the side-sector path returns the exact
-   records written. `c1541` cannot read REL files, so this is the only
-   independent check of that path. The fixture is committed; regenerate it by
+   records written. (`c1541` reads a REL file only record by record through
+   its DOS, which `tests/c1541_rel.rs` uses to check REL copies.) The fixture is committed; regenerate it by
    autostarting `makerel.bas` from a formatted disk under `x64sc`.
 
 Still synthetic-only: the **40-track DolphinDOS/SpeedDOS** BAM (neither `c1541`

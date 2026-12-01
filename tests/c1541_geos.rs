@@ -111,3 +111,92 @@ fn vlir_files_read_whole_match_c1541_geosread() {
     }
     eprintln!("checked {checked} VLIR file(s) against c1541");
 }
+
+/// Put the GEOS signature in a D64's header, as a GEOS disk has.
+fn make_geos(img: &[u8]) -> Vec<u8> {
+    let mut d = img.to_vec();
+    let header = 0x16500;
+    d[header + 0xAD..header + 0xAD + 16].copy_from_slice(b"GEOS format V1.0");
+    d
+}
+
+/// A GEOS file copied onto another GEOS disk is the same file to `c1541`:
+/// `geosread` gives the same CVT from the copy as from the original, but for
+/// where its blocks are. And `c1541`'s validate, which keeps a VLIR file's
+/// records on a GEOS disk, finds nothing to change.
+#[test]
+fn geos_files_copy_whole_between_geos_disks() {
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not on PATH");
+        return;
+    }
+    let Some(samples) = samples_dir() else {
+        eprintln!("skipping: no samples directory");
+        return;
+    };
+    let cases = [
+        ("GEOSSYM.CVT", "*", "geosSym"),
+        ("DESKTOPV1.32.CVT", "DESK TOP", "DESK TOP"),
+    ];
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c1541_geos_copy");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut checked = 0;
+    for (i, (sample, ask, name)) in cases.iter().enumerate() {
+        let src = samples.join(sample);
+        if !src.is_file() {
+            eprintln!("skipping {sample}: not in the samples");
+            continue;
+        }
+        let theirs = dir.join(format!("theirs{i}.d64"));
+        let theirs_s = theirs.to_str().unwrap();
+        c1541(&["-format", "source,01", "d64", theirs_s]);
+        std::fs::write(&theirs, make_geos(&std::fs::read(&theirs).unwrap())).unwrap();
+        c1541(&[theirs_s, "-geoswrite", src.to_str().unwrap()]);
+        let from = Disk::load(std::fs::read(&theirs).unwrap()).unwrap();
+        let e = from.find_entry(name).unwrap().expect("the GEOS file");
+
+        // Onto a disk that isn't GEOS: refused, the disk as it was.
+        let mut plain = Disk::format("PLAIN", "02");
+        let before = plain.as_bytes().to_vec();
+        assert!(plain.copy_file_from(&from, &e).is_err());
+        assert!(plain.as_bytes() == before);
+
+        // Onto a GEOS disk, and another file after it.
+        let mut to = Disk::load(make_geos(Disk::format("COPY", "02").as_bytes())).unwrap();
+        to.copy_file_from(&from, &e).unwrap();
+        to.write_file("AFTER", sector64::FileType::Prg, &[7; 3000])
+            .unwrap();
+        let ours = dir.join(format!("ours{i}.d64"));
+        let ours_s = ours.to_str().unwrap();
+        std::fs::write(&ours, to.as_bytes()).unwrap();
+        let c = to.find_entry(name).unwrap().unwrap();
+        assert_eq!(c.blocks, e.blocks, "{name}");
+        assert_ne!(
+            (c.first_track, c.first_sector),
+            (e.first_track, e.first_sector)
+        );
+
+        let (a, b) = (dir.join(format!("a{i}.cvt")), dir.join(format!("b{i}.cvt")));
+        c1541(&[theirs_s, "-geosread", ask, a.to_str().unwrap()]);
+        c1541(&[ours_s, "-geosread", ask, b.to_str().unwrap()]);
+        let (mut a, mut b) = (std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+        // The entry's block pointers: its start and its info block.
+        for x in [&mut a, &mut b] {
+            for at in [1, 2, 0x13, 0x14] {
+                x[at] = 0;
+            }
+        }
+        assert_eq!(a.len(), b.len(), "{name}");
+        assert!(a == b, "{name}: c1541 reads the copy differently");
+
+        c1541(&[ours_s, "-validate"]);
+        assert!(
+            std::fs::read(&ours).unwrap() == to.as_bytes(),
+            "{name}: c1541 -validate changed the copy"
+        );
+        assert!(to.repair_plan().choices.is_empty(), "{name}");
+        checked += 1;
+    }
+    eprintln!("checked {checked} GEOS copies against c1541");
+}

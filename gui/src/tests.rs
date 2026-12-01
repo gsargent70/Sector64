@@ -905,6 +905,31 @@ fn hex_preview_highlights_the_match_in_both_columns() {
 }
 
 #[test]
+fn f5_copies_a_rel_file_between_disks_with_new_side_sectors() {
+    let mut app = app_with_disk();
+    app.dual = true;
+    let records: Vec<u8> = (0..40 * 500).map(|i| (i % 251) as u8).collect();
+    let ed = app.pane.disk.as_mut().unwrap();
+    ed.disk.write_rel("ADDRESSES", 40, &records).unwrap();
+    app.pane.refresh();
+    app.apply(Act::FocusOther);
+    app.apply(Act::Create);
+    app.apply(Act::FocusOther);
+    app.pane.marked.extend([0]);
+    app.apply(Act::CopyToPane);
+    assert_eq!(app.status, "Copied \"ADDRESSES\" to the other pane");
+    let disk = &app.back.disk.as_ref().unwrap().disk;
+    let e = disk.find_entry("ADDRESSES").unwrap().unwrap();
+    assert_eq!((e.file_type, e.rel_record_len), (FileType::Rel, 40));
+    assert_eq!(disk.read_rel(&e).unwrap().records.concat(), records);
+    assert!(disk.repair_plan().choices.is_empty());
+    // One undo step takes it back off.
+    app.apply(Act::FocusOther);
+    app.apply(Act::Undo);
+    assert!(app.pane.nodes.is_empty());
+}
+
+#[test]
 fn f5_copies_archive_members_with_their_types_and_skips_rel() {
     // A read-only listing (as an archive opens) in the left pane.
     let mut app = App {

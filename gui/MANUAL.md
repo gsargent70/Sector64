@@ -687,8 +687,11 @@ CONVERTING TO ANOTHER FORMAT
     - An archive made into a disk is named after the archive.
     - Separators are left out of an archive. A T64 stores
       every file as PRG; use LNX or LBR to keep SEQ and USR.
-    - REL and GEOS files, and anything that doesn't fit, are
-      left out; the toast names them and says why.
+    - Disk to disk, REL files come along, with new side
+      sectors. GEOS files need a GEOS disk, so they're left
+      out of a conversion, as are REL and GEOS files going
+      into an archive and anything that doesn't fit; the
+      toast names them and says why.
   The command-line tool s64conv does the same (see CLI.md).
 
 
@@ -883,14 +886,23 @@ sources onto one disk. To copy the other way, focus the other
 pane and press F5 there.
 
 Copies keep each file's name exactly, its type and its lock
-flag. Files that can't be copied are skipped, and the status
-line says why:
+flag. A REL file gets new side sectors on the disk it goes to,
+so its records read as before. A GEOS file comes with its info
+block (its icon and description) and, for a VLIR file, every
+record.
+
+Files that can't be copied are skipped, and the status line
+says why:
   - a file of the same name is already on the disk
   - the disk is full
-  - REL files: their side sectors belong to the disk they're on
-  - GEOS files: a plain copy would lose the info block and VLIR
-    records, which GEOS needs (into a new archive, a VLIR file
-    goes as its CVT)
+  - a GEOS file going onto a disk that isn't a GEOS disk: only
+    GEOS knows the file's records are in use, and validating
+    such a disk would free them (into a new archive, a VLIR
+    file goes as its CVT)
+  - a REL file too big for the disk's side sectors: a 1541,
+    1571 or 8050 disk allows 720 blocks of records
+  - a REL file in an archive, which doesn't say how long its
+    records are
 
 Each pane has its own Undo, so Ctrl+Z in the pane a copy went
 into takes it back off. Save that pane's disk with Ctrl+S or
@@ -941,7 +953,7 @@ several) and press F5, or choose Edit > Copy to Other Pane, or
 right-click a file and choose Copy to Other Pane. They are
 copied into the other pane's disk or new archive, the same way
 as section 12 describes: exact names, types and lock
-flags, with REL files and name clashes skipped. The other pane
+flags, REL and GEOS files whole, and name clashes skipped. The other pane
 needs an editable disk (D64, D71, D81 or CMD-native D2M) or a
 new archive. To undo a copy, focus the pane it went into and
 press Ctrl+Z.

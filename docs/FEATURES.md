@@ -28,6 +28,9 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
+| EDIT-16 | Add `.cvt` and `.R00` files to a disk as GEOS and REL files | S; the core can write both since EDIT-08; `.cvt` is what extracting a VLIR file gives |
+| FMT-20 | Convert a GEOS disk to a GEOS disk (keep the GEOS header, so its GEOS files come along) | S; follow-up to EDIT-08, which needs a GEOS disk to copy them onto |
+| EDIT-17 | REL and GEOS files into archives: LNX records a REL file's record length, and a GEOS file can go as its CVT | S |
 | EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M; follow-up to EDIT-06 |
 | FMT-14 | CMD-native subdirectories: list and map the files inside them | M; today only the top directory is read, so repair never frees blocks on such disks |
 | DISK-07 | Repair broken REL and GEOS files (rebuild side sectors, VLIR index) | L; DISK-04 can only remove them |
@@ -101,8 +104,8 @@ Changing disks and building archives.
 | EDIT-05 | Copy across panes with F5 | S | Done v1.0.9 | |
 | EDIT-06 | BASIC text → runnable PRG (V2, 7.0, Simons'), the reverse of VIEW-03/04 | L | Done v1.0.10 | core `sector64::tokenize`, `s64basic`, GUI BASIC editor; checked against petcat and the C64/C128 ROMs |
 | EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done v1.0.14 | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
-| EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Idea | both are skipped today |
-| EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-08 |
+| EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Done (unreleased, #89) | core `Disk::write_rel` (side sectors, and a super side sector on 1581/8250/CMD) and `copy_file_from`; GEOS files keep the info block and every VLIR record's blocks whole, onto a GEOS disk only (VICE's validate frees VLIR records on a disk that isn't GEOS); `c1541` reads REL copies as its own on all five disk kinds, `geosread` gets the same CVT; also fixed: `read_rel` found no records past a super side sector, and a new file in a freed first directory slot cut off the rest of the directory |
+| EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-16 |
 | EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done v1.0.15 | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
 | EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done v1.0.15 | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
 | EDIT-12 | Change a file's type (PRG/SEQ/USR/DEL) and a PRG's load address without the sector editor | S | Done v1.0.16 | core `Disk::set_type`, `Disk::set_load_address`, `diredit::parse_address`; GUI Edit > Type and Address… (disk or new archive, one undo step); `s64write type`/`address`; REL refused |
@@ -169,8 +172,8 @@ Checking and inspecting a disk's structure.
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Now:** pick from the inbox; quick wins are EDIT-12 (file type and load address), EDIT-13 (text in and out) and CLI-08 (`s64ls` for archives).
-2. **Next:** DISK-10 (health report), VIEW-13 (hex diff in Compare).
+1. **Now:** pick from the inbox; quick wins are EDIT-16 (add `.cvt` and `.R00` files) and DISK-10 (health report).
+2. **Next:** VIEW-13 (hex diff in Compare), FMT-14 (CMD subdirectories).
 
 ## Done by release
 

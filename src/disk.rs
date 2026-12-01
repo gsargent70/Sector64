@@ -726,11 +726,18 @@ impl Disk {
     /// The ordered data-block pointers a REL file's side sectors index.
     ///
     /// Each side sector lists up to 120 (track, sector) data-block pointers
-    /// from offset 16; a zero track byte terminates the list. The returned
+    /// from offset 16; a zero track byte terminates the list. A super side
+    /// sector in front is passed over. The returned
     /// pointers are capped at the disk's block count but are only verified when
     /// read.
     pub fn rel_data_blocks(&self, entry: &Entry) -> Result<Vec<(u8, u8)>> {
-        let side = self.side_sector_chain(entry)?;
+        let mut side = self.side_sector_chain(entry)?;
+        // A super side sector (1581, 8250, CMD) comes first: it lists the
+        // groups of side sectors and links to the first, so the chain goes
+        // on through every side sector after it.
+        if self.block(entry.side_track, entry.side_sector)?[2] == 0xFE {
+            side.remove(0);
+        }
         let mut blocks: Vec<(u8, u8)> = Vec::new();
         let max_blocks = self.geom.total_blocks() as usize;
         'outer: for &(t, s) in &side {
@@ -1004,12 +1011,12 @@ impl Disk {
     }
 
     /// Free data blocks available (every track except the directory track).
-    fn count_free_data_blocks(&self) -> usize {
+    pub(crate) fn count_free_data_blocks(&self) -> usize {
         self.total_free() as usize
     }
 
     /// Allocate the first free block off the directory track, marking it used.
-    fn allocate_data_block(&mut self) -> Result<(u8, u8)> {
+    pub(crate) fn allocate_data_block(&mut self) -> Result<(u8, u8)> {
         let dir = self.dir_track();
         for track in 1..=self.track_count {
             if track == dir {
@@ -1101,7 +1108,21 @@ impl Disk {
             blocks.push(self.allocate_data_block()?);
         }
 
-        // Write the data chain.
+        self.write_chain(&blocks, data)?;
+
+        // Write the directory entry.
+        let mut entry = [0u8; SLOT_SIZE - 2];
+        entry[0] = 0x80 | file_type.to_nibble();
+        (entry[1], entry[2]) = blocks[0];
+        entry[3..19].copy_from_slice(&petscii::encode_field(name, 16));
+        entry[28..30].copy_from_slice(&(n_blocks as u16).to_le_bytes());
+        self.write_slot((dt, ds, slot), &entry)
+    }
+
+    /// Write `data` into `blocks` as one chain: each block links to the
+    /// next, and the last says which of its bytes is the last used. There
+    /// must be `data.len().div_ceil(254).max(1)` blocks.
+    pub(crate) fn write_chain(&mut self, blocks: &[(u8, u8)], data: &[u8]) -> Result<()> {
         for (i, &(t, s)) in blocks.iter().enumerate() {
             let last = i + 1 == blocks.len();
             let next = if last { (0u8, 0xFFu8) } else { blocks[i + 1] };
@@ -1119,30 +1140,24 @@ impl Disk {
                 b[2..256].copy_from_slice(&data[start..start + 254]);
             }
         }
+        Ok(())
+    }
 
-        // Write the directory entry.
-        let (ft, fs) = blocks[0];
-        let name_bytes = petscii::encode_field(name, 16);
-        let type_byte = 0x80 | file_type.to_nibble();
-        let b = self.block_mut(dt, ds)?;
+    /// Fill directory slot `at` with an entry's 30 bytes (the slot past its
+    /// two link bytes, which are left alone).
+    pub(crate) fn write_slot(
+        &mut self,
+        (dt, ds, slot): (u8, u8, usize),
+        entry: &[u8; SLOT_SIZE - 2],
+    ) -> Result<()> {
         let o = slot * SLOT_SIZE;
-        b[o] = 0;
-        b[o + 1] = 0;
-        b[o + 2] = type_byte;
-        b[o + 3] = ft;
-        b[o + 4] = fs;
-        b[o + 5..o + 21].copy_from_slice(&name_bytes);
-        for x in &mut b[o + 21..o + 30] {
-            *x = 0;
-        }
-        b[o + 30] = n_blocks as u8;
-        b[o + 31] = (n_blocks >> 8) as u8;
+        self.block_mut(dt, ds)?[o + 2..o + SLOT_SIZE].copy_from_slice(entry);
         Ok(())
     }
 
     /// Locate the directory slot of the first used entry matching `name`
     /// (case-insensitive), as (track, sector, slot).
-    fn entry_location(&self, name: &str) -> Result<Option<(u8, u8, usize)>> {
+    pub(crate) fn entry_location(&self, name: &str) -> Result<Option<(u8, u8, usize)>> {
         let target = name.to_ascii_uppercase();
         let (mut track, mut sector) = (self.dir_track(), self.dir_first());
         let mut visited: Vec<(u8, u8)> = Vec::new();
@@ -1223,21 +1238,15 @@ impl Disk {
     /// Copy the file `entry` from the disk `src` onto this one, with the same
     /// name (byte for byte), type and lock flag. The copy is written closed.
     ///
-    /// Refuses ([`Error::CannotCopy`]) REL files, whose side sectors depend on
-    /// the disk, and GEOS files on a GEOS disk (an info block, or VLIR
-    /// records), which a byte copy would break. Refuses
+    /// A REL file gets side sectors of its own, built for this disk (see
+    /// [`Disk::write_rel`]). A GEOS file keeps its info block and, for VLIR,
+    /// every record, but only onto a GEOS disk ([`Error::CannotCopy`]
+    /// otherwise: a disk that isn't GEOS doesn't know a VLIR file's records
+    /// are in use, and validating it frees them). Refuses
     /// ([`Error::FileExists`]) a name already on this disk, and
     /// ([`Error::DiskFull`]) a file that doesn't fit; either way this disk is
     /// left unchanged.
     pub fn copy_file_from(&mut self, src: &Disk, entry: &Entry) -> Result<()> {
-        if entry.file_type == FileType::Rel {
-            return Err(Error::CannotCopy("REL files"));
-        }
-        if (src.is_geos() && (entry.side_track != 0 || entry.rel_record_len != 0))
-            || src.is_vlir(entry)
-        {
-            return Err(Error::CannotCopy("GEOS files"));
-        }
         // Directory art copies as directory art, at the end; its name can
         // repeat, as separators' names do.
         if src.is_placeholder(entry) {
@@ -1248,8 +1257,17 @@ impl Disk {
         if self.entry_location(&entry.name)?.is_some() {
             return Err(Error::FileExists);
         }
-        let data = src.read_entry(entry)?;
-        self.write_file(&entry.name, entry.file_type, &data)?;
+        if src.is_geos_file(entry) {
+            // Its own entry, raw name and lock flag included, comes along.
+            return self.copy_geos_from(src, entry);
+        }
+        if entry.file_type == FileType::Rel {
+            let rel = src.read_rel(entry)?;
+            self.write_rel(&entry.name, rel.record_len, &rel.records.concat())?;
+        } else {
+            let data = src.read_entry(entry)?;
+            self.write_file(&entry.name, entry.file_type, &data)?;
+        }
         // Keep the exact name bytes (the text form may not round-trip) and
         // the lock flag.
         let (dt, ds, slot) = self
@@ -1875,7 +1893,22 @@ mod tests {
     }
 
     #[test]
-    fn copy_file_from_refuses_rel_geos_and_overfull_copies() {
+    fn a_file_in_a_freed_first_slot_keeps_the_directory_chain() {
+        // Nine files take a second directory block; the first slot of the
+        // first block holds that block's link, which a new file there keeps.
+        let mut d = Disk::format("dir", "01");
+        for i in 0..9 {
+            d.write_file(&format!("F{i}"), FileType::Prg, b"x").unwrap();
+        }
+        d.scratch("F0").unwrap();
+        d.write_file("NEW", FileType::Prg, b"y").unwrap();
+        let names: Vec<String> = d.directory().unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(names.len(), 9, "{names:?}");
+        assert_eq!(names[0], "NEW");
+    }
+
+    #[test]
+    fn copy_file_from_refuses_broken_rel_geos_and_overfull_copies() {
         let mut src = Disk::format_d81("source", "s1");
         src.write_file("REL", FileType::Prg, b"x").unwrap();
         src.write_file("BIG", FileType::Prg, &vec![1u8; 254 * 700])
@@ -1884,9 +1917,11 @@ mod tests {
         let mut dst = Disk::format("target", "t1");
         let before = dst.as_bytes().to_vec();
         let entries = src.directory().unwrap();
+        // A REL entry with no record length or side sectors has no records
+        // to copy.
         assert!(matches!(
             dst.copy_file_from(&src, &entries[0]),
-            Err(Error::CannotCopy("REL files"))
+            Err(Error::InvalidRecordLength)
         ));
         assert!(matches!(
             dst.copy_file_from(&src, &entries[1]),
@@ -1894,8 +1929,8 @@ mod tests {
         ));
         assert_eq!(dst.as_bytes(), &before[..]);
 
-        // On a GEOS disk, a file with an info block is a GEOS file; a plain
-        // PRG next to it still copies.
+        // On a GEOS disk, a file with an info block is a GEOS file, which
+        // only goes onto a GEOS disk; a plain PRG next to it still copies.
         let mut geos = Disk::format("geos", "g1");
         geos.block_mut(18, 0).unwrap()[0xAD..0xAD + 11].copy_from_slice(b"GEOS format");
         geos.write_file("DESKTOP", FileType::Usr, b"geos").unwrap();
@@ -1905,7 +1940,7 @@ mod tests {
         let entries = geos.directory().unwrap();
         assert!(matches!(
             dst.copy_file_from(&geos, &entries[0]),
-            Err(Error::CannotCopy("GEOS files"))
+            Err(Error::CannotCopy("GEOS files onto a disk that isn't GEOS"))
         ));
         dst.copy_file_from(&geos, &entries[1]).unwrap();
         assert_eq!(dst.directory().unwrap()[0].name, "PLAIN");
