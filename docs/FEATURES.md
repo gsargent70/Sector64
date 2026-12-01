@@ -31,6 +31,7 @@ the core plus one front end.
 | EDIT-16 | Add `.cvt` and `.R00` files to a disk as GEOS and REL files | S; the core can write both since EDIT-08; `.cvt` is what extracting a VLIR file gives |
 | FMT-20 | Convert a GEOS disk to a GEOS disk (keep the GEOS header, so its GEOS files come along) | S; follow-up to EDIT-08, which needs a GEOS disk to copy them onto |
 | EDIT-17 | REL and GEOS files into archives: LNX records a REL file's record length, and a GEOS file can go as its CVT | S |
+| TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M; a launcher only, as Run in VICE is for VICE: find the tools on PATH, save the disk to a temp image, run the tool, show its output and progress; never copy or link their code (OpenCBM and nibtools are GPL); confirm before writing, since it overwrites the real disk |
 | EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M; follow-up to EDIT-06 |
 | FMT-14 | CMD-native subdirectories: list and map the files inside them | M; today only the top directory is read, so repair never frees blocks on such disks |
 | DISK-07 | Repair broken REL and GEOS files (rebuild side sectors, VLIR index) | L; DISK-04 can only remove them |
