@@ -390,7 +390,7 @@ fn bash_completion(sec: &Section) -> String {
             Value::File => {
                 words.push(o.name.clone());
                 prev_cases.push_str(&format!(
-                    "        {})\n            mapfile -t COMPREPLY < <(compgen -f -- \"$cur\")\n            return\n            ;;\n",
+                    "        {})\n            local IFS=$'\\n'; COMPREPLY=($(compgen -f -- \"$cur\"))\n            return\n            ;;\n",
                     o.name
                 ));
             }
@@ -409,6 +409,9 @@ fn bash_completion(sec: &Section) -> String {
         "# bash completion for {}. {HEADER}\n\n_{f}() {{\n",
         sec.tool
     );
+    // Bash 3.2 (macOS's own) has no mapfile, so the replies are split into
+    // an array; for file names IFS is a newline first, so a name with
+    // spaces stays one word.
     out.push_str("    local cur=${COMP_WORDS[COMP_CWORD]}\n");
     if !prev_cases.is_empty() {
         out.push_str("    local prev=${COMP_WORDS[COMP_CWORD-1]}\n    case $prev in\n");
@@ -417,15 +420,15 @@ fn bash_completion(sec: &Section) -> String {
     }
     if !subs.is_empty() {
         out.push_str(&format!(
-            "    if [[ $COMP_CWORD -eq 1 ]]; then\n        mapfile -t COMPREPLY < <(compgen -W \"{} -h --help -V --version\" -- \"$cur\")\n        return\n    fi\n",
+            "    if [[ $COMP_CWORD -eq 1 ]]; then\n        COMPREPLY=($(compgen -W \"{} -h --help -V --version\" -- \"$cur\"))\n        return\n    fi\n",
             subs.join(" ")
         ));
     }
     out.push_str(&format!(
-        "    if [[ $cur == -* ]]; then\n        mapfile -t COMPREPLY < <(compgen -W \"{}\" -- \"$cur\")\n        return\n    fi\n",
+        "    if [[ $cur == -* ]]; then\n        COMPREPLY=($(compgen -W \"{}\" -- \"$cur\"))\n        return\n    fi\n",
         words.join(" ")
     ));
-    out.push_str("    mapfile -t COMPREPLY < <(compgen -f -- \"$cur\")\n}\n");
+    out.push_str("    local IFS=$'\\n'; COMPREPLY=($(compgen -f -- \"$cur\"))\n}\n");
     out.push_str(&format!(
         "complete -o filenames -o bashdefault -F _{f} {}\n",
         sec.tool
@@ -678,13 +681,19 @@ fn groff_reads_the_man_pages_cleanly() {
 }
 
 /// `bash` loads each completion and it completes: options after a dash,
-/// subcommands first, and a value word left alone.
+/// subcommands first, and a value word left alone. They keep to bash 3.2,
+/// which macOS has.
 #[test]
 fn bash_completions_complete() {
     let (secs, _) = sections(&read_cli_md());
     let mut script = String::new();
     for s in &secs {
-        script.push_str(&bash_completion(s));
+        let c = bash_completion(s);
+        // macOS's own bash is 3.2: nothing from bash 4.
+        for newer in ["mapfile", "readarray", "declare -A", ",,}", "^^}"] {
+            assert!(!c.contains(newer), "{}: {newer} needs bash 4", s.tool);
+        }
+        script.push_str(&c);
     }
     script.push_str(
         r#"

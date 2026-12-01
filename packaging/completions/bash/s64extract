@@ -3,9 +3,9 @@
 _s64extract() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if [[ $cur == -* ]]; then
-        mapfile -t COMPREPLY < <(compgen -W "--list --list=v2 --list=7.0 --list=simons --text -h --help -V --version" -- "$cur")
+        COMPREPLY=($(compgen -W "--list --list=v2 --list=7.0 --list=simons --text -h --help -V --version" -- "$cur"))
         return
     fi
-    mapfile -t COMPREPLY < <(compgen -f -- "$cur")
+    local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))
 }
 complete -o filenames -o bashdefault -F _s64extract s64extract

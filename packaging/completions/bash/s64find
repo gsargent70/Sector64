@@ -9,9 +9,9 @@ _s64find() {
             ;;
     esac
     if [[ $cur == -* ]]; then
-        mapfile -t COMPREPLY < <(compgen -W "--hex -l --max --json -h --help -V --version" -- "$cur")
+        COMPREPLY=($(compgen -W "--hex -l --max --json -h --help -V --version" -- "$cur"))
         return
     fi
-    mapfile -t COMPREPLY < <(compgen -f -- "$cur")
+    local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))
 }
 complete -o filenames -o bashdefault -F _s64find s64find
