@@ -771,9 +771,9 @@ disk you can open, G64 and D2M included:
     Lost blocks      marked used, but no file has them
     Interleave       how far apart each file's blocks are,
                      next to the drive's own spacing (10 on a
-                     1541). Sector64 writes a file's blocks
-                     one after another, so its own files show
-                     here.
+                     1541). Sector64 lays out the files it
+                     writes as the drive does; files from
+                     version 1.0.18 and before show here.
     DOS type         the header's, next to the drive's own
     Block counts     files longer or shorter than the
                      directory says

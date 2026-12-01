@@ -15,6 +15,15 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### EDIT-18: new files laid out as the drive lays them out (#97)
+
+- [ ] On a real 1541 (or VICE with true drive emulation and no fast
+      loader), load a big program that Sector64 copied onto a fresh disk,
+      and the same program saved by the C64 itself. They should take about
+      as long. A copy made with v1.0.18 or earlier loads noticeably slower.
+- [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
+      a 1581 (or in VICE), if you have one.
+
 ### EDIT-08: REL and GEOS files copy between disks (#89, v1.0.18)
 
 - [ ] Copy a REL file (a database or address book from a real disk) to
@@ -86,8 +95,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] If you have a 1541 and a ZoomFloppy or XUM1541: write a disk
       Sector64 made, with files written and directory edits (rename,
       reorder, a separator), using OpenCBM's `d64copy`. LOAD"$",8 and load
-      a program on a real C64. (Sector64 writes interleave 1 until EDIT-18,
-      so expect slow loads.) This is also groundwork for TOOL-03.
+      a program on a real C64. This is also groundwork for TOOL-03.
 
 ### macOS (APP-09)
 

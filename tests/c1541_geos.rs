@@ -172,10 +172,6 @@ fn geos_files_copy_whole_between_geos_disks() {
         std::fs::write(&ours, to.as_bytes()).unwrap();
         let c = to.find_entry(name).unwrap().unwrap();
         assert_eq!(c.blocks, e.blocks, "{name}");
-        assert_ne!(
-            (c.first_track, c.first_sector),
-            (e.first_track, e.first_sector)
-        );
 
         let (a, b) = (dir.join(format!("a{i}.cvt")), dir.join(format!("b{i}.cvt")));
         c1541(&[theirs_s, "-geosread", ask, a.to_str().unwrap()]);

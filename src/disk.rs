@@ -315,6 +315,7 @@ impl Disk {
             b[3] = !b'D'; // one's-complement verification byte (0xBB)
             b[4] = id_bytes[0];
             b[5] = id_bytes[1];
+            b[6] = 0xC0; // I/O byte: verify writes, check header CRCs (the 1581's default)
             for track in lo..=hi {
                 let e = 0x10 + (track - lo) as usize * 6;
                 b[e] = 40; // all 40 sectors free
@@ -907,7 +908,7 @@ impl Disk {
     }
 
     /// Whether (track, sector) is currently free in the BAM.
-    fn bam_is_free(&self, track: u8, sector: u8) -> bool {
+    pub(crate) fn bam_is_free(&self, track: u8, sector: u8) -> bool {
         match self.bam_cell(track) {
             Some((_, bitmap, _)) => {
                 let byte = self.data[bitmap + (sector / 8) as usize];
@@ -1031,39 +1032,6 @@ impl Disk {
         self.total_free() as usize
     }
 
-    /// Allocate the first free block off the directory track, marking it used.
-    pub(crate) fn allocate_data_block(&mut self) -> Result<(u8, u8)> {
-        let dir = self.dir_track();
-        for track in 1..=self.track_count {
-            if track == dir {
-                continue;
-            }
-            let spt = self.geom.sector_count(track).unwrap_or(0);
-            for s in 0..spt {
-                let sector = s as u8;
-                if self.bam_is_free(track, sector) {
-                    self.bam_set(track, sector, true);
-                    return Ok((track, sector));
-                }
-            }
-        }
-        Err(Error::DiskFull)
-    }
-
-    /// Allocate a free sector on the directory track for a new directory block.
-    fn allocate_dir_block(&mut self) -> Result<(u8, u8)> {
-        let dir = self.dir_track();
-        let spt = self.geom.sector_count(dir).unwrap_or(0);
-        for s in 0..spt {
-            let sector = s as u8;
-            if self.bam_is_free(dir, sector) {
-                self.bam_set(dir, sector, true);
-                return Ok((dir, sector));
-            }
-        }
-        Err(Error::DirectoryFull)
-    }
-
     /// Find a free directory slot, extending the directory chain with a new
     /// sector if every existing one is full. Returns (track, sector, slot).
     pub(crate) fn find_dir_slot(&mut self) -> Result<(u8, u8, usize)> {
@@ -1085,7 +1053,7 @@ impl Disk {
             }
             if next_track == 0 {
                 // Extend: allocate a new directory sector and link to it.
-                let (nt, ns) = self.allocate_dir_block()?;
+                let (nt, ns) = self.allocate_dir_block(sector)?;
                 {
                     let b = self.block_mut(track, sector)?;
                     b[0] = nt;
@@ -1118,11 +1086,9 @@ impl Disk {
         // Reserve the directory slot first (may consume a directory-track block).
         let (dt, ds, slot) = self.find_dir_slot()?;
 
-        // Allocate the data blocks (guaranteed by the check above).
-        let mut blocks = Vec::with_capacity(n_blocks);
-        for _ in 0..n_blocks {
-            blocks.push(self.allocate_data_block()?);
-        }
+        // Allocate the data blocks (guaranteed by the check above), as
+        // the drive lays them out.
+        let blocks = self.allocate_chain(n_blocks)?;
 
         self.write_chain(&blocks, data)?;
 

@@ -103,7 +103,7 @@ Changing disks and building archives.
 | EDIT-17 | REL and GEOS files into archives: LNX records a REL file's record length, and a GEOS file can go as its CVT | S | Planned |  |
 | EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M | Planned | follow-up to EDIT-06 |
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M | Planned |  |
-| EDIT-18 | Write new files with the drive's own interleave (10 on a 1541, as CBM DOS lays them out), not one block after another | S | Planned | Sector64 writes interleave 1, slow to load on a real 1541; DISK-10's report flags it; do with DISK-11 and before TOOL-03 |
+| EDIT-18 | Write new files with the drive's own interleave (10 on a 1541, as CBM DOS lays them out), not one block after another | S | Done (unreleased, #97) | core `src/alloc.rs`: first block on the track nearest the directory, then the drive's interleave (10 on a 1541, 6 on a 1571 and 8050, 5 on an 8250, 1 on a 1581 and CMD native), directory blocks 3 apart; every writer uses it (new files, copies, REL, GEOS); `tests/c1541_alloc.rs` writes and scratches the same files as `c1541` on every disk kind and gets the same image byte for byte; also: new D81s get the 1581's I/O byte `$C0` in their BAM blocks, as `c1541` writes it |
 
 ## 4. Disk tools (DISK)
 
@@ -121,7 +121,7 @@ Checking and inspecting a disk's structure.
 | DISK-06 | Compare window: "Copy missing files" button that copies everything that's only on one side across | S | Done v1.0.10 | either direction; follow-up to DISK-03 |
 | DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S | Done v1.0.18 | core `Disk::health` (`src/health.rs`), `Disk::error_table`; CLI `s64val --health [--json]`; GUI Tools > Disk Health…; a G64 now gets an error table from the sectors that don't decode (`g64::to_d64_with_errors`), matching `c1541 -bread` block by block, and a sector a track holds twice reads as its first copy, as in VICE |
 | DISK-07 | Repair broken REL and GEOS files (rebuild side sectors, VLIR index) | L | Planned | DISK-04 can only remove them |
-| DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S | Planned | mostly a same-format FMT-13 conversion; Sector64 itself writes interleave 1, which DISK-10's report shows |
+| DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S | Planned | mostly a same-format FMT-13 conversion; since EDIT-18 new files get the drive's interleave, so this fixes disks other tools (or older Sector64) wrote |
 | DISK-12 | Health report: a sector a G64 track holds twice (copy protection), and tracks past 35 in a G64 | S | Planned | follow-up to DISK-10; needs the decoder to keep what it saw |
 
 ## 5. Working with other tools (TOOL)

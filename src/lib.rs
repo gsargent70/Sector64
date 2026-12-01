@@ -19,6 +19,7 @@
 //! ```
 #![forbid(unsafe_code)]
 
+mod alloc;
 pub mod arc;
 pub mod basic;
 pub mod bootmenu;

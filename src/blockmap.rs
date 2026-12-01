@@ -462,8 +462,9 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines[0], "       0         1         2");
         assert_eq!(lines[1], "  trk  012345678901234567890");
-        // This crate's write_file fills from track 1.
-        assert_eq!(lines[2], format!("    1  AAAB{}", ".".repeat(17)));
+        // Each file starts next to the directory, its blocks ten sectors
+        // apart, as a 1541 lays them out.
+        assert_eq!(lines[18], "   17  AB........A.........A");
         // Track 18: header/BAM and the first directory block, then free.
         assert_eq!(lines[19], format!("   18  =={}", ".".repeat(17)));
         // Track 25 has 18 sectors, so its line is shorter.
@@ -546,8 +547,11 @@ mod tests {
         let mut disk = Disk::format("broken", "01");
         disk.write_file("A", FileType::Prg, &[1u8; 600]).unwrap();
         disk.write_file("B", FileType::Prg, &[2u8; 600]).unwrap();
-        let map = disk.block_map();
-        let (a, b) = (map.blocks_of(0), map.blocks_of(1));
+        let chain = |d: &Disk, name: &str| {
+            let e = d.find_entry(name).unwrap().unwrap();
+            d.file_block_chain(e.first_track, e.first_sector).unwrap()
+        };
+        let (a, b) = (chain(&disk, "A"), chain(&disk, "B"));
         // Point A's first block at B's second: they now share B's tail.
         let blk = disk.block_mut(a[0].0, a[0].1).unwrap();
         blk[0] = b[1].0;

@@ -533,6 +533,17 @@ mod tests {
         d.block_mut(38, 3).unwrap()[..4].copy_from_slice(b"KEY!");
         d.block_mut(18, 0).unwrap()[0xA5..0xA7].copy_from_slice(b"4A");
         d.write_file("LOADER", FileType::Prg, &[9; 600]).unwrap();
+        // Re-laid one block after another, as some fast loaders want it.
+        let e = d.find_entry("LOADER").unwrap().unwrap();
+        for (t, s) in d.file_block_chain(e.first_track, e.first_sector).unwrap() {
+            d.bam_set(t, s, false);
+        }
+        let tight = [(17, 0), (17, 1), (17, 2)];
+        for (i, &(t, s)) in tight.iter().enumerate() {
+            d.bam_set(t, s, true);
+            let b = d.block_mut(t, s).unwrap();
+            (b[0], b[1]) = tight.get(i + 1).copied().unwrap_or((0, 0xFF));
+        }
         // A block the BAM marks used but no file has.
         d.write_file("GONE", FileType::Prg, b"x").unwrap();
         d.block_mut(18, 1).unwrap()[32 + 2] = 0; // its slot, without freeing it
@@ -543,7 +554,6 @@ mod tests {
             find(&r, "DOS type").summary,
             "\"4A\", not the drive's \"2A\""
         );
-        // Sector64 writes a file's blocks one after another.
         assert_eq!(find(&r, "Interleave").details, ["\"LOADER\": 1"]);
         assert_eq!(r.protection.len(), 3, "{:?}", r.protection);
     }

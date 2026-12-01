@@ -179,27 +179,32 @@ impl Disk {
         }
         let at = self.find_dir_slot()?;
 
-        let info_at = self.allocate_data_block()?;
-        let alloc_chain = |d: &mut Disk, data: &[u8]| -> Result<(u8, u8)> {
-            let chain = (0..blocks_for(data))
-                .map(|_| d.allocate_data_block())
-                .collect::<Result<Vec<_>>>()?;
-            d.write_chain(&chain, data)?;
-            Ok(chain[0])
+        // Every block follows the one before, in the drive's own layout.
+        let info_at = self.allocate_data_block(None)?;
+        let mut prev = info_at;
+        let mut follow = |d: &mut Disk, n: usize| -> Result<Vec<(u8, u8)>> {
+            let mut chain = Vec::with_capacity(n);
+            for _ in 0..n {
+                prev = d.allocate_data_block(Some(prev))?;
+                chain.push(prev);
+            }
+            Ok(chain)
         };
         let first = match body {
-            GeosBody::Sequential(data) => alloc_chain(self, data)?,
+            GeosBody::Sequential(data) => {
+                let chain = follow(self, blocks_for(data))?;
+                self.write_chain(&chain, data)?;
+                chain[0]
+            }
             GeosBody::Vlir(records) => {
-                let index_at = self.allocate_data_block()?;
+                let index_at = follow(self, 1)?[0];
                 let mut index = [0u8; 256];
                 index[1] = 0xFF;
                 for (i, r) in records.iter().enumerate() {
                     (index[2 + 2 * i], index[3 + 2 * i]) = match r {
                         VlirSlot::NoRecord(s) => (0, *s),
                         VlirSlot::Record { data, last } => {
-                            let chain = (0..data.len() / BLOCK)
-                                .map(|_| self.allocate_data_block())
-                                .collect::<Result<Vec<_>>>()?;
+                            let chain = follow(self, data.len() / BLOCK)?;
                             for (j, (&(t, s), bytes)) in
                                 chain.iter().zip(data.chunks_exact(BLOCK)).enumerate()
                             {

@@ -95,6 +95,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - `tests/c1541_rel.rs` copies REL files `c1541` writes onto every disk
   kind and checks `c1541` reads them back record for record (`-read
   "name,l"`; a record length of 1 confuses its `-write "name,l,N"`)
+- `tests/c1541_alloc.rs` writes and scratches the same random files
+  with `c1541` and with Sector64 on every disk kind and compares the
+  images byte for byte (EDIT-18: `src/alloc.rs` lays blocks out as the
+  drive does). Only the slack after a file's last byte is masked: `c1541`
+  leaves old bytes there, Sector64 writes zeros. Crossing to the other
+  side of the directory, the count restarts at sector 0.
 - `tests/c1541_geos.rs` checks GEOS VLIR files read whole
   (`Disk::read_whole`, `src/vlir.rs`) against `c1541 geoswrite` +
   `geosread`, byte for byte, using the samples' CVTs. c1541 turns typed

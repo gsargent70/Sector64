@@ -64,17 +64,20 @@ impl Disk {
 
         // Each side sector, then the data blocks it points at, as a drive
         // fills a REL file.
-        let super_block = if has_super {
-            Some(self.allocate_data_block()?)
-        } else {
-            None
+        // Each block follows the one before, in the drive's own layout.
+        let mut prev = None;
+        let mut next = |d: &mut Disk| -> Result<(u8, u8)> {
+            let at = d.allocate_data_block(prev)?;
+            prev = Some(at);
+            Ok(at)
         };
+        let super_block = if has_super { Some(next(self)?) } else { None };
         let mut side = Vec::with_capacity(sides);
         let mut blocks = Vec::with_capacity(n);
         for i in 0..sides {
-            side.push(self.allocate_data_block()?);
+            side.push(next(self)?);
             for _ in 0..POINTERS.min(n - i * POINTERS) {
-                blocks.push(self.allocate_data_block()?);
+                blocks.push(next(self)?);
             }
         }
         self.write_chain(&blocks, data)?;
