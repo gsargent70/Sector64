@@ -833,6 +833,57 @@ pub(crate) fn validation_ui(
     });
 }
 
+/// The Disk Health window: each check, coloured by how it came out, with
+/// what it found, then the signs of copy protection.
+pub(crate) fn health_ui(
+    ui: &mut egui::Ui,
+    report: &sector64::health::HealthReport,
+    close: &mut bool,
+) {
+    use sector64::health::Level;
+    // The verdict first, then each check.
+    if report.protection.is_empty() {
+        ui.label(egui::RichText::new("No signs of copy protection.").color(c64::OK));
+    } else {
+        ui.label(
+            egui::RichText::new("SIGNS OF COPY PROTECTION")
+                .color(c64::ACCENT)
+                .strong(),
+        );
+        for p in &report.protection {
+            ui.indent(p.as_str(), |ui| ui.label(format!("• {p}")));
+        }
+        ui.label(
+            egui::RichText::new("Signs, not proof: damage can look the same.").color(c64::TEXT_DIM),
+        );
+    }
+    ui.separator();
+    egui::ScrollArea::vertical()
+        .id_salt("health_scroll")
+        .max_height(380.0)
+        .show(ui, |ui| {
+            for c in &report.checks {
+                let (mark, col) = match c.level {
+                    Level::Good => ("✓", c64::OK),
+                    Level::Note => ("•", c64::TEXT),
+                    Level::Warning => ("⚠", c64::WARN),
+                };
+                ui.label(
+                    egui::RichText::new(format!("{mark} {}: {}", c.title, c.summary)).color(col),
+                );
+                ui.indent(c.title, |ui| {
+                    for d in &c.details {
+                        ui.label(egui::RichText::new(d).monospace().color(c64::TEXT_DIM));
+                    }
+                });
+            }
+        });
+    ui.add_space(6.0);
+    if ui.button("Close").clicked() {
+        *close = true;
+    }
+}
+
 /// What a fix does, and what to think about before making it.
 pub(crate) fn fix_tip(fix: &Fix) -> &'static str {
     match fix {

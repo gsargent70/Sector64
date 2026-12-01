@@ -106,6 +106,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `c1541 -validate` keeps a VLIR file's records only on a disk whose
   header says GEOS, and frees them elsewhere, which is why GEOS files
   copy only onto GEOS disks.
+- `tests/c1541_g64.rs` reads every block of the sample G64s with
+  `c1541 -bread` (one call per block: c1541 stops at the first failure)
+  and checks our error table says read exactly where it can, with the same
+  bytes. The Epyx sample's track 13 holds sector 3 twice; the first copy
+  counts.
 - `tests/c1541_d80.rs` checks D80/D82 (CBM 8050/8250) against `c1541`:
   a blank disk byte for byte, files both ways, and `c1541 -validate`
   leaving our BAM as it is. `c1541` no longer reads X64 files, so the X64

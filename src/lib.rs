@@ -36,6 +36,7 @@ pub mod error;
 pub mod g64;
 pub mod geometry;
 pub mod gfx;
+pub mod health;
 pub mod inflate;
 pub mod lha;
 pub mod listing;

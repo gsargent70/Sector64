@@ -13,7 +13,10 @@
 //! a 174848-byte D64 image. Sectors it cannot find or validate (including
 //! deliberately corrupt protection tracks) are left as zero — a normal disk's
 //! directory and files decode cleanly, which [`crate::Disk::load`] then reads
-//! with the ordinary sector-level machinery.
+//! with the ordinary sector-level machinery. [`to_d64_with_errors`] also says
+//! why each sector that didn't decode didn't, as the one-byte-per-block
+//! error table a D64 can carry (`$01` for no error, `$02` for error 20 and
+//! so on), which `Disk::load` keeps when there's an error in it.
 //!
 //! Every access into the image is bounds-checked and the track scan always
 //! makes progress, so no malformed input can panic or loop forever.
@@ -99,12 +102,46 @@ impl<'a> Bits<'a> {
     }
 }
 
+/// Error-table codes, as a D64's error table holds them.
+const OK: u8 = 0x01;
+/// 20: no header block for the sector.
+const NO_HEADER: u8 = 0x02;
+/// 21: no sync mark on the track (or the track isn't in the image).
+const NO_SYNC: u8 = 0x03;
+/// 22: a header, but no data block after it.
+const NO_DATA: u8 = 0x04;
+/// 23: a data block whose checksum is wrong.
+const DATA_CHECKSUM: u8 = 0x05;
+/// 27: a header for the sector whose checksum is wrong.
+const HEADER_CHECKSUM: u8 = 0x09;
+
+/// How good a sector's outcome is, to keep the best of several tries (a
+/// track can hold a sector twice).
+fn rank(code: u8) -> u8 {
+    match code {
+        OK => 5,
+        DATA_CHECKSUM => 4,
+        NO_DATA => 3,
+        HEADER_CHECKSUM => 2,
+        NO_HEADER => 1,
+        _ => 0,
+    }
+}
+
 /// Decode a G64 image into a 35-track D64 (174848 bytes).
 ///
 /// Only version-0 1541 images are handled. Tracks and sectors that cannot be
 /// found and checksum-validated are left zero rather than reported as errors,
 /// so a protected disk still yields everything readable on it.
 pub fn to_d64(bytes: &[u8]) -> Result<Vec<u8>> {
+    to_d64_with_errors(bytes).map(|(d64, _)| d64)
+}
+
+/// [`to_d64`], and the D64 error table for it: a byte per block, in the
+/// image's block order, `$01` where the sector decoded, else the code for
+/// why not (`$02` no header, error 20; `$03` no sync, 21; `$04` no data
+/// block, 22; `$05` data checksum, 23; `$09` header checksum, 27).
+pub fn to_d64_with_errors(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
     if bytes.len() < 12 || &bytes[..8] != MAGIC {
         return Err(Error::InvalidContainer);
     }
@@ -117,6 +154,7 @@ pub fn to_d64(bytes: &[u8]) -> Result<Vec<u8>> {
     let stride = if num_entries > 42 { 2 } else { 1 };
 
     let mut d64 = vec![0u8; geometry::total_blocks(D64_TRACKS) as usize * SECTOR];
+    let mut errors = vec![NO_SYNC; geometry::total_blocks(D64_TRACKS) as usize];
 
     for t in 1..=D64_TRACKS {
         let entry = (t as usize - 1) * stride;
@@ -139,21 +177,37 @@ pub fn to_d64(bytes: &[u8]) -> Result<Vec<u8>> {
             continue;
         };
         if track.len() >= 2 {
-            decode_track(track, t, &mut d64);
+            decode_track(track, t, &mut d64, &mut errors);
         }
     }
-    Ok(d64)
+    Ok((d64, errors))
 }
 
 /// Scan one track's GCR bitstream, decoding each `header, data` sector pair into
 /// `d64`.
-fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8]) {
+fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8], errors: &mut [u8]) {
     let bits = Bits::new(gcr);
     let n = bits.nbits;
     let spt = match geometry::sectors_per_track(track, D64_TRACKS) {
         Some(s) => s,
         None => return,
     };
+    // The track's sectors in the error table.
+    let Some(first) = geometry::ts_to_offset(track, 0, D64_TRACKS)
+        .ok()
+        .map(|o| o / SECTOR)
+    else {
+        return;
+    };
+    // Keep the best outcome for a sector.
+    let note = |errors: &mut [u8], sec: u8, code: u8| {
+        if let Some(e) = errors.get_mut(first + usize::from(sec)) {
+            if rank(code) > rank(*e) {
+                *e = code;
+            }
+        }
+    };
+    let mut synced = false;
 
     // The sector a data block belongs to is announced by the header that
     // immediately precedes it.
@@ -175,6 +229,14 @@ fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8]) {
         if run < SYNC_BITS {
             continue;
         }
+        if !synced {
+            // A sync mark: every sector is at least missing its header now,
+            // not its sync.
+            synced = true;
+            for sec in 0..spt {
+                note(errors, sec, NO_HEADER);
+            }
+        }
 
         // Peek the block id by decoding its first GCR byte.
         let Some((head, _)) = bits.gcr_bytes(block_start, 1) else {
@@ -185,8 +247,12 @@ fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8]) {
                 if let Some((blk, _)) = bits.gcr_bytes(block_start, 8) {
                     let (csum, sec, trk, id2, id1) = (blk[1], blk[2], blk[3], blk[4], blk[5]);
                     pending = if (sec ^ trk ^ id2 ^ id1) == csum && trk == track && sec < spt {
+                        note(errors, sec, NO_DATA);
                         Some(sec)
                     } else {
+                        if trk == track && sec < spt {
+                            note(errors, sec, HEADER_CHECKSUM);
+                        }
                         None
                     };
                 }
@@ -199,12 +265,19 @@ fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8]) {
                         for &b in &blk[1..257] {
                             cs ^= b;
                         }
-                        if cs == blk[257] {
+                        // A track can hold a sector twice, with different
+                        // data (a copy protection trick): the first one
+                        // from the start of the track counts, as in VICE.
+                        let first_copy = errors.get(first + usize::from(sec)) != Some(&OK);
+                        if cs == blk[257] && first_copy {
                             if let Ok(o) = geometry::ts_to_offset(track, sec, D64_TRACKS) {
                                 if let Some(dst) = d64.get_mut(o..o + SECTOR) {
                                     dst.copy_from_slice(&blk[1..257]);
+                                    note(errors, sec, OK);
                                 }
                             }
+                        } else if cs != blk[257] {
+                            note(errors, sec, DATA_CHECKSUM);
                         }
                     }
                 }
@@ -240,9 +313,12 @@ mod tests {
         b.push(84); // entries
         b.extend_from_slice(&[0xf8, 0x1e]); // max track size
         b.extend_from_slice(&vec![0u8; 84 * 4 * 2]); // offset + speed tables
-        let d64 = to_d64(&b).unwrap();
+        let (d64, errors) = to_d64_with_errors(&b).unwrap();
         assert_eq!(d64.len(), 174848);
         assert!(d64.iter().all(|&x| x == 0));
+        // No track, so no sync mark anywhere: error 21 on every block.
+        assert_eq!(errors.len(), 683);
+        assert!(errors.iter().all(|&e| e == NO_SYNC));
     }
 
     #[test]

@@ -268,6 +268,8 @@ struct App {
     repair: RepairPlan,
     // whether the validation window is showing
     show_validation: bool,
+    /// The Disk Health window's report, while it's open.
+    health: Option<sector64::health::HealthReport>,
     /// The Undelete window is open, and the type it restores files as
     /// (0 PRG, 1 SEQ, 2 USR).
     show_undelete: bool,
@@ -372,6 +374,8 @@ enum Act {
     BasicSaveText,
     BasicAdd,
     Validate,
+    /// Tools > Disk Health: check the open disk and show the report.
+    Health,
     /// Validation window: apply the fixes that are ticked.
     Repair,
     NewArchive,

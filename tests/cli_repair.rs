@@ -180,3 +180,33 @@ fn a_g64_needs_somewhere_else_to_go() {
     let (code, _) = val(&["--repair", "--dry-run"], &p);
     assert!(matches!(code, Some(0 | 1)));
 }
+
+/// `--health`: a clean disk passes; read errors in the error table fail it,
+/// and the JSON says the same.
+#[test]
+fn health_reports_read_errors_and_exits_non_zero_for_them() {
+    let at = dir("health");
+    let clean = at.join("clean.d64");
+    std::fs::write(&clean, good().as_bytes()).unwrap();
+    let (code, text) = val(&["--health"], &clean);
+    assert_eq!(code, Some(0), "{text}");
+    assert!(text.starts_with("\"REPAIR\" R1\n"), "{text}");
+    assert!(text.contains("No signs of copy protection."), "{text}");
+
+    let mut bytes = good().as_bytes().to_vec();
+    let mut table = vec![1u8; 683];
+    table[682] = 0x05; // 35/16: error 23
+    bytes.extend_from_slice(&table);
+    let errors = at.join("errors.d64");
+    std::fs::write(&errors, &bytes).unwrap();
+    let (code, text) = val(&["--health"], &errors);
+    assert_eq!(code, Some(1), "{text}");
+    assert!(text.contains("track 35, sector 16: error 23, data checksum error (no file)"));
+    let (code, json) = val(&["--health", "--json"], &errors);
+    assert_eq!(code, Some(1));
+    assert!(json.contains("\"level\": \"warning\""), "{json}");
+    assert!(json.contains("\"copy_protection\": ["), "{json}");
+
+    let (code, text) = val(&["--health", "--map"], &clean);
+    assert_eq!(code, Some(2), "{text}");
+}

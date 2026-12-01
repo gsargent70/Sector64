@@ -11,6 +11,12 @@
 //! legend. The map carries on through damage; it exits non-zero only if a
 //! block is in conflict or a chain is broken.
 //!
+//! With `--health`, prints a health report instead: read errors from the
+//! image's error table (a G64's undecodable sectors count), data on tracks
+//! 36-40, lost blocks, interleave, the DOS type and block counts, then any
+//! signs of copy protection. Exits non-zero if a check warns (blocks that
+//! can't be read, or a broken structure).
+//!
 //! With `--repair`, lists what can be fixed and applies the fixes that are
 //! safe (the ones the GUI's Repair starts with ticked), writing the image
 //! back, or to `-o FILE`. `--all` applies every fix, including those that
@@ -25,10 +31,10 @@ use std::process::ExitCode;
 use sector64::Disk;
 
 const USAGE: &str =
-    "usage: s64val [--map | --json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>";
+    "usage: s64val [--map | --json] <image>\n       s64val --health [--json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>";
 
 fn main() -> ExitCode {
-    let (mut map, mut json) = (false, false);
+    let (mut map, mut json, mut health) = (false, false, false);
     let (mut repair, mut all, mut dry_run) = (false, false, false);
     let mut out: Option<std::ffi::OsString> = None;
     let mut path = None;
@@ -36,6 +42,7 @@ fn main() -> ExitCode {
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--map") => map = true,
+            Some("--health") => health = true,
             Some("--json") => json = true,
             Some("--repair") => repair = true,
             Some("--all") => all = true,
@@ -66,8 +73,8 @@ fn main() -> ExitCode {
         eprintln!("s64val: --map draws a picture; it has no JSON form\n{USAGE}");
         return ExitCode::from(2);
     }
-    if map && repair {
-        eprintln!("s64val: use --map or --repair, not both\n{USAGE}");
+    if [map, repair, health].iter().filter(|&&x| x).count() > 1 {
+        eprintln!("s64val: use one of --map, --health and --repair\n{USAGE}");
         return ExitCode::from(2);
     }
     if !repair && (all || dry_run || out.is_some()) {
@@ -95,6 +102,9 @@ fn main() -> ExitCode {
 
     if map {
         return print_map(&disk);
+    }
+    if health {
+        return print_health(&disk, json);
     }
     if repair {
         let target = match (&out, is_g64 && !dry_run) {
@@ -168,6 +178,49 @@ fn main() -> ExitCode {
             report.used_but_free.len()
         );
         ExitCode::FAILURE
+    }
+}
+
+/// `--health`: the health report, as text or JSON.
+fn print_health(disk: &Disk, json: bool) -> ExitCode {
+    use sector64::health::Level;
+    let report = disk.health();
+    let level = |l: Level| match l {
+        Level::Good => "ok",
+        Level::Note => "note",
+        Level::Warning => "warning",
+    };
+    if json {
+        use common::Json;
+        let strs = |v: &[String]| Json::Arr(v.iter().map(|s| Json::str(s.as_str())).collect());
+        let checks = report
+            .checks
+            .iter()
+            .map(|c| {
+                Json::Obj(vec![
+                    ("check", Json::str(c.title)),
+                    ("level", Json::str(level(c.level))),
+                    ("summary", Json::str(c.summary.as_str())),
+                    ("details", strs(&c.details)),
+                ])
+            })
+            .collect();
+        let out = Json::Obj(vec![
+            ("level", Json::str(level(report.worst()))),
+            ("checks", Json::Arr(checks)),
+            ("copy_protection", strs(&report.protection)),
+        ]);
+        outln!("{}", out.render());
+    } else {
+        if let Ok(h) = disk.header() {
+            outln!("\"{}\" {}", h.name, h.id);
+        }
+        outln!("{}", report.to_text().trim_end());
+    }
+    if report.worst() == Level::Warning {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }
 

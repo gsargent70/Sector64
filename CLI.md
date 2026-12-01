@@ -129,6 +129,7 @@ s64extract --list games.d64 menu
 
 ```
 s64val [--map | --json] <image>
+s64val --health [--json] <image>
 s64val --repair [--all] [--dry-run] [--json] [-o <out>] <image>
 ```
 
@@ -139,6 +140,28 @@ so it is usable in scripts:
 
 ```sh
 s64val suspect.d64 && echo "disk is clean"
+```
+
+With `--health`, it prints a health report instead, the GUI's Tools > Disk
+Health: read errors from the image's error table (with the file each bad
+block is in; a G64's sectors that don't decode count), data on tracks
+36-40, lost blocks, each file's interleave, the DOS type and block counts,
+then any signs of copy protection. It exits non-zero only when a check
+warns: blocks that can't be read, or a broken structure.
+
+```
+$ s64val --health "9 to 5 Typing.g64"
+"..." CE
+[WARN] Read errors: 2 blocks the drive couldn't read
+       track 1, sector 1: error 23, data checksum error (no file)
+       track 13, sector 20: error 20, header not found (no file)
+[ok  ] Tracks 36-40: 35 tracks, as a 1541 formats them
+[note] Lost blocks: 2 blocks marked used that no file has (Validate / Repair can free them)
+       track 13, sectors 3, 20
+...
+Signs of copy protection:
+  - read errors on 2 blocks no file uses: a loader can check for an error put there on purpose
+  - 2 blocks marked used that no file has: a boot loader or protection can hide data there
 ```
 
 With `--map`, it prints a disk map instead: one line per track (long

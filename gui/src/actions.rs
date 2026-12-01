@@ -446,6 +446,7 @@ impl App {
             Act::BasicSaveText => self.basic_save_text(),
             Act::BasicAdd => self.basic_add(),
             Act::Validate => self.validate(),
+            Act::Health => self.check_health(),
             Act::Repair => self.repair_disk(),
             Act::NewArchive if self.pane.is_dirty() => self.confirm = Some(Confirm::NewArchive),
             Act::NewArchive => self.new_archive(),
@@ -811,6 +812,14 @@ impl App {
         );
         self.repair = plan;
         self.show_validation = true;
+    }
+
+    /// Tools > Disk Health: the open disk's health report, in its window.
+    pub(crate) fn check_health(&mut self) {
+        match self.pane.map_disk() {
+            Some(d) => self.health = Some(d.health()),
+            None => self.status = "Open a disk image to check its health".into(),
+        }
     }
 
     /// Apply the ticked fixes to the open disk, as one step of its Undo, and

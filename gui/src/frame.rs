@@ -575,6 +575,16 @@ impl App {
                     }
                     if menu_entry(
                         ui,
+                        has_map,
+                        entry(&ic.blank, "Disk Health…", ""),
+                        "read errors, tracks 36-40, lost blocks, interleave and other \
+                         signs of copy protection",
+                        "open a disk image to check its health",
+                    ) {
+                        acts.push(Act::Health);
+                    }
+                    if menu_entry(
+                        ui,
                         is_disk,
                         entry(&ic.blank, "Undelete…", ""),
                         "list scratched files the directory still remembers, and bring \
@@ -1157,6 +1167,8 @@ impl App {
                 show_compare = false;
             } else if self.show_validation {
                 self.show_validation = false;
+            } else if self.health.is_some() {
+                self.health = None;
             } else if self.show_undelete {
                 self.show_undelete = false;
             } else if show_basic {
@@ -1216,6 +1228,29 @@ impl App {
             });
             if close {
                 self.show_validation = false;
+            }
+        }
+
+        // Disk Health window: the report on the disk that was open when it
+        // was asked for.
+        if let Some(report) = &self.health {
+            let screen = ctx.screen_rect();
+            let mut close = false;
+            egui::Window::new(
+                egui::RichText::new("DISK HEALTH")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .max_height(screen.height() - 60.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.set_max_width(680.0_f32.min(screen.width() - 60.0));
+                health_ui(ui, report, &mut close);
+            });
+            if close {
+                self.health = None;
             }
         }
 

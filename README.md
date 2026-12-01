@@ -122,9 +122,20 @@ job with those failure modes designed out:
   table, scans each track's bitstream for syncs, GCR-decodes every sector (5
   recorded bits → 4 data bits) and verifies the header and data checksums,
   assembling a standard 35-track D64 that the ordinary machinery then reads.
-  Undecodable/protected sectors are left zero rather than erroring. Confirmed
-  byte-for-byte against `c1541` reading the G64 directly (every file on a real
-  Epyx disk). `s64ls`/`s64extract`/`s64val` therefore work on a `.g64` directly.
+  Undecodable/protected sectors are left zero rather than erroring, and the
+  reason goes in a D64 error table (`to_d64_with_errors`; error 20, 21, 22,
+  23 or 27) that `Disk::load` keeps when there's an error. A sector a track
+  holds twice reads as its first copy. Confirmed byte-for-byte against
+  `c1541` reading the G64 directly (every file on a real Epyx disk), and
+  block by block, readable or not, against `c1541 -bread`
+  (`tests/c1541_g64.rs`). `s64ls`/`s64extract`/`s64val` therefore work on a
+  `.g64` directly.
+
+- **Disk health** (`Disk::health` → `HealthReport`, `s64val --health`, GUI
+  Tools > Disk Health): read errors from the error table (`Disk::error_table`)
+  with the file each bad block is in, data on tracks 36-40, lost blocks,
+  interleave, the DOS type and directory block counts, and the signs of copy
+  protection among them.
 
 - **ARC archive** (`parse_arc` → `ArcEntry`, `s64arc`): walks a Commodore
   **ARC** archive (ARC230 and compatibles — the C64 format, unrelated to MS-DOS

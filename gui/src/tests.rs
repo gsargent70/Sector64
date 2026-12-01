@@ -294,6 +294,21 @@ fn names(app: &App) -> Vec<String> {
 }
 
 #[test]
+fn disk_health_opens_on_a_disk_and_says_why_not_without_one() {
+    let mut app = App::default();
+    app.apply(Act::Health);
+    assert!(app.health.is_none());
+    assert_eq!(app.status, "Open a disk image to check its health");
+
+    let mut app = app_with_disk();
+    app.add("ONE".into(), &[1, 8, 0]);
+    app.apply(Act::Health);
+    let report = app.health.as_ref().unwrap();
+    assert_eq!(report.worst(), sector64::health::Level::Good);
+    assert!(report.protection.is_empty());
+}
+
+#[test]
 fn tab_focus_swaps_the_panes_only_in_dual_view() {
     let mut app = app_with_disk();
     app.add("ONE".into(), &[1, 8, 0]);
@@ -1628,7 +1643,12 @@ fn every_menu_opens_whole_inside_a_narrow_window() {
         ("View", &["Preview", "Dual Panes", "Disk Map"]),
         (
             "Tools",
-            &["Validate / Repair", "Find in Files…", "Run in VICE"],
+            &[
+                "Validate / Repair",
+                "Disk Health…",
+                "Find in Files…",
+                "Run in VICE",
+            ],
         ),
         ("Help", &["Manual", "Keyboard Shortcuts", "About Sector64"]),
     ];

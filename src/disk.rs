@@ -89,8 +89,13 @@ impl Disk {
         };
         // A G64 is a GCR bitstream image; decode it to a sector-level D64 first,
         // then read it with the ordinary machinery.
+        // Where a sector didn't decode, the D64's error table says why.
         if data.starts_with(b"GCR-1541") {
-            data = crate::g64::to_d64(&data)?;
+            let (d64, errors) = crate::g64::to_d64_with_errors(&data)?;
+            data = d64;
+            if errors.iter().any(|&e| e != 1) {
+                data.extend_from_slice(&errors);
+            }
         }
         let geom = match data.len() - base {
             174848 | 175531 => Geometry::Cbm1541 { tracks: 35 },
@@ -203,6 +208,17 @@ impl Disk {
     /// X64 keeps its header).
     pub fn as_bytes(&self) -> &[u8] {
         &self.data
+    }
+
+    /// The error table the image carries after the disk, if it has one: a
+    /// byte per block in the image's block order (track by track), `$01`
+    /// (or `$00`) where the drive read the block, else the code for the
+    /// read error it got (`$02` for error 20 up to `$0B` for 29, `$0F` for
+    /// 74). A G64 gets one when a sector didn't decode.
+    pub fn error_table(&self) -> Option<&[u8]> {
+        let n = self.geom.total_blocks() as usize;
+        let table = self.data.get(self.base + self.data_len..)?;
+        (table.len() == n).then_some(table)
     }
 
     /// The disk alone, without an X64 file's header: what a `.d64` (or

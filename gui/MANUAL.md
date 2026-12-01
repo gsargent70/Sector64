@@ -747,6 +747,35 @@ disks at once: s64val --repair (see CLI.md).
 Work on a copy of a disk you can't replace: if a file matters,
 extract what you can from it before repairing.
 
+DISK HEALTH
+
+Tools > Disk Health… looks at what a validate doesn't, the
+things you want to know about an old disk dump. It works on any
+disk you can open, G64 and D2M included:
+
+    Read errors      blocks the drive couldn't read, from the
+                     error table some D64s carry after the
+                     disk, with the error (20 to 29) and the
+                     file each one is in. A G64's sectors that
+                     don't decode count, and they're found as
+                     VICE finds them.
+    Tracks 36-40     on a 40-track disk: data there, and
+                     whether a file or the BAM knows of it
+    Lost blocks      marked used, but no file has them
+    Interleave       how far apart each file's blocks are,
+                     next to the drive's own spacing (10 on a
+                     1541). Sector64 writes a file's blocks
+                     one after another, so its own files show
+                     here.
+    DOS type         the header's, next to the drive's own
+    Block counts     files longer or shorter than the
+                     directory says
+
+At the top it lists signs of copy protection: read errors no
+file explains, data hidden on tracks 36-40 or in lost blocks, an
+unusual DOS type. They're signs, not proof: damage can look the
+same. The command line has the same report: s64val --health.
+
 Close or Esc hides the window.
 
 
