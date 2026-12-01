@@ -282,3 +282,68 @@ fn a_cvt_added_by_sector64_reads_as_c1541_geoswrite_makes_it() {
     }
     eprintln!("added {checked} CVTs and checked them against c1541");
 }
+
+/// A GEOS disk converted to a D64, D71 or D81 (FMT-20) is a GEOS disk with
+/// the same GEOS files: `c1541 geosread` gives the same CVTs from it as
+/// from the original, but for where the blocks are.
+#[test]
+fn a_geos_disk_converts_to_a_geos_disk_c1541_reads_the_same() {
+    use sector64::convert::{convert_disk, Target};
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not on PATH");
+        return;
+    }
+    let Some(samples) = samples_dir() else {
+        eprintln!("skipping: no samples directory");
+        return;
+    };
+    let cases = [("GEOSSYM.CVT", "*"), ("DESKTOPV1.32.CVT", "DESK TOP")];
+    if cases.iter().any(|(s, _)| !samples.join(s).is_file()) {
+        eprintln!("skipping: the GEOS samples aren't there");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("c1541_geos_convert");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let theirs = dir.join("theirs.d64");
+    let theirs_s = theirs.to_str().unwrap();
+    c1541(&["-format", "geos,01", "d64", theirs_s]);
+    std::fs::write(&theirs, make_geos(&std::fs::read(&theirs).unwrap())).unwrap();
+    for (sample, _) in cases {
+        c1541(&[
+            theirs_s,
+            "-geoswrite",
+            samples.join(sample).to_str().unwrap(),
+        ]);
+    }
+    let src = Disk::load(std::fs::read(&theirs).unwrap()).unwrap();
+    let read = |img: &str, ask: &str, out: &PathBuf| {
+        c1541(&[img, "-geosread", ask, out.to_str().unwrap()]);
+        let mut c = std::fs::read(out).unwrap();
+        for at in [1, 2, 0x13, 0x14] {
+            c[at] = 0;
+        }
+        c
+    };
+    for to in [Target::D64, Target::D71, Target::D81] {
+        let c = convert_disk(&src, to).unwrap();
+        assert!(c.skipped.is_empty(), "{to:?}: {:?}", c.skipped);
+        let d = c.disk.unwrap();
+        assert!(d.is_geos());
+        assert!(d.validate().unwrap().is_clean());
+        let ours = dir.join(format!("ours.{}", to.ext()));
+        let ours_s = ours.to_str().unwrap();
+        std::fs::write(&ours, &c.bytes).unwrap();
+        for (i, (sample, ask)) in cases.iter().enumerate() {
+            let a = read(theirs_s, ask, &dir.join(format!("a{i}.cvt")));
+            let b = read(ours_s, ask, &dir.join(format!("b{i}.cvt")));
+            assert!(a == b, "{to:?}: {sample} reads differently");
+        }
+        c1541(&[ours_s, "-validate"]);
+        assert!(
+            std::fs::read(&ours).unwrap() == c.bytes,
+            "{to:?}: c1541 -validate changed the converted disk"
+        );
+    }
+    eprintln!("converted a GEOS disk to D64, D71 and D81, checked with c1541");
+}

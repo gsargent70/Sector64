@@ -402,8 +402,10 @@ format the output's extension picks.
   PRG (VICE reads them that way); `s64conv` says so on stderr. LNX and
   LBR keep the types.
 - Disk to disk, a REL file comes along with side sectors built for the new
-  disk. GEOS files need a GEOS disk, so they're listed with the reason and
-  left out, as are REL and GEOS files going into an archive, CMD
+  disk. A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS
+  files come along whole, and so do the files on its border. GEOS doesn't
+  use an 8050 or 8250, so going to a D80 or D82 its GEOS files are listed
+  with the reason and left out, as are REL and GEOS files going into an archive, CMD
   subdirectories, and anything that doesn't fit on the new disk.
 
 It won't replace an existing output file unless given `--force`.

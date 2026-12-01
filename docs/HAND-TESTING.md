@@ -24,6 +24,12 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
+### FMT-20: GEOS disk to GEOS disk (#101)
+
+- [ ] Convert a GEOS disk from your collection to a D81 (and a 1541 GEOS
+      disk to a D71), then boot the new one in GEOS: the desktop should
+      see it as a GEOS disk, with every file's icon, and its border.
+
 ### EDIT-16: add .cvt and .R00 files (#100)
 
 - [ ] Add a few GEOS applications from your collection as `.cvt` files to

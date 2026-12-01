@@ -711,10 +711,14 @@ CONVERTING TO ANOTHER FORMAT
     - Separators are left out of an archive. A T64 stores
       every file as PRG; use LNX or LBR to keep SEQ and USR.
     - Disk to disk, REL files come along, with new side
-      sectors. GEOS files need a GEOS disk, so they're left
-      out of a conversion, as are REL and GEOS files going
-      into an archive and anything that doesn't fit; the
-      toast names them and says why.
+      sectors.
+    - A GEOS disk becomes a GEOS disk (D64, D71 or D81), so
+      its GEOS files come along whole, with the files on its
+      border. GEOS doesn't use an 8050 or 8250, so a D80 or
+      D82 leaves them out.
+    - Left out, with the toast naming them and saying why:
+      GEOS files on a disk that isn't GEOS, REL and GEOS files
+      going into an archive, and anything that doesn't fit.
   The command-line tool s64conv does the same (see CLI.md).
 
 

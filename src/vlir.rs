@@ -249,7 +249,15 @@ impl Disk {
 
     /// The raw directory slot of an entry.
     fn raw_slot(&self, e: &Entry) -> Result<[u8; SLOT_SIZE]> {
-        for ((t, s, i), x) in self.entry_slots()? {
+        // The directory's slots, then the GEOS border's.
+        let border = self.geos_border().into_iter().flat_map(|(t, s)| {
+            let b = self.block(t, s).ok();
+            (0..crate::directory::SLOTS_PER_SECTOR).filter_map(move |i| {
+                let raw = b?[i * SLOT_SIZE..][..SLOT_SIZE].try_into().ok()?;
+                Some(((t, s, i), Entry::parse(raw)))
+            })
+        });
+        for ((t, s, i), x) in self.entry_slots()?.into_iter().chain(border) {
             if (x.first_track, x.first_sector, x.name_raw)
                 == (e.first_track, e.first_sector, e.name_raw)
             {
@@ -313,6 +321,95 @@ impl Disk {
             GeosBody::Sequential(cvt[2 * BLOCK..].to_vec())
         };
         self.write_geos(entry, info, &body)
+    }
+}
+
+/// The signature GEOS writes into a disk's header at `$AD`.
+const GEOS_DISK: &[u8; 16] = b"GEOS format V1.0";
+
+impl Disk {
+    /// A GEOS disk's border block, where files dragged off the desktop go:
+    /// named at `$AB` in the header.
+    pub fn geos_border(&self) -> Option<(u8, u8)> {
+        if !self.is_geos() {
+            return None;
+        }
+        let h = self
+            .block(self.dir_track(), self.geometry().header_sector())
+            .ok()?;
+        (h[0xAB] != 0 && self.block(h[0xAB], h[0xAC]).is_ok()).then_some((h[0xAB], h[0xAC]))
+    }
+
+    /// The files on a GEOS disk's border, which the directory doesn't list.
+    pub fn border_files(&self) -> Vec<Entry> {
+        let Some((t, s)) = self.geos_border() else {
+            return Vec::new();
+        };
+        let Ok(b) = self.block(t, s) else {
+            return Vec::new();
+        };
+        b.chunks_exact(SLOT_SIZE)
+            .map(|raw| Entry::parse(raw.try_into().expect("a slot")))
+            .filter(Entry::is_used)
+            .collect()
+    }
+
+    /// Make this disk a GEOS disk, as GEOS's deskTop converts one: the
+    /// signature in the header and an empty border block, on the directory
+    /// track when `on_dir_track` (as a 1581 keeps it) or else as near it as
+    /// there's room. Only a 1541, 1571 or 1581 disk, which GEOS uses.
+    pub fn make_geos(&mut self, on_dir_track: bool) -> Result<()> {
+        use crate::geometry::Geometry;
+        if self.is_geos() {
+            return Ok(());
+        }
+        if !matches!(
+            self.geometry(),
+            Geometry::Cbm1541 { .. } | Geometry::Cbm1571 | Geometry::Cbm1581
+        ) {
+            return Err(Error::UnsupportedGeometry);
+        }
+        let border = if on_dir_track {
+            self.allocate_dir_block(self.dir_first())?
+        } else {
+            self.allocate_data_block(None)?
+        };
+        let b = self.block_mut(border.0, border.1)?;
+        b.fill(0);
+        b[1] = 0xFF;
+        let (dir, header) = (self.dir_track(), self.geometry().header_sector());
+        let h = self.block_mut(dir, header)?;
+        (h[0xAB], h[0xAC]) = border;
+        h[0xAD..0xAD + GEOS_DISK.len()].copy_from_slice(GEOS_DISK);
+        Ok(())
+    }
+
+    /// Copy `e`, a file on `src`'s GEOS border, onto this disk's border.
+    /// Leaves this disk as it was if it can't.
+    pub(crate) fn copy_to_border(&mut self, src: &Disk, e: &Entry) -> Result<()> {
+        let (bt, bs) = self.geos_border().ok_or(Error::CannotCopy(
+            "files on the GEOS border onto a disk without one",
+        ))?;
+        let free = self
+            .block(bt, bs)?
+            .chunks_exact(SLOT_SIZE)
+            .position(|slot| slot[2] == 0)
+            .ok_or(Error::DirectoryFull)?;
+        let before = self.clone();
+        let moved = (|| {
+            // Written as any file, then its entry moved to the border.
+            self.copy_file_from(src, e)?;
+            let (t, s, i) = self.entry_location(&e.name)?.ok_or(Error::FileNotFound)?;
+            let raw = self.block(t, s)?[i * SLOT_SIZE + 2..(i + 1) * SLOT_SIZE].to_vec();
+            self.block_mut(t, s)?[i * SLOT_SIZE + 2..(i + 1) * SLOT_SIZE].fill(0);
+            self.block_mut(bt, bs)?[free * SLOT_SIZE + 2..(free + 1) * SLOT_SIZE]
+                .copy_from_slice(&raw);
+            Ok(())
+        })();
+        if moved.is_err() {
+            *self = before;
+        }
+        moved
     }
 }
 

@@ -3,7 +3,9 @@
 //!
 //! Disk to disk keeps each entry exactly (its name bytes, type, lock flag,
 //! and separators) through [`Disk::copy_file_from`], REL files included,
-//! with side sectors built for the new disk. Everything else goes file by
+//! with side sectors built for the new disk. A GEOS disk becomes a GEOS
+//! disk (on a 1541, 1571 or 1581), so its GEOS files and the files on its
+//! border come along. Everything else goes file by
 //! file. Files that can't go across (GEOS files, which need a GEOS disk; REL
 //! files into an archive; a full disk; an unreadable member) are listed with
 //! the reason rather than stopping the conversion.
@@ -152,6 +154,16 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
     if to.is_disk() {
         let header = src.header()?;
         let mut disk = to.blank(&header.name, &header.id);
+        // A GEOS disk stays one, so its GEOS files come along, with its
+        // border block where the source keeps its own (a 1581 keeps it on
+        // the directory track). GEOS doesn't use an 8050 or 8250.
+        if src.is_geos() && matches!(to, Target::D64 | Target::D71 | Target::D81) {
+            let on_dir_track = match src.geos_border() {
+                Some((t, _)) => t == src.dir_track(),
+                None => to == Target::D81,
+            };
+            disk.make_geos(on_dir_track)?;
+        }
         for e in &entries {
             if src.is_subdirectory(e) {
                 skipped.push((e.name.clone(), subdirectory.to_string()));
@@ -160,6 +172,13 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
             match disk.copy_file_from(src, e) {
                 Ok(()) => copied.push(e.name.clone()),
                 Err(err) => skipped.push((e.name.clone(), err.to_string())),
+            }
+        }
+        for e in src.border_files() {
+            let name = format!("{} (on the GEOS border)", e.name);
+            match disk.copy_to_border(src, &e) {
+                Ok(()) => copied.push(name),
+                Err(err) => skipped.push((name, err.to_string())),
             }
         }
         return Ok(Converted::from_disk(disk, copied, skipped));
@@ -363,5 +382,65 @@ mod tests {
         assert_eq!(Target::from_ext("D81"), Some(Target::D81));
         assert_eq!(Target::from_ext("lnx"), Some(Target::Lnx));
         assert_eq!(Target::from_ext("g64"), None);
+    }
+
+    /// A sequential GEOS file as a CVT: its entry, the signature, an info
+    /// block, then the data.
+    fn seq_cvt(name: &str, data: &[u8]) -> Vec<u8> {
+        let mut cvt = vec![0u8; 2 * 254];
+        cvt[0] = 0x83; // USR, closed
+        cvt[3..19].copy_from_slice(&crate::petscii::encode_field(name, 16));
+        cvt[19] = 0; // info block pointer, filled in on the disk
+        cvt[22] = 6; // GEOS type: application data
+        cvt[0x1E..0x3A].copy_from_slice(b"SEQ formatted GEOS file V1.0");
+        cvt[254..254 + 4].copy_from_slice(&[0x03, 0x15, 0xBF, 0xAA]);
+        cvt.extend_from_slice(data);
+        cvt
+    }
+
+    #[test]
+    fn a_geos_disk_converts_to_a_geos_disk_border_and_all() {
+        let mut src = Disk::format("GEOS SRC", "G1");
+        src.make_geos(false).unwrap();
+        src.write_file("PLAIN", FileType::Prg, &[1, 8, 0]).unwrap();
+        src.write_cvt(&seq_cvt("DOC", &[7; 700])).unwrap();
+        let mut donor = Disk::format("DONOR", "D1");
+        donor.make_geos(false).unwrap();
+        donor.write_cvt(&seq_cvt("OLD", &[9; 300])).unwrap();
+        let old = donor.find_entry("OLD").unwrap().unwrap();
+        src.copy_to_border(&donor, &old).unwrap();
+        assert_eq!(src.border_files().len(), 1);
+        assert!(
+            src.find_entry("OLD").unwrap().is_none(),
+            "on the border only"
+        );
+        let doc = src.find_entry("DOC").unwrap().unwrap();
+        assert!(src.is_geos_file(&doc));
+
+        for to in [Target::D64, Target::D71, Target::D81] {
+            let c = convert_disk(&src, to).unwrap();
+            assert!(c.skipped.is_empty(), "{to:?}: {:?}", c.skipped);
+            let d = c.disk.unwrap();
+            assert!(d.is_geos(), "{to:?}");
+            let e = d.find_entry("DOC").unwrap().unwrap();
+            assert!(d.is_geos_file(&e));
+            assert_eq!(d.read_entry(&e).unwrap(), vec![7; 700]);
+            let info = d.block(e.side_track, e.side_sector).unwrap();
+            assert_eq!(info[2..6], [0x03, 0x15, 0xBF, 0xAA]);
+            let border = d.border_files();
+            assert_eq!(border.len(), 1);
+            assert_eq!(border[0].name, "OLD");
+            assert_eq!(d.read_entry(&border[0]).unwrap(), vec![9; 300]);
+            // The border block where the source keeps its own: off the
+            // directory track.
+            assert_ne!(d.geos_border().unwrap().0, d.dir_track());
+            assert!(d.validate().unwrap().is_clean());
+        }
+        // GEOS doesn't use an 8050: the disk isn't GEOS, so the GEOS files
+        // stay behind, with the reason.
+        let c = convert_disk(&src, Target::D80).unwrap();
+        assert!(!c.disk.as_ref().unwrap().is_geos());
+        assert_eq!(c.copied, ["PLAIN"]);
+        assert_eq!(c.skipped.len(), 2, "{:?}", c.skipped);
     }
 }

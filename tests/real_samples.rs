@@ -312,3 +312,56 @@ fn real_disks_relay_without_losing_a_byte() {
     }
     eprintln!("re-laid {relaid} sample disks, {refused} refused");
 }
+
+/// The sample 1581 GEOS disk (inside a D2M) converted to a D81 (FMT-20) is
+/// a GEOS disk with every GEOS file whole, its border block on the
+/// directory track as the original keeps it.
+#[test]
+fn a_real_geos_disk_converts_to_a_geos_d81() {
+    use sector64::convert::{convert_disk, Target};
+    let Some(dir) = samples_dir() else {
+        eprintln!("skipping: no samples directory");
+        return;
+    };
+    let Ok(img) = fs::read(dir.join("cbm-prog_lharc-c-source-port.d2m")) else {
+        eprintln!("skipping: the GEOS D2M sample isn't there");
+        return;
+    };
+    let src = Disk::load(img).unwrap();
+    assert!(src.is_geos());
+    let c = convert_disk(&src, Target::D81).unwrap();
+    assert!(c.skipped.is_empty(), "{:?}", c.skipped);
+    let d = c.disk.unwrap();
+    assert!(d.is_geos());
+    assert_eq!(d.geos_border().map(|b| b.0), Some(40));
+    assert!(d.validate().unwrap().is_clean());
+    let cvt = |d: &Disk, e| {
+        let mut c = d.read_whole(e).unwrap();
+        if c.len() > 0x14 && sector64::vlir::is_cvt(&c) {
+            for at in [1, 2, 0x13, 0x14] {
+                c[at] = 0;
+            }
+        }
+        c
+    };
+    let mut geos = 0;
+    for (a, b) in src
+        .directory()
+        .unwrap()
+        .iter()
+        .zip(d.directory().unwrap().iter())
+    {
+        assert_eq!(a.name_raw, b.name_raw);
+        assert!(cvt(&src, a) == cvt(&d, b), "{}", a.name);
+        if src.is_geos_file(a) {
+            assert!(d.is_geos_file(b), "{}", a.name);
+            let (x, y) = (
+                src.block(a.side_track, a.side_sector).unwrap(),
+                d.block(b.side_track, b.side_sector).unwrap(),
+            );
+            assert_eq!(x[2..], y[2..], "{}: its info block", a.name);
+            geos += 1;
+        }
+    }
+    eprintln!("{geos} GEOS files converted whole");
+}
