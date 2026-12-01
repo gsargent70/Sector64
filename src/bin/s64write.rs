@@ -279,8 +279,16 @@ fn cmd_import(image: &str, archive: &str) -> Result<String, String> {
     let mut disk = load(image)?;
     let mut n = 0;
     for f in &files {
-        disk.write_file(&f.name, f.file_type, &f.data)
-            .map_err(|e| format!("importing \"{}\": {e}", f.name))?;
+        // A REL file with its record length (from an LNX) gets side sectors;
+        // a GEOS file kept as its CVT goes back whole onto a GEOS disk.
+        let put = if f.file_type == FileType::Rel && f.record_len != 0 {
+            disk.write_rel(&f.name, f.record_len, &f.data)
+        } else if disk.is_geos() && sector64::vlir::is_cvt(&f.data) {
+            disk.write_cvt(&f.data)
+        } else {
+            disk.write_file(&f.name, f.file_type, &f.data)
+        };
+        put.map_err(|e| format!("importing \"{}\": {e}", f.name))?;
         n += 1;
     }
     save(image, &disk)?;

@@ -2926,3 +2926,59 @@ fn d80_d82_and_x64_disks_open_editable() {
     assert!(sector64::listing::opens("x.D80") && sector64::listing::opens("x.x64"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn rel_and_geos_files_go_into_a_new_archive_whole() {
+    let mut disk = Disk::format("GEOS", "G1");
+    disk.make_geos(false).unwrap();
+    let records: Vec<u8> = (0..20 * 50).map(|i| i as u8).collect();
+    disk.write_rel("DATA", 20, &records).unwrap();
+    let mut cvt = vec![0u8; 508];
+    cvt[0] = 0x83;
+    cvt[3..9].copy_from_slice(b"GEODOC");
+    cvt[9..19].fill(0xA0);
+    cvt[0x1E..0x3A].copy_from_slice(b"PRG formatted GEOS file V1.0");
+    cvt.extend_from_slice(&[5; 300]);
+    disk.write_cvt(&cvt).unwrap();
+    let mut src = Pane {
+        disk: Some(EditDisk {
+            disk,
+            path: None,
+            dirty: false,
+        }),
+        ..Default::default()
+    };
+    src.refresh();
+    let mut dest = Pane {
+        archive: Some(Vec::new()),
+        ..Default::default()
+    };
+    let status = copy_rows(&src, &mut dest, &[0, 1], "the archive");
+    assert_eq!(status, "Copied 2 files to the archive");
+    let stage = dest.archive.as_ref().unwrap();
+    assert_eq!(
+        (stage[0].file_type, stage[0].record_len),
+        (FileType::Rel, 20)
+    );
+    assert_eq!(stage[0].data, records);
+    assert!(sector64::vlir::is_cvt(&stage[1].data));
+
+    // From an LNX, back onto a GEOS disk: both whole again.
+    let lnx = sector64::parse_lnx(&write_lnx(stage)).unwrap();
+    let mut back = Disk::format("BACK", "B1");
+    back.make_geos(false).unwrap();
+    back.write_rel(&lnx[0].name, lnx[0].record_len, &lnx[0].data)
+        .unwrap();
+    let node = Node {
+        name: lnx[1].name.clone(),
+        badge: "usr".into(),
+        detail: String::new(),
+        blocks: 0,
+        data: Ok(lnx[1].data.clone()),
+        shown: None,
+    };
+    copy_bytes(&mut back, &node).unwrap();
+    let e = back.find_entry("GEODOC").unwrap().unwrap();
+    assert!(back.is_geos_file(&e));
+    assert_eq!(back.read_entry(&e).unwrap(), vec![5; 300]);
+}

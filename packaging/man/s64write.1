@@ -45,7 +45,7 @@ Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD\-native D2M im
 .IP \(bu 2
 \fBdeleted\fR lists the scratched files the directory still remembers, numbered, with whether each can come back. \fBundelete\fR brings one back (\fB#N\fR from that list, or a name) as \fBprg\fR unless told otherwise, since scratching erases the type; it refuses a file whose blocks are in use again.
 .IP \(bu 2
-\fBimport\fR adds every file of a T64, LNX, LBR or P00 archive; \fBunzip\fR joins a Zip\-Code set (\fB1!base\fR to \fB4!base\fR) into a D64. \- A PC64 \fB.R00\fR becomes a REL file, with the record length from its header and side sectors built for the disk. \- A \fB.cvt\fR becomes a GEOS file, with its info block and every VLIR record, named inside the CVT. It goes onto a GEOS disk only.
+\fBimport\fR adds every file of a T64, LNX, LBR or P00 archive; \fBunzip\fR joins a Zip\-Code set (\fB1!base\fR to \fB4!base\fR) into a D64. \- A PC64 \fB.R00\fR becomes a REL file, with the record length from its header and side sectors built for the disk. \- A \fB.cvt\fR becomes a GEOS file, with its info block and every VLIR record, named inside the CVT. It goes onto a GEOS disk only. \- From an LNX, a REL file comes back as a REL file, with its record length; onto a GEOS disk, a member that's a CVT comes back as the GEOS file it was.
 .PP
 An \fB<entry>\fR is a file's name (the first with that name, in any case), or \fB#N\fR for the Nth entry in directory order. Separators all share one name, so \fB#N\fR is how to pick one.
 .PP

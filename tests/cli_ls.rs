@@ -30,6 +30,7 @@ fn t64() -> Vec<u8> {
         name: name.into(),
         file_type: FileType::Prg,
         data: data.to_vec(),
+        record_len: 0,
     };
     write_t64(&[f("FIRST", &[1, 8, 1, 2, 3]), f("SECOND", &[0, 0xC0, 0x60])])
 }

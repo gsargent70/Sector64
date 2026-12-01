@@ -307,6 +307,7 @@ mod tests {
             name: "ONE".into(),
             file_type: FileType::Prg,
             data: data.clone(),
+            record_len: 0,
         };
         let t64 = read_archive("T64", &write_t64(std::slice::from_ref(&file)));
         let p00 = read_archive("p00", &write_p00(&file));

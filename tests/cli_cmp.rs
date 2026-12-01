@@ -90,6 +90,7 @@ fn compares_a_disk_with_an_archive_and_a_zipcode_set() {
         name: "ONE".into(),
         file_type: FileType::Prg,
         data: vec![1, 8, 5],
+        record_len: 0,
     }]);
     let t64 = save(&d, "TAPE.T64", &t64);
     let zip: Vec<String> = write_zipcode(image.as_bytes())

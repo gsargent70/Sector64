@@ -754,7 +754,7 @@ impl App {
             return;
         }
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("archive", &["t64", "lnx", "lbr", "p00"])
+            .add_filter("archive", &["t64", "lnx", "lbr", "p00", "r00"])
             .set_file_name("archive.t64")
             .save_file()
         else {
@@ -765,11 +765,21 @@ impl App {
             .and_then(|e| e.to_str())
             .map(str::to_ascii_lowercase)
             .unwrap_or_default();
+        // Only an LNX (or a P00/R00 of one file) keeps a REL file's record
+        // length.
+        let rel = stage.iter().find(|f| f.file_type == FileType::Rel);
+        if let (Some(f), "t64" | "lbr") = (rel, ext.as_str()) {
+            self.status = format!(
+                "\"{}\" is a REL file: save as .lnx, which keeps its record length",
+                f.name
+            );
+            return;
+        }
         let bytes = match ext.as_str() {
             "t64" => write_t64(stage),
             "lnx" => write_lnx(stage),
             "lbr" => write_lbr(stage),
-            "p00" => {
+            "p00" | "r00" => {
                 if stage.len() != 1 {
                     self.status = "A .p00 holds exactly one file".into();
                     return;
@@ -1106,6 +1116,7 @@ impl App {
             name,
             file_type: self.fallback_type(),
             data: bytes.to_vec(),
+            record_len: 0,
         };
         self.add_imports(vec![Ok(Incoming {
             file,
@@ -1154,12 +1165,9 @@ impl App {
                     .map(|()| ed.dirty = true)
                     .map_err(|e| e.to_string())
             } else if let Some(stage) = &mut self.pane.archive {
-                if incoming.kind == Kind::Plain {
-                    stage.push(file.clone());
-                    Ok(())
-                } else {
-                    Err("REL and GEOS files can't go into an archive yet".into())
-                }
+                // A REL file keeps its record length, a GEOS file is its CVT.
+                stage.push(file.clone());
+                Ok(())
             } else {
                 Err("open a disk or start a new archive first".into())
             };
@@ -1287,6 +1295,7 @@ impl App {
                 name: name.clone(),
                 file_type: FileType::Prg,
                 data: prg,
+                record_len: 0,
             };
             match stage.iter_mut().find(|f| f.name == name) {
                 Some(f) => {

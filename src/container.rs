@@ -20,6 +20,9 @@ pub struct ImportFile {
     pub name: String,
     pub file_type: FileType,
     pub data: Vec<u8>,
+    /// A REL file's record length (its records are `data`, one after
+    /// another); 0 for any other file.
+    pub record_len: u8,
 }
 
 /// Decode a fixed field as display text, trimming trailing spaces and NULs
@@ -75,6 +78,7 @@ pub fn parse_t64(bytes: &[u8]) -> Result<Vec<ImportFile>> {
             name: name_trimmed(&e[0x10..0x20]),
             file_type: FileType::Prg,
             data: prg,
+            record_len: 0,
         });
     }
     Ok(files)
@@ -144,36 +148,50 @@ pub fn parse_lnx(bytes: &[u8]) -> Result<Vec<ImportFile>> {
         let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
         cur = nc;
         let type_char = seg.iter().copied().find(|b| !b.is_ascii_whitespace()).unwrap_or(b'P');
-        let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
-        cur = nc;
-        let last_bytes = parse_uint(seg);
-
         let file_type = match type_char {
             b'S' | b's' => FileType::Seq,
             b'U' | b'u' => FileType::Usr,
             b'R' | b'r' => FileType::Rel,
             _ => FileType::Prg,
         };
+        // A REL file's record length comes between its type and the size
+        // of its last block.
+        let mut record_len = 0;
         if file_type == FileType::Rel {
-            // REL files carry an extra record-length line.
-            let (_, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
+            let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
             cur = nc;
+            record_len = u8::try_from(parse_uint(seg)).unwrap_or(0);
         }
+        let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
+        cur = nc;
+        let last_bytes = parse_uint(seg);
 
-        let length = if blocks == 0 {
+        // A REL file's side sectors come first, counted in its blocks: one
+        // for each 120 blocks of records.
+        let data_blocks = if file_type == FileType::Rel {
+            (0..=blocks)
+                .find(|&d| d + d.div_ceil(120) == blocks)
+                .unwrap_or(blocks)
+        } else {
+            blocks
+        };
+        let sides = blocks - data_blocks;
+        let length = if data_blocks == 0 {
             0
         } else {
-            (blocks - 1) * 254 + last_bytes.saturating_sub(1)
+            (data_blocks - 1) * 254 + last_bytes.saturating_sub(1)
         };
-        let avail = bytes.len().saturating_sub(data_off);
+        let start = data_off + sides * 254;
+        let avail = bytes.len().saturating_sub(start);
         let data = bytes
-            .get(data_off..data_off + length.min(avail))
+            .get(start..start + length.min(avail))
             .ok_or(Error::InvalidContainer)?
             .to_vec();
         files.push(ImportFile {
             name: name_trimmed(name),
             file_type,
             data,
+            record_len,
         });
         data_off += blocks * 254;
     }
@@ -239,6 +257,7 @@ pub fn parse_lbr(bytes: &[u8]) -> Result<Vec<ImportFile>> {
             name,
             file_type,
             data,
+            record_len: 0,
         });
     }
     Ok(files)
@@ -259,6 +278,8 @@ pub fn parse_p00(bytes: &[u8]) -> Result<ImportFile> {
         name: name_trimmed(&bytes[8..24]),
         file_type: FileType::Prg,
         data: bytes[26..].to_vec(),
+        // Only an .R00 has one; it's 0 in the others.
+        record_len: bytes[25],
     })
 }
 
@@ -329,11 +350,23 @@ pub fn write_t64(files: &[ImportFile]) -> Vec<u8> {
 }
 
 /// Write a **Lynx** (`.lnx`) archive. Read back identically by [`parse_lnx`] and
-/// by `c1541`'s `unlynx`. REL files are written as PRG (their record geometry
-/// isn't carried by [`ImportFile`]).
+/// by `c1541`'s `unlynx`. A REL file with its record length goes in as Lynx
+/// keeps one: its side sectors in front of its records, its record length in
+/// its directory entry (`c1541`'s `unlynx` doesn't take REL files). One
+/// without a record length goes in as a PRG.
 pub fn write_lnx(files: &[ImportFile]) -> Vec<u8> {
     let blocks = |l: usize| l.div_ceil(254).max(1);
     let last = |l: usize| l - (blocks(l) - 1) * 254 + 1;
+    // A REL file's side sectors, which go in front of its records: one per
+    // 120 blocks of records.
+    let rel = |f: &ImportFile| f.file_type == FileType::Rel && f.record_len != 0;
+    let sides = |f: &ImportFile| {
+        if rel(f) {
+            blocks(f.data.len()).div_ceil(120)
+        } else {
+            0
+        }
+    };
     // A tiny BASIC stub, as real Lynx archives carry.
     let stub: &[u8] = &[0x01, 0x08, 0x09, 0x08, 0x00, 0x00, 0x8F, 0x00, 0x00, 0x00];
     let header = |db: usize| -> Vec<u8> {
@@ -341,11 +374,18 @@ pub fn write_lnx(files: &[ImportFile]) -> Vec<u8> {
         s.extend_from_slice(format!("\r {db}  *LYNX BY SECTOR64\r{}\r", files.len()).as_bytes());
         for f in files {
             s.extend_from_slice(&cbm_field(&f.name, 16, b' '));
-            let ty = type_char(f.file_type) as char;
-            let ty = if ty == 'R' { 'P' } else { ty };
-            s.extend_from_slice(
-                format!("\r{}\r{}\r{}\r", blocks(f.data.len()), ty, last(f.data.len())).as_bytes(),
-            );
+            let n = blocks(f.data.len()) + sides(f);
+            let last = last(f.data.len());
+            if rel(f) {
+                // The record length goes between the type and the last
+                // block's size.
+                s.extend_from_slice(format!("\r{n}\rR\r{}\r{last}\r", f.record_len).as_bytes());
+            } else {
+                let ty = type_char(f.file_type) as char;
+                // A REL file that doesn't say its record length goes as a PRG.
+                let ty = if ty == 'R' { 'P' } else { ty };
+                s.extend_from_slice(format!("\r{n}\r{ty}\r{last}\r").as_bytes());
+            }
         }
         s
     };
@@ -361,6 +401,14 @@ pub fn write_lnx(files: &[ImportFile]) -> Vec<u8> {
     let mut out = header(db);
     out.resize(db * 254, 0);
     for f in files {
+        // Side sectors as Lynx keeps them: past their link, so their number
+        // and the record length first; the block pointers are made again
+        // when the file is extracted.
+        for i in 0..sides(f) {
+            let start = out.len();
+            out.extend_from_slice(&[(i % 6) as u8, f.record_len]);
+            out.resize(start + 254, 0);
+        }
         let start = out.len();
         out.extend_from_slice(&f.data);
         out.resize(start + blocks(f.data.len()) * 254, 0);
@@ -392,7 +440,7 @@ pub fn write_p00(file: &ImportFile) -> Vec<u8> {
     let mut out = b"C64File\0".to_vec();
     out.extend_from_slice(&cbm_field(&file.name, 16, 0x00));
     out.push(0x00); // reserved
-    out.push(0x00); // REL record length
+    out.push(file.record_len); // REL record length (0 for other files)
     out.extend_from_slice(&file.data);
     out
 }
@@ -667,6 +715,7 @@ mod tests {
             name: name.into(),
             file_type: ft,
             data,
+            record_len: 0,
         };
 
         // T64: PRG files (data = load address + body).
@@ -773,5 +822,64 @@ mod tests {
         // Directory promises a 999-byte file the data area can't satisfy.
         let bad = b"DWB 1 \rX\rP\r 999 \rshort".to_vec();
         assert_eq!(parse_lbr(&bad).err(), Some(Error::InvalidContainer));
+    }
+
+    /// The REL entry from the LyNX format's description: 42 blocks with
+    /// its side sector, record length 254, its last block full.
+    #[test]
+    fn a_lynx_rel_entry_reads_past_its_side_sectors() {
+        let mut lnx = b"\r 1  *LYNX XVII\r 2 \r".to_vec();
+        lnx.extend(b"RELDATA\xA0\xA0\xA0\xA0\xA0\xA0\xA0\xA0\xA0\r 42 \rR\r 254 \r 255 \r");
+        lnx.extend(b"AFTER\xA0\xA0\xA0\xA0\xA0\xA0\xA0\xA0\xA0\xA0\xA0\r 1 \rP\r 3 \r");
+        lnx.resize(254, 0);
+        let mut side = vec![0u8; 254];
+        side[..2].copy_from_slice(&[0, 254]);
+        lnx.extend(&side);
+        let records: Vec<u8> = (0..41 * 254).map(|i| (i % 251) as u8).collect();
+        lnx.extend(&records);
+        lnx.extend([1, 8]);
+        lnx.resize(lnx.len() + 252, 0);
+        let files = parse_lnx(&lnx).unwrap();
+        assert_eq!(files[0].file_type, FileType::Rel);
+        assert_eq!(files[0].record_len, 254);
+        assert_eq!(files[0].data, records);
+        assert_eq!(files[1].data, [1, 8], "the next file starts after it");
+
+        // Written back, it reads the same.
+        let again = parse_lnx(&write_lnx(&files)).unwrap();
+        assert_eq!(again, files);
+    }
+
+    #[test]
+    fn an_r00_keeps_its_record_length() {
+        let f = ImportFile {
+            name: "ADDRESSES".into(),
+            file_type: FileType::Rel,
+            data: vec![7; 400],
+            record_len: 40,
+        };
+        let r00 = write_p00(&f);
+        assert_eq!(r00[25], 40);
+        assert_eq!(crate::p00_record_length(&r00), Some(40));
+        let back = parse_p00(&r00).unwrap();
+        assert_eq!((back.record_len, back.data), (40, vec![7; 400]));
+        // A P00 of a PRG has none.
+        let p = write_p00(&ImportFile { record_len: 0, ..f });
+        assert_eq!(crate::p00_record_length(&p), None);
+    }
+
+    #[test]
+    fn a_big_rel_file_gets_a_side_sector_per_120_blocks_in_an_lnx() {
+        let f = ImportFile {
+            name: "BIG".into(),
+            file_type: FileType::Rel,
+            data: vec![3; 254 * 250],
+            record_len: 254,
+        };
+        let lnx = write_lnx(std::slice::from_ref(&f));
+        let text = String::from_utf8_lossy(&lnx);
+        // 250 blocks of records and three side sectors.
+        assert!(text.contains("\r253\rR\r254\r255\r"), "{text:.200}");
+        assert_eq!(parse_lnx(&lnx).unwrap(), [f]);
     }
 }

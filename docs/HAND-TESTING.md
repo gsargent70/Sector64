@@ -24,6 +24,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
+### EDIT-17: REL and GEOS files into archives (#102)
+
+- [ ] Put a REL file into an LNX with Sector64, then unpack it with the real
+      Lynx (or Ultimate Lynx) on a C64 or in VICE: the REL file should come
+      out with its records and record length.
+- [ ] Unpack a real Lynx archive holding a REL file with Sector64: its
+      records should read right.
+
 ### FMT-20: GEOS disk to GEOS disk (#101)
 
 - [ ] Convert a GEOS disk from your collection to a D81 (and a 1541 GEOS

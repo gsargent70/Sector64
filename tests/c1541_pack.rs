@@ -17,7 +17,7 @@ fn c1541_available() -> bool {
 }
 
 fn files() -> Vec<ImportFile> {
-    let prg = |name: &str, data: Vec<u8>| ImportFile { name: name.into(), file_type: FileType::Prg, data };
+    let prg = |name: &str, data: Vec<u8>| ImportFile { name: name.into(), file_type: FileType::Prg, data, record_len: 0 };
     vec![
         prg("HELLO", [0x01u8, 0x08].into_iter().chain(0..100).collect()),
         prg("BETA", vec![0x5A; 300]),           // multi-block

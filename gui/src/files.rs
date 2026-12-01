@@ -97,6 +97,7 @@ fn host_file(
         name: cbm_name_from(path),
         file_type,
         data: bytes.clone(),
+        record_len: 0,
     };
     let pc64 = match ext.as_bytes() {
         [t @ (b'p' | b's' | b'u' | b'r' | b'd'), b'0'..=b'9', b'0'..=b'9'] => Some(*t),
@@ -109,6 +110,7 @@ fn host_file(
             name: cbm_name_from(path),
             file_type: FileType::Seq,
             data: sector64::petscii::text_to_petscii(&String::from_utf8_lossy(&bytes)),
+            record_len: 0,
         })),
         ("seq", _) => Ok(Ok(named(FileType::Seq))),
         ("usr", _) => Ok(Ok(named(FileType::Usr))),
@@ -123,6 +125,7 @@ fn host_file(
                     name: sector64::petscii::field_to_string(&bytes[3..19]),
                     file_type: FileType::Usr,
                     data: bytes,
+                    record_len: 0,
                 },
                 kind: Kind::Geos,
             }))
@@ -156,6 +159,7 @@ fn host_file(
                 name: whole.to_uppercase().chars().take(16).collect(),
                 file_type: fallback,
                 data: bytes,
+                record_len: 0,
             }))
         }
     }
@@ -282,7 +286,15 @@ pub(crate) fn copy_rows(src: &Pane, dest: &mut Pane, rows: &[usize], dest_name: 
                 _ => copy_bytes(&mut ed.disk, node),
             }
         } else if let Some(stage) = &mut dest.archive {
-            node_file(node).map(|f| stage.push(f))
+            // From a disk: a REL file with its record length, a GEOS file
+            // as its CVT.
+            match (src_disk, entries.as_ref().and_then(|e| e.get(i))) {
+                (Some(d), Some(entry)) => d
+                    .archive_member(entry)
+                    .map(|f| stage.push(f))
+                    .map_err(|e| e.to_string()),
+                _ => node_file(node).map(|f| stage.push(f)),
+            }
         } else {
             Err("nothing to copy into".to_string())
         };
@@ -314,6 +326,10 @@ pub(crate) fn copy_bytes(disk: &mut Disk, node: &Node) -> Result<(), String> {
     if disk.find_entry(&name).ok().flatten().is_some() {
         return Err(sector64::Error::FileExists.to_string());
     }
+    // A GEOS file kept as its CVT goes back whole onto a GEOS disk.
+    if disk.is_geos() && sector64::vlir::is_cvt(&f.data) {
+        return disk.write_cvt(&f.data).map_err(|e| e.to_string());
+    }
     disk.write_file(&f.name, f.file_type, &f.data)
         .map_err(|e| e.to_string())
 }
@@ -333,6 +349,7 @@ pub(crate) fn node_file(node: &Node) -> Result<ImportFile, String> {
         name: node.name.clone(),
         file_type,
         data: data.clone(),
+        record_len: 0,
     })
 }
 

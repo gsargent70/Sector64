@@ -405,8 +405,13 @@ format the output's extension picks.
   disk. A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS
   files come along whole, and so do the files on its border. GEOS doesn't
   use an 8050 or 8250, so going to a D80 or D82 its GEOS files are listed
-  with the reason and left out, as are REL and GEOS files going into an archive, CMD
-  subdirectories, and anything that doesn't fit on the new disk.
+  with the reason and left out, as are CMD subdirectories and anything
+  that doesn't fit on the new disk.
+- Into an archive, a GEOS file goes as its CVT (its icon, description and
+  every record; `s64conv` notes it), which goes back onto a GEOS disk
+  whole. A REL file goes into an LNX, which keeps its record length (its
+  side sectors in front of its records, as Lynx keeps them); a T64 or LBR
+  can't, so there it's left out with the reason.
 
 It won't replace an existing output file unless given `--force`.
 
@@ -480,6 +485,9 @@ D2M images and X64 files can be edited too; an X64 keeps its header). Edits are 
     header and side sectors built for the disk.
   - A `.cvt` becomes a GEOS file, with its info block and every VLIR
     record, named inside the CVT. It goes onto a GEOS disk only.
+  - From an LNX, a REL file comes back as a REL file, with its record
+    length; onto a GEOS disk, a member that's a CVT comes back as the GEOS
+    file it was.
 
 An `<entry>` is a file's name (the first with that name, in any case),
 or `#N` for the Nth entry in directory order. Separators all share one

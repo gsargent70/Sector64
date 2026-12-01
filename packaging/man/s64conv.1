@@ -16,7 +16,9 @@ An archive made into a disk is named after the archive, with ID \fB01\fR. Member
 .IP \(bu 2
 Separators are left out of an archive, and a T64 records every file as PRG (VICE reads them that way); \fBs64conv\fR says so on stderr. LNX and LBR keep the types.
 .IP \(bu 2
-Disk to disk, a REL file comes along with side sectors built for the new disk. A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS files come along whole, and so do the files on its border. GEOS doesn't use an 8050 or 8250, so going to a D80 or D82 its GEOS files are listed with the reason and left out, as are REL and GEOS files going into an archive, CMD subdirectories, and anything that doesn't fit on the new disk.
+Disk to disk, a REL file comes along with side sectors built for the new disk. A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS files come along whole, and so do the files on its border. GEOS doesn't use an 8050 or 8250, so going to a D80 or D82 its GEOS files are listed with the reason and left out, as are CMD subdirectories and anything that doesn't fit on the new disk.
+.IP \(bu 2
+Into an archive, a GEOS file goes as its CVT (its icon, description and every record; \fBs64conv\fR notes it), which goes back onto a GEOS disk whole. A REL file goes into an LNX, which keeps its record length (its side sectors in front of its records, as Lynx keeps them); a T64 or LBR can't, so there it's left out with the reason.
 .PP
 It won't replace an existing output file unless given \fB\-\-force\fR.
 .PP

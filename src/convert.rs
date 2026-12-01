@@ -5,10 +5,11 @@
 //! and separators) through [`Disk::copy_file_from`], REL files included,
 //! with side sectors built for the new disk. A GEOS disk becomes a GEOS
 //! disk (on a 1541, 1571 or 1581), so its GEOS files and the files on its
-//! border come along. Everything else goes file by
-//! file. Files that can't go across (GEOS files, which need a GEOS disk; REL
-//! files into an archive; a full disk; an unreadable member) are listed with
-//! the reason rather than stopping the conversion.
+//! border come along. Into an archive, a GEOS file goes as its CVT, and a
+//! REL file into an LNX, which keeps its record length. Everything else
+//! goes file by file. Files that can't go across (GEOS files onto a disk
+//! that isn't GEOS; REL files into a T64 or LBR; a full disk; an unreadable
+//! member) are listed with the reason rather than stopping the conversion.
 
 use crate::container::{write_lbr, write_lnx, write_t64, ImportFile};
 use crate::directory::FileType;
@@ -191,10 +192,8 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
         }
         let why = if src.is_subdirectory(e) {
             Some(subdirectory.to_string())
-        } else if e.file_type == FileType::Rel {
-            Some("REL files can't go into an archive yet".to_string())
-        } else if src.is_geos_file(e) {
-            Some("GEOS files can't go into an archive yet".to_string())
+        } else if e.file_type == FileType::Rel && to != Target::Lnx {
+            Some("a REL file goes into an LNX only, which keeps its record length".to_string())
         } else {
             None
         };
@@ -202,12 +201,12 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
             skipped.push((e.name.clone(), why));
             continue;
         }
-        match src.read_entry(e) {
-            Ok(data) => files.push(ImportFile {
-                name: e.name.clone(),
-                file_type: e.file_type,
-                data,
-            }),
+        if src.is_geos_file(e) {
+            let how = "stored as its CVT, which keeps its icon, description and records";
+            notes.push((e.name.clone(), how.to_string()));
+        }
+        match src.archive_member(e) {
+            Ok(f) => files.push(f),
             Err(err) => skipped.push((e.name.clone(), err.to_string())),
         }
     }
@@ -236,6 +235,7 @@ pub fn convert_files(title: &str, files: &[ListedFile], to: Target) -> Converted
                 name: f.name.clone(),
                 file_type,
                 data: data.clone(),
+                record_len: 0,
             }),
             Err(e) => skipped.push((f.name.clone(), e.to_string())),
         }
@@ -297,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rel_file_converts_onto_a_disk_but_not_into_an_archive() {
+    fn a_rel_file_converts_onto_a_disk_and_into_an_lnx() {
         let mut src = source();
         let records: Vec<u8> = (0..30 * 200).map(|i| i as u8).collect();
         src.write_rel("DATA", 30, &records).unwrap();
@@ -308,14 +308,49 @@ mod tests {
         assert_eq!(d.read_rel(&e).unwrap().records.concat(), records);
         assert!(d.repair_plan().choices.is_empty());
 
+        // An LNX keeps its record length; it reads back as it went in.
         let c = convert_disk(&src, Target::Lnx).unwrap();
-        assert_eq!(
-            c.skipped,
-            [(
-                "DATA".to_string(),
-                "REL files can't go into an archive yet".to_string()
-            )]
-        );
+        assert!(c.skipped.is_empty(), "{:?}", c.skipped);
+        let back = crate::container::parse_lnx(&c.bytes).unwrap();
+        let rel = back.iter().find(|f| f.name == "DATA").unwrap();
+        assert_eq!((rel.file_type, rel.record_len), (FileType::Rel, 30));
+        assert_eq!(rel.data, records);
+        // The files after it are where they should be.
+        assert_eq!(back.last().unwrap().name, "DATA");
+        assert_eq!(back[0].data, [1, 8, 1, 2, 3]);
+
+        // A T64 or LBR can't say it.
+        for to in [Target::T64, Target::Lbr] {
+            let c = convert_disk(&src, to).unwrap();
+            assert_eq!(c.skipped.len(), 1, "{to:?}");
+            assert!(c.skipped[0].1.contains("into an LNX only"), "{to:?}");
+        }
+    }
+
+    #[test]
+    fn a_geos_file_goes_into_an_archive_as_its_cvt() {
+        let mut src = Disk::format("GEOS SRC", "G1");
+        src.make_geos(false).unwrap();
+        src.write_cvt(&seq_cvt("DOC", &[7; 700])).unwrap();
+        for to in [Target::Lnx, Target::Lbr, Target::T64] {
+            let c = convert_disk(&src, to).unwrap();
+            assert!(c.skipped.is_empty(), "{to:?}");
+            assert!(c.notes.iter().any(|n| n.1.contains("CVT")), "{to:?}");
+            let files = match to {
+                Target::Lnx => crate::container::parse_lnx(&c.bytes).unwrap(),
+                Target::Lbr => crate::container::parse_lbr(&c.bytes).unwrap(),
+                _ => parse_t64(&c.bytes).unwrap(),
+            };
+            let cvt = &files[0].data;
+            assert!(crate::vlir::is_cvt(cvt), "{to:?}");
+            // And back onto a GEOS disk, whole.
+            let mut back = Disk::format("BACK", "B1");
+            back.make_geos(false).unwrap();
+            back.write_cvt(cvt).unwrap();
+            let e = back.find_entry("DOC").unwrap().unwrap();
+            assert_eq!(back.read_entry(&e).unwrap(), vec![7; 700]);
+            assert_eq!(back.geos_cvt(&e).unwrap()[30..], cvt[30..]);
+        }
     }
 
     #[test]

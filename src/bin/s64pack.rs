@@ -37,7 +37,7 @@ fn main() -> ExitCode {
         };
         let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("file");
         let name: String = stem.to_uppercase().chars().take(16).collect();
-        files.push(ImportFile { name, file_type: FileType::Prg, data });
+        files.push(ImportFile { name, file_type: FileType::Prg, data, record_len: 0 });
     }
 
     let lower = out.to_ascii_lowercase();

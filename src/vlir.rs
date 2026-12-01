@@ -108,6 +108,47 @@ impl Disk {
         Ok(out)
     }
 
+    /// Any GEOS file whole, as a CVT: a VLIR file as
+    /// [`Disk::read_vlir_cvt`] gives it, a sequential one as its entry and
+    /// the signature (in a block), its info block, then its data. (VICE's
+    /// `c1541` can't be the check for these: its `geoswrite` keeps only the
+    /// first block of a sequential file's data.)
+    pub fn geos_cvt(&self, e: &Entry) -> Result<Vec<u8>> {
+        if self.is_vlir(e) {
+            return self.read_vlir_cvt(e);
+        }
+        if !self.is_geos_file(e) || e.side_track == 0 || e.rel_record_len != 0 {
+            return Err(Error::InvalidContainer);
+        }
+        let slot = self.raw_slot(e)?;
+        let mut out = slot[2..].to_vec();
+        out.extend_from_slice(SIGNATURE);
+        out.resize(BLOCK, 0);
+        out.extend_from_slice(&self.block(e.side_track, e.side_sector)?[2..]);
+        out.extend_from_slice(&self.read_entry(e)?);
+        Ok(out)
+    }
+
+    /// A file as it goes into an archive: a REL file's records with its
+    /// record length, a GEOS file as its CVT ([`Disk::geos_cvt`]), and any
+    /// other file's bytes.
+    pub fn archive_member(&self, e: &Entry) -> Result<crate::ImportFile> {
+        let (data, record_len) = if e.file_type == FileType::Rel {
+            let rel = self.read_rel(e)?;
+            (rel.records.concat(), rel.record_len)
+        } else if self.is_geos_file(e) {
+            (self.geos_cvt(e)?, 0)
+        } else {
+            (self.read_entry(e)?, 0)
+        };
+        Ok(crate::ImportFile {
+            name: e.name.clone(),
+            file_type: e.file_type,
+            data,
+            record_len,
+        })
+    }
+
     /// Whether an entry is a GEOS file, with an info block (and maybe VLIR
     /// records) that a byte copy would lose: a VLIR file on any disk (see
     /// [`Disk::is_vlir`]), or, on a GEOS disk, a file whose entry names an

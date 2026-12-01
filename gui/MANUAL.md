@@ -572,8 +572,8 @@ ADDING FILES
       name, so a file extracted as GAME V1.2 comes back as
       GAME V1.2.
   Names are uppercased and cut to 16 characters. A bare .rel
-  file can't be added, since it doesn't say its record length;
-  REL and GEOS files can't go into a new archive yet. Everything
+  file can't be added, since it doesn't say its record length.
+  Everything
   added at once is one
   undo step, and a toast says what was added and anything that
   couldn't be.
@@ -694,10 +694,14 @@ THE UNSAVED-CHANGES GUARD
          .t64   tape image
          .lnx   Lynx
          .lbr   Library
-         .p00   PC64 (exactly one file per .p00)
+         .p00   PC64 (exactly one file per .p00; .r00 for a
+                REL file, which keeps its record length)
 
 The staging list shows the files you have added and their sizes
-before you save.
+before you save. A GEOS file goes in as its CVT, which comes back
+onto a GEOS disk whole. A REL file keeps its record length in an
+.lnx (or a .r00); a .t64 or .lbr can't say it, so Sector64 asks
+for one of those instead.
 
 CONVERTING TO ANOTHER FORMAT
 
@@ -716,9 +720,11 @@ CONVERTING TO ANOTHER FORMAT
       its GEOS files come along whole, with the files on its
       border. GEOS doesn't use an 8050 or 8250, so a D80 or
       D82 leaves them out.
+    - Into an archive, GEOS files go as their CVTs, and REL
+      files into an LNX, which keeps their record length.
     - Left out, with the toast naming them and saying why:
-      GEOS files on a disk that isn't GEOS, REL and GEOS files
-      going into an archive, and anything that doesn't fit.
+      GEOS files on a disk that isn't GEOS, REL files going
+      into a T64 or LBR, and anything that doesn't fit.
   The command-line tool s64conv does the same (see CLI.md).
 
 

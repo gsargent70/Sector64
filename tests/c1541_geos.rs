@@ -273,6 +273,18 @@ fn a_cvt_added_by_sector64_reads_as_c1541_geoswrite_makes_it() {
             }
         }
         assert!(a == b, "{sample}: c1541 reads the added file differently");
+        // Sector64's own CVT of it is c1541's (both samples are VLIR;
+        // c1541's geoswrite keeps only a sequential file's first block).
+        let name = sector64::cvt::parse_cvt(&cvt).unwrap().name;
+        let e = d.find_entry(&name).unwrap().unwrap();
+        let mut ours_cvt = d.geos_cvt(&e).unwrap();
+        for at in [1, 2, 0x13, 0x14] {
+            ours_cvt[at] = 0;
+        }
+        assert!(
+            ours_cvt == b,
+            "{sample}: geos_cvt isn't what c1541 geosread writes"
+        );
         c1541(&[ours_s, "-validate"]);
         assert!(
             std::fs::read(&ours).unwrap() == d.as_bytes(),

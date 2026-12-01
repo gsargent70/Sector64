@@ -48,6 +48,7 @@ fn inputs(at: &Path) -> (String, String) {
         name: "INSIDE".into(),
         file_type: FileType::Prg,
         data: b"say hello".to_vec(),
+        record_len: 0,
     };
     std::fs::write(&lnx, write_lnx(&[member])).unwrap();
     (
