@@ -24,6 +24,17 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
+### FMT-14: CMD subdirectories (#99)
+
+- [ ] If you have CMD disk images with subdirectories (from an FD-2000/4000
+      or a CMD HD): `s64ls` should list every subdirectory's files as
+      `DIR/NAME`, `s64extract` should get one by its path, and
+      `s64val --health` and Validate / Repair should find nothing lost.
+      No real one was available to check against: the tests build
+      subdirectories from CMD's published layout.
+- [ ] With a real CMD drive (or VICE with CMD's ROM), make a subdirectory
+      with `@MD:NAME`, save a file into it, and check Sector64 reads it.
+
 ### DISK-11: re-lay a disk (#98)
 
 - [ ] Re-lay a well-used disk from your collection (Tools > Re-lay Disk)

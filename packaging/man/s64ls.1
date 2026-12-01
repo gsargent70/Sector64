@@ -25,7 +25,16 @@ s64ls games.d64
 .fi
 .RE
 .PP
-With \fB\-\-json\fR: \fBname\fR, \fBid\fR, \fBdos_type\fR, \fBblocks_free\fR (\fBnull\fR where the format keeps no count), and \fBfiles\fR, each with \fBindex\fR (from 1, directory order), \fBname\fR, \fBname_hex\fR (the 16 raw name bytes, so PETSCII survives exactly), \fBtype\fR, \fBblocks\fR, \fBclosed\fR, \fBlocked\fR, \fBtrack\fR and \fBsector\fR (its first block), and \fBsize\fR in bytes (\fBnull\fR if it can't be read). For an archive: \fBname\fR, \fBformat\fR (e.g. \fB"Lynx archive"\fR), and \fBfiles\fR, each with \fBindex\fR, \fBname\fR, \fBtype\fR (empty where the format keeps none), \fBsize\fR, \fBpacked\fR (\fB{size, method}\fR or \fBnull\fR) and \fBerror\fR (or \fBnull\fR).
+On a CMD disk with subdirectories (type \fBdir\fR), each subdirectory's files follow it, named by their path:
+.PP
+.RS 4
+.nf
+2    "TOOLS"            dir
+4    "TOOLS/EDIT"       prg
+.fi
+.RE
+.PP
+With \fB\-\-json\fR: \fBname\fR, \fBid\fR, \fBdos_type\fR, \fBblocks_free\fR (\fBnull\fR where the format keeps no count), and \fBfiles\fR, each with \fBindex\fR (from 1, directory order), \fBname\fR, \fBpath\fR (\fBDIR/NAME\fR in a subdirectory, otherwise the name), \fBdepth\fR (0 in the top directory), \fBname_hex\fR (the 16 raw name bytes, so PETSCII survives exactly), \fBtype\fR, \fBblocks\fR, \fBclosed\fR, \fBlocked\fR, \fBtrack\fR and \fBsector\fR (its first block), and \fBsize\fR in bytes (\fBnull\fR if it can't be read). For an archive: \fBname\fR, \fBformat\fR (e.g. \fB"Lynx archive"\fR), and \fBfiles\fR, each with \fBindex\fR, \fBname\fR, \fBtype\fR (empty where the format keeps none), \fBsize\fR, \fBpacked\fR (\fB{size, method}\fR or \fBnull\fR) and \fBerror\fR (or \fBnull\fR).
 .SH CONVENTIONS
 .IP \(bu 2
 \fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.

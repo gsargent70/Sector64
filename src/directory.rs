@@ -69,6 +69,9 @@ impl FileType {
             FileType::Prg => "prg",
             FileType::Usr => "usr",
             FileType::Rel => "rel",
+            // A 1581 partition, and a CMD native subdirectory.
+            FileType::Other(5) => "cbm",
+            FileType::Other(6) => "dir",
             FileType::Other(_) => "???",
         }
     }

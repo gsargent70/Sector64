@@ -101,6 +101,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   drive does). Only the slack after a file's last byte is masked: `c1541`
   leaves old bytes there, Sector64 writes zeros. Crossing to the other
   side of the directory, the count restarts at sector 0.
+- CMD native subdirectories (`src/cmddir.rs`, FMT-14) have no oracle:
+  `c1541` can't make CMD images and VICE has no CMD ROM here. Fixtures are
+  built from the published layout (`cmddir::tests::nested`, and
+  `tests/cmd_subdirs.rs` with public API only). Files in subdirectories
+  come after the top directory's in `BlockMap::files` and repair's
+  `all_slots`, named by path; `Disk::directory` stays the top directory,
+  which the GUI's row indexes rely on.
 - `tests/c1541_geos.rs` checks GEOS VLIR files read whole
   (`Disk::read_whole`, `src/vlir.rs`) against `c1541 geoswrite` +
   `geosread`, byte for byte, using the samples' CVTs. c1541 turns typed

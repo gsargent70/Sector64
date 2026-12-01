@@ -90,11 +90,21 @@ one and the reason for one that can't be read:
 s64ls games.d64
 ```
 
+On a CMD disk with subdirectories (type `dir`), each subdirectory's files
+follow it, named by their path:
+
+```
+2    "TOOLS"            dir
+4    "TOOLS/EDIT"       prg
+```
+
 With `--json`: `name`, `id`, `dos_type`, `blocks_free` (`null` where the
 format keeps no count), and `files`, each with `index` (from 1, directory
-order), `name`, `name_hex` (the 16 raw name bytes, so PETSCII survives
-exactly), `type`, `blocks`, `closed`, `locked`, `track` and `sector` (its
-first block), and `size` in bytes (`null` if it can't be read). For an
+order), `name`, `path` (`DIR/NAME` in a subdirectory, otherwise the name),
+`depth` (0 in the top directory), `name_hex` (the 16 raw name bytes, so
+PETSCII survives exactly), `type`, `blocks`, `closed`, `locked`, `track`
+and `sector` (its first block), and `size` in bytes (`null` if it can't be
+read). For an
 archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
 `index`, `name`, `type` (empty where the format keeps none), `size`,
 `packed` (`{size, method}` or `null`) and `error` (or `null`).
@@ -111,7 +121,8 @@ instead of raw bytes, converted from PETSCII the way `petcat -text` does
 `{$xx}`).
 
 Writes the raw bytes of the named file to stdout. `<name>` is matched
-case-insensitively against the displayed directory name. A GEOS VLIR
+case-insensitively against the displayed directory name; a file in a CMD
+subdirectory is named by its path, `DIR/NAME`. A GEOS VLIR
 file comes out whole, as a CVT (every record, its INFO block and its
 directory entry, as VICE's `c1541 geosread` writes one), so save it as
 `.cvt`. Redirect to save:
@@ -392,8 +403,8 @@ format the output's extension picks.
   LBR keep the types.
 - Disk to disk, a REL file comes along with side sectors built for the new
   disk. GEOS files need a GEOS disk, so they're listed with the reason and
-  left out, as are REL and GEOS files going into an archive and anything
-  that doesn't fit on the new disk.
+  left out, as are REL and GEOS files going into an archive, CMD
+  subdirectories, and anything that doesn't fit on the new disk.
 
 It won't replace an existing output file unless given `--force`.
 

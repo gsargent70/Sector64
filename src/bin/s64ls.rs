@@ -75,10 +75,12 @@ fn print_listing(disk: &Disk) -> sector64::Result<()> {
     // Reverse-video header line, as `LOAD"$",8` would show it.
     outln!("0 \"{:<16}\" {} {}", header.name, header.id, header.dos_type);
 
-    for e in disk.directory()? {
+    // A CMD subdirectory's files follow it, by their paths.
+    for t in disk.tree()? {
+        let e = &t.entry;
         let (splat, lock) = e.flags();
         // blocks, then "name" in quotes, then the type with its flags.
-        let quoted = format!("\"{}\"", e.name);
+        let quoted = format!("\"{}\"", t.path);
         outln!("{:<5}{:<18}{}{}{}", e.blocks, quoted, splat, e.file_type.mnemonic(), lock);
     }
 
@@ -99,13 +101,16 @@ fn print_json(disk: &Disk) -> sector64::Result<()> {
     use common::{hex_string, Json};
     let header = disk.header()?;
     let files = disk
-        .directory()?
+        .tree()?
         .iter()
         .enumerate()
-        .map(|(i, e)| {
+        .map(|(i, t)| {
+            let e = &t.entry;
             Json::Obj(vec![
                 ("index", Json::num(i + 1)),
                 ("name", Json::str(&e.name)),
+                ("path", Json::str(&t.path)),
+                ("depth", Json::num(t.depth)),
                 ("name_hex", Json::str(hex_string(&e.name_raw))),
                 ("type", Json::str(e.file_type.mnemonic())),
                 ("blocks", Json::num(e.blocks)),

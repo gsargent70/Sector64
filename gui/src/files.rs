@@ -158,8 +158,17 @@ pub(crate) fn disk_nodes(disk: &Disk) -> (String, Vec<Node>) {
             badge: e.file_type.mnemonic().to_string(),
             detail,
             blocks: e.blocks as u32,
-            // A GEOS VLIR file whole, as a CVT.
-            data: disk.read_whole(e).map_err(|x| x.to_string()),
+            // A GEOS VLIR file whole, as a CVT. A CMD subdirectory isn't a
+            // file: say what's in it.
+            data: if disk.is_subdirectory(e) {
+                Err(format!(
+                    "a CMD subdirectory of {} entries: the window can't open \
+                     subdirectories yet (s64ls lists them, s64extract takes DIR/NAME)",
+                    disk.subdirectory(e).len()
+                ))
+            } else {
+                disk.read_whole(e).map_err(|x| x.to_string())
+            },
             shown: glyph_name(&e.name_raw),
         });
     }

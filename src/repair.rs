@@ -316,7 +316,7 @@ impl Disk {
             applied += 1;
         }
         // Without a readable directory nothing else can be done safely.
-        let slots = disk.entry_slots()?;
+        let slots = disk.all_slots()?;
         let slot = |file: usize| slots.get(file).ok_or(Error::FileNotFound);
 
         let removed: Vec<usize> = plan
@@ -360,7 +360,7 @@ impl Disk {
         for fix in plan.chosen() {
             match fix {
                 Fix::SplitFile { file, .. } if !removed.contains(file) => {
-                    disk.split_file(*file, &removed, slot(*file)?.0)?;
+                    disk.split_file(slot(*file)?.0)?;
                     applied += 1;
                 }
                 Fix::MarkUsed { .. } => {
@@ -396,9 +396,12 @@ impl Disk {
 
     /// Give a file its own copies of the blocks it shares, from the first
     /// shared one to its end.
-    fn split_file(&mut self, file: usize, removed: &[usize], at: Slot) -> Result<()> {
-        // Files removed before this one have moved it up the directory.
-        let index = file - removed.iter().filter(|&&r| r < file).count();
+    fn split_file(&mut self, at: Slot) -> Result<()> {
+        // Files removed before this one have moved it up the list (and a
+        // removed subdirectory takes its files with it): find it by its slot.
+        let Some(index) = self.all_slots()?.iter().position(|(s, _)| *s == at) else {
+            return Ok(());
+        };
         let map = self.block_map();
         let Some((from, _)) = self.shared_with(&map, index) else {
             return Ok(()); // the file it shared with is gone
@@ -476,14 +479,8 @@ impl Disk {
     }
 
     /// Why the disk may hold files the directory doesn't list, if it may.
+    /// (Files in CMD subdirectories are listed: see [`Disk::tree`].)
     fn hidden_files(&self) -> Option<&'static str> {
-        let subdirs = matches!(self.geometry(), Geometry::CmdNative { .. })
-            && self
-                .directory()
-                .is_ok_and(|d| d.iter().any(|e| e.file_type == FileType::Other(6)));
-        if subdirs {
-            return Some("they may belong to files in subdirectories");
-        }
         if self.is_geos() {
             let dir = self.geometry().directory_track();
             let h = self.block(dir, self.geometry().header_sector()).ok()?;
@@ -510,6 +507,14 @@ impl Disk {
 
     /// Every used directory entry with its place, in [`Disk::directory`]'s
     /// order.
+    /// [`Disk::entry_slots`], then the slots in CMD subdirectories, in the
+    /// order of [`BlockMap::files`].
+    pub(crate) fn all_slots(&self) -> Result<Vec<(Slot, Entry)>> {
+        let mut slots = self.entry_slots()?;
+        slots.extend(self.nested_slots());
+        Ok(slots)
+    }
+
     pub(crate) fn entry_slots(&self) -> Result<Vec<(Slot, Entry)>> {
         self.directory()?; // the chain is sound
         let dir = self.geometry().directory_track();

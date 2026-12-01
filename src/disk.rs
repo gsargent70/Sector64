@@ -679,7 +679,8 @@ impl Disk {
             ..Default::default()
         };
 
-        for entry in self.directory()? {
+        let nested = self.nested_slots().into_iter().map(|(_, e)| e);
+        for entry in self.directory()?.into_iter().chain(nested) {
             if self.is_placeholder(&entry) {
                 continue;
             }
@@ -1192,6 +1193,11 @@ impl Disk {
             s.copy_from_slice(&b[slot * SLOT_SIZE..slot * SLOT_SIZE + SLOT_SIZE]);
             Entry::parse(&s)
         };
+        // As CMD DOS's RD, only an empty subdirectory goes: its files'
+        // blocks would be lost with it.
+        if self.is_subdirectory(&entry) && !self.subdirectory(&entry).is_empty() {
+            return Err(Error::SubdirectoryNotEmpty);
+        }
 
         let mut freed = 0usize;
         // Directory art points at the directory itself, whose blocks aren't

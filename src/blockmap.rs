@@ -84,7 +84,9 @@ pub struct BlockMap {
     /// `tracks[t - 1][s]` is track `t`, sector `s`. Track lengths follow the
     /// disk's zones (e.g. 21 to 17 sectors on a 1541).
     pub tracks: Vec<Vec<MapBlock>>,
-    /// The directory entries, in directory order; [`Owner::File`] indexes this.
+    /// The directory entries, in directory order, then the entries in CMD
+    /// native subdirectories, named by their paths (`DIR/NAME`);
+    /// [`Owner::File`] indexes this.
     pub files: Vec<Entry>,
     /// Each file's blocks in the order they were reached: its data chain (or
     /// VLIR index then records), then any REL side sectors or GEOS info
@@ -288,7 +290,11 @@ impl Disk {
             }
         }
 
+        // The top directory's entries, then those in CMD subdirectories,
+        // named by their paths.
         map.files = self.directory().unwrap_or_default();
+        map.files
+            .extend(self.nested_slots().into_iter().map(|(_, e)| e));
         map.chains = vec![Vec::new(); map.files.len()];
         for i in 0..map.files.len() {
             let e = map.files[i].clone();

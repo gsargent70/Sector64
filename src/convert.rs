@@ -148,10 +148,15 @@ impl Converted {
 pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
     let entries = src.directory()?;
     let (mut copied, mut skipped) = (Vec::new(), Vec::new());
+    let subdirectory = "a CMD subdirectory: its files aren't copied yet";
     if to.is_disk() {
         let header = src.header()?;
         let mut disk = to.blank(&header.name, &header.id);
         for e in &entries {
+            if src.is_subdirectory(e) {
+                skipped.push((e.name.clone(), subdirectory.to_string()));
+                continue;
+            }
             match disk.copy_file_from(src, e) {
                 Ok(()) => copied.push(e.name.clone()),
                 Err(err) => skipped.push((e.name.clone(), err.to_string())),
@@ -165,7 +170,9 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
             notes.push((e.name.clone(), "a separator line, left out".to_string()));
             continue;
         }
-        let why = if e.file_type == FileType::Rel {
+        let why = if src.is_subdirectory(e) {
+            Some(subdirectory.to_string())
+        } else if e.file_type == FileType::Rel {
             Some("REL files can't go into an archive yet".to_string())
         } else if src.is_geos_file(e) {
             Some("GEOS files can't go into an archive yet".to_string())

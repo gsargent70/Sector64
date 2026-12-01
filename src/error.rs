@@ -56,6 +56,8 @@ pub enum Error {
     /// This kind of file can't be copied to another disk (the reason says
     /// which: REL and GEOS files need structure a plain copy would lose).
     CannotCopy(&'static str),
+    /// A CMD subdirectory with files in it can't be scratched.
+    SubdirectoryNotEmpty,
     /// The disk can't be re-laid ([`crate::Disk::relaid`]), and why.
     CannotRelay(String),
     /// One member of a container can't be read, and why (a ZIP member
@@ -100,6 +102,9 @@ impl fmt::Display for Error {
             Error::DiskFull => write!(f, "not enough free blocks on the disk"),
             Error::FileExists => write!(f, "a file with that name already exists"),
             Error::CannotCopy(why) => write!(f, "can't copy {why}"),
+            Error::SubdirectoryNotEmpty => {
+                write!(f, "the subdirectory has files in it; scratch them first")
+            }
             Error::CannotRelay(why) => write!(f, "can't re-lay this disk: {why}"),
             Error::DirectoryFull => write!(f, "directory is full"),
             Error::FileNotFound => write!(f, "file not found"),

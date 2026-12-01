@@ -10,7 +10,7 @@ s64extract [\-\-list[=v2|7.0|simons] | \-\-text] <image> <name>
 .PP
 With \fB\-\-text\fR, a text file (a SEQ, say) is written as readable text instead of raw bytes, converted from PETSCII the way \fBpetcat \-text\fR does (lower and upper case, RETURN as a line break; codes with no text form as \fB{$xx}\fR).
 .PP
-Writes the raw bytes of the named file to stdout. \fB<name>\fR is matched case\-insensitively against the displayed directory name. A GEOS VLIR file comes out whole, as a CVT (every record, its INFO block and its directory entry, as VICE's \fBc1541 geosread\fR writes one), so save it as \fB.cvt\fR. Redirect to save:
+Writes the raw bytes of the named file to stdout. \fB<name>\fR is matched case\-insensitively against the displayed directory name; a file in a CMD subdirectory is named by its path, \fBDIR/NAME\fR. A GEOS VLIR file comes out whole, as a CVT (every record, its INFO block and its directory entry, as VICE's \fBc1541 geosread\fR writes one), so save it as \fB.cvt\fR. Redirect to save:
 .PP
 .RS 4
 .nf

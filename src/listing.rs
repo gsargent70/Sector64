@@ -28,16 +28,19 @@ pub struct Archive {
     pub files: Vec<ListedFile>,
 }
 
-/// The files on a disk, in directory order.
+/// The files on a disk, in directory order. Files in CMD subdirectories
+/// follow their subdirectory's entry, named by their paths (`DIR/NAME`);
+/// the subdirectory itself isn't a file, so it isn't listed.
 pub fn disk_files(disk: &Disk) -> Result<Vec<ListedFile>> {
     Ok(disk
-        .directory()?
+        .tree()?
         .into_iter()
-        .map(|e| ListedFile {
+        .filter(|t| !disk.is_subdirectory(&t.entry))
+        .map(|t| ListedFile {
             // A GEOS VLIR file whole, as a CVT.
-            data: disk.read_whole(&e),
-            kind: e.file_type.mnemonic(),
-            name: e.name,
+            data: disk.read_whole(&t.entry),
+            kind: t.entry.file_type.mnemonic(),
+            name: t.path,
             packed: None,
         })
         .collect())

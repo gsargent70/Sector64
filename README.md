@@ -179,6 +179,13 @@ job with those failure modes designed out:
   bitmap (no free-count byte exists), confirmed both ways with `c1541`: it
   reads back a file this crate added to a real D2M (and every file already
   there is unchanged), and a file it adds validates clean here.
+  **Subdirectories** (`Disk::tree`, `subdirectory`, `find_path`): a `DIR`
+  entry's start block is the subdirectory's header, laid out like the one at
+  1/1, which names its first directory block. `s64ls` lists each
+  subdirectory's files after it as `DIR/NAME`, `s64extract` takes such a
+  path, and the block map, validate and repair see every file, so repair
+  frees lost blocks on such disks too. A subdirectory with files in it can't
+  be scratched, as CMD DOS's `RD` won't remove one.
 
 - **CRT** (`crt::parse_crt` → `Crt`, `crt::describe`): cartridge images as
   emulators keep them. The header (machine, version, hardware type with its

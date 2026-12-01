@@ -87,7 +87,11 @@ fn main() -> ExitCode {
         }
     };
 
-    let entry = match disk.find_entry(&name) {
+    // A file in a CMD subdirectory is named by its path, DIR/NAME.
+    let entry = match disk.find_entry(&name).and_then(|e| match e {
+        Some(e) => Ok(Some(e)),
+        None => disk.find_path(&name),
+    }) {
         Ok(Some(e)) => e,
         Ok(None) => {
             eprintln!("s64extract: no file named \"{name}\" on this disk");

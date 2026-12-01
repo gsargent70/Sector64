@@ -261,12 +261,21 @@ COLUMNS AND TYPE BADGES
              USR  user            (purple)
              REL  relative        (yellow)
              DEL  deleted/scratched (grey)
+             DIR  a CMD subdirectory
+             CBM  a 1581 partition
   NAME   The Commodore file name (up to 16 characters).
   BLK    Size in 254-byte disk blocks (disk images only).
   SIZE   Size in bytes.
 
 Columns are padded to line up, so sizes and units sit in neat
 columns however long the names are.
+
+A CMD disk (D2M or DNP) can have subdirectories. The window lists
+the top directory, each subdirectory as a DIR row; it can't open
+one yet. The Disk Map, Validate / Repair and Disk Health see every
+file in every subdirectory, and on the command line s64ls lists
+them as DIR/NAME and s64extract takes that path. A subdirectory
+with files in it can't be deleted, as CMD DOS won't remove one.
 
 SORTING
 
@@ -745,9 +754,10 @@ that was never closed, separating two names for the same file,
 and freeing blocks when they may be the rest of a damaged file.
 Untick Free unused blocks for copy-protected disks, which can
 hide data there. Broken REL and GEOS files can be removed but not
-repaired. C128 boot sectors, GEOS disks with files on the border,
-and CMD disks with subdirectories never have blocks freed that
-might still be needed, and lines of directory art are left alone.
+repaired. C128 boot sectors and GEOS disks with files on the
+border never have blocks freed that might still be needed, and
+lines of directory art are left alone. On a CMD disk, the files in
+subdirectories are checked and repaired like the others.
 
 The same repair runs from the command line, for scripts or many
 disks at once: s64val --repair (see CLI.md).
