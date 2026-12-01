@@ -22,6 +22,11 @@
 //! back, or to `-o FILE`. `--all` applies every fix, including those that
 //! can lose data; `--dry-run` only lists them. Exits non-zero if the disk
 //! still isn't clean afterwards.
+//!
+//! With `--relay`, writes every file again, laid out as the drive lays out
+//! a new file, and writes the image back (or to `-o FILE`; `--dry-run`
+//! only lists the files that would move). Exits non-zero if the disk can't
+//! be re-laid.
 
 #[macro_use]
 mod common;
@@ -30,15 +35,15 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
-const ABOUT: &str = "validate and repair a disk";
+const ABOUT: &str = "validate, repair and re-lay a disk";
 
 const USAGE: &str =
-    "usage: s64val [--map | --json] <image>\n       s64val --health [--json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>";
+    "usage: s64val [--map | --json] <image>\n       s64val --health [--json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>\n       s64val --relay [--dry-run] [-o out] <image>";
 
 fn main() -> ExitCode {
     common::help_and_version("s64val", ABOUT, USAGE);
     let (mut map, mut json, mut health) = (false, false, false);
-    let (mut repair, mut all, mut dry_run) = (false, false, false);
+    let (mut repair, mut all, mut dry_run, mut relay) = (false, false, false, false);
     let mut out: Option<std::ffi::OsString> = None;
     let mut path = None;
     let mut args = std::env::args_os().skip(1);
@@ -48,6 +53,7 @@ fn main() -> ExitCode {
             Some("--health") => health = true,
             Some("--json") => json = true,
             Some("--repair") => repair = true,
+            Some("--relay") => relay = true,
             Some("--all") => all = true,
             Some("--dry-run") => dry_run = true,
             Some("-o" | "--output") => match args.next() {
@@ -76,12 +82,16 @@ fn main() -> ExitCode {
         eprintln!("s64val: --map draws a picture; it has no JSON form\n{USAGE}");
         return ExitCode::from(2);
     }
-    if [map, repair, health].iter().filter(|&&x| x).count() > 1 {
-        eprintln!("s64val: use one of --map, --health and --repair\n{USAGE}");
+    if [map, repair, health, relay].iter().filter(|&&x| x).count() > 1 {
+        eprintln!("s64val: use one of --map, --health, --repair and --relay\n{USAGE}");
         return ExitCode::from(2);
     }
-    if !repair && (all || dry_run || out.is_some()) {
-        eprintln!("s64val: --all, --dry-run and -o go with --repair\n{USAGE}");
+    if (!(repair || relay) && (dry_run || out.is_some())) || (!repair && all) {
+        eprintln!("s64val: --dry-run and -o go with --repair or --relay, --all with --repair\n{USAGE}");
+        return ExitCode::from(2);
+    }
+    if relay && json {
+        eprintln!("s64val: --relay has no JSON form\n{USAGE}");
         return ExitCode::from(2);
     }
 
@@ -109,7 +119,7 @@ fn main() -> ExitCode {
     if health {
         return print_health(&disk, json);
     }
-    if repair {
+    if repair || relay {
         let target = match (&out, is_g64 && !dry_run) {
             (Some(o), _) => o.clone(),
             (None, true) => {
@@ -121,6 +131,9 @@ fn main() -> ExitCode {
             }
             (None, false) => path.clone(),
         };
+        if relay {
+            return run_relay(&disk, dry_run, &target);
+        }
         return run_repair(disk, all, dry_run, json, &target);
     }
 
@@ -365,4 +378,40 @@ fn run_repair(
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// `--relay`: write every file again, laid out as the drive lays out a new
+/// file, and write the image to `target` (unless it's a dry run or nothing
+/// moves).
+fn run_relay(disk: &Disk, dry_run: bool, target: &std::ffi::OsStr) -> ExitCode {
+    let relaid = match disk.relaid() {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("s64val: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    for name in &relaid.kept {
+        outln!("  stays    \"{name}\" (it's on the directory track)");
+    }
+    if relaid.moved.is_empty() {
+        outln!("Every file is already laid out as the drive lays it out; nothing to do.");
+        return ExitCode::SUCCESS;
+    }
+    let n = relaid.moved.len();
+    let verb = if dry_run { "would move" } else { "moved" };
+    outln!("{n} file{} {verb}:", if n == 1 { "" } else { "s" });
+    for name in &relaid.moved {
+        outln!("  \"{name}\"");
+    }
+    if dry_run {
+        outln!("Dry run: nothing written.");
+        return ExitCode::SUCCESS;
+    }
+    if let Err(e) = std::fs::write(target, relaid.disk.as_bytes()) {
+        eprintln!("s64val: cannot write {}: {e}", target.to_string_lossy());
+        return ExitCode::FAILURE;
+    }
+    outln!("Wrote {}.", target.to_string_lossy());
+    ExitCode::SUCCESS
 }

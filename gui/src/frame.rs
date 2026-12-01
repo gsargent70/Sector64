@@ -596,6 +596,16 @@ impl App {
                     if menu_entry(
                         ui,
                         is_disk,
+                        entry(&ic.blank, "Re-lay Disk", ""),
+                        "write every file again, laid out as the drive lays out a new \
+                         one: together, and quick to load",
+                        "open a disk image to re-lay it",
+                    ) {
+                        acts.push(Act::Relay);
+                    }
+                    if menu_entry(
+                        ui,
+                        is_disk,
                         entry(&ic.blank, "Undelete…", ""),
                         "list scratched files the directory still remembers, and bring \
                          back the ones whose blocks are still free",

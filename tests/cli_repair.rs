@@ -210,3 +210,50 @@ fn health_reports_read_errors_and_exits_non_zero_for_them() {
     let (code, text) = val(&["--health", "--map"], &clean);
     assert_eq!(code, Some(2), "{text}");
 }
+
+/// `--relay`: a fragmented disk is written again with its files laid out
+/// as the drive lays them out; a dry run writes nothing, and a damaged
+/// disk is refused.
+#[test]
+fn relay_lays_out_files_afresh_and_refuses_a_damaged_disk() {
+    let at = dir("relay");
+    let p = at.join("worn.d64");
+    let mut d = good();
+    d.scratch("F0").unwrap();
+    d.scratch("F2").unwrap();
+    d.write_file("LATE", FileType::Seq, &data(9, 254 * 30))
+        .unwrap();
+    let before = d.as_bytes().to_vec();
+    std::fs::write(&p, &before).unwrap();
+
+    let (code, out) = val(&["--relay", "--dry-run"], &p);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(
+        out.contains("would move") && out.contains("\"LATE\""),
+        "{out}"
+    );
+    assert!(std::fs::read(&p).unwrap() == before);
+
+    let q = at.join("relaid.d64");
+    let (code, out) = val(&["--relay", "-o", q.to_str().unwrap()], &p);
+    assert_eq!(code, Some(0), "{out}");
+    let n = Disk::load(std::fs::read(&q).unwrap()).unwrap();
+    let e = n.find_entry("LATE").unwrap().unwrap();
+    assert_eq!(n.read_entry(&e).unwrap(), data(9, 254 * 30));
+    assert!(n.validate().unwrap().is_clean());
+    assert!(
+        std::fs::read(&p).unwrap() == before,
+        "-o leaves the original"
+    );
+
+    // Done once, there's nothing more to do.
+    let (code, out) = val(&["--relay"], &q);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("nothing to do"), "{out}");
+
+    let b = at.join("bad.d64");
+    std::fs::write(&b, bad_bam().as_bytes()).unwrap();
+    let (code, out) = val(&["--relay"], &b);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("Validate / Repair it first"), "{out}");
+}

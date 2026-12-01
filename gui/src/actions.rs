@@ -447,6 +447,7 @@ impl App {
             Act::BasicAdd => self.basic_add(),
             Act::Validate => self.validate(),
             Act::Health => self.check_health(),
+            Act::Relay => self.relay_disk(),
             Act::ToggleGallery => {
                 self.show_gallery = !self.show_gallery;
                 self.gallery = None;
@@ -831,6 +832,43 @@ impl App {
         match self.pane.map_disk() {
             Some(d) => self.health = Some(d.health()),
             None => self.status = "Open a disk image to check its health".into(),
+        }
+    }
+
+    /// Tools > Re-lay Disk: every file written again, laid out as the drive
+    /// lays out a new file, as one step of Undo.
+    pub(crate) fn relay_disk(&mut self) {
+        let before = self.pane.snapshot();
+        let Some(ed) = &mut self.pane.disk else {
+            self.status = "Open a disk image to re-lay it".into();
+            return;
+        };
+        match ed.disk.relaid() {
+            Ok(r) if r.moved.is_empty() => {
+                self.status = "Every file is already laid out as the drive lays it out".into();
+            }
+            Ok(r) => {
+                let n = r.moved.len();
+                ed.disk = r.disk;
+                ed.dirty = true;
+                let kept = match r.kept.len() {
+                    0 => String::new(),
+                    k => format!(
+                        ", {k} left on the directory track, where the drive doesn't put files"
+                    ),
+                };
+                let done = format!(
+                    "Re-laid the disk ({n} file{} moved{kept})",
+                    if n == 1 { "" } else { "s" }
+                );
+                self.pane.record(before, &done);
+                self.pane.refresh();
+                self.status = done;
+            }
+            Err(sector64::Error::CannotRelay(why)) => {
+                self.status = format!("Can't re-lay this disk: {why}");
+            }
+            Err(e) => self.status = format!("Can't re-lay this disk: {e}"),
         }
     }
 

@@ -170,7 +170,8 @@ the right and the listing makes room for it:
     View     Preview (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
-    Tools    Validate / Repair, Undelete, Sector Editor,
+    Tools    Validate / Repair, Disk Health, Re-lay Disk,
+             Undelete, Sector Editor,
              Compare Panes, Find in Files, BASIC Editor and Run
              in VICE.
     Help     this manual, its keyboard shortcuts on their own,
@@ -784,6 +785,33 @@ unusual DOS type. They're signs, not proof: damage can look the
 same. The command line has the same report: s64val --health.
 
 Close or Esc hides the window.
+
+
+RE-LAYING A DISK
+
+Tools > Re-lay Disk writes every file on the disk again, in
+directory order, laid out as the drive lays out a new file. Years
+of saving and scratching leave a file's blocks scattered over the
+disk, and some tools write a file's blocks one after another,
+which a real drive loads slowly. Afterwards each file sits
+together near the directory, its blocks the drive's own distance
+apart (10 sectors on a 1541), and loads as fast as it can.
+
+Only the files and the directory move. The disk's name and ID,
+blocks no file has (a loader or copy protection may keep data
+there), tracks 36-40 and the error table stay as they were. So
+does a file hidden on the directory track, where a drive never
+puts one: the status line says how many stayed.
+
+It's one step of Undo, and the disk isn't saved until you save
+it. Scratched files can't be undeleted once you've saved it,
+since their old blocks may now hold other files.
+
+It won't re-lay a disk that needs repairing first (Validate /
+Repair says what's wrong), a 1581 disk with a partition, a CMD
+native disk, or one with a file that reads the header, BAM or
+directory as its own data (a loader's trick that re-laying would
+break); the status line says which. The command line has the same: s64val --relay.
 
 
 UNDELETING FILES

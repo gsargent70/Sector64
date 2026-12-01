@@ -51,6 +51,7 @@ pub mod wr3;
 pub mod zip;
 pub mod petscii;
 pub mod picture;
+pub mod relay;
 pub mod relwrite;
 pub mod repair;
 pub mod search;

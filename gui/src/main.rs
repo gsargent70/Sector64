@@ -397,6 +397,9 @@ enum Act {
     Validate,
     /// Tools > Disk Health: check the open disk and show the report.
     Health,
+    /// Tools > Re-lay Disk: write every file again, laid out as the drive
+    /// lays out a new file, as one step of Undo.
+    Relay,
     /// View > Picture Gallery: open or close it.
     ToggleGallery,
     /// A gallery thumbnail: select that file and show it in the PIC preview.

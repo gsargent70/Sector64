@@ -9,3 +9,4 @@ complete -c s64val -l repair
 complete -c s64val -l all
 complete -c s64val -l dry-run
 complete -c s64val -s o -r -F
+complete -c s64val -l relay

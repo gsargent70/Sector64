@@ -192,6 +192,26 @@ fn geos_files_copy_whole_between_geos_disks() {
             "{name}: c1541 -validate changed the copy"
         );
         assert!(to.repair_plan().choices.is_empty(), "{name}");
+
+        // Scratch AFTER and re-lay the disk (DISK-11): the GEOS file reads
+        // the same again, and c1541's validate still changes nothing.
+        to.scratch("AFTER").unwrap();
+        let relaid = to.relaid().unwrap().disk;
+        let re = dir.join(format!("relaid{i}.d64"));
+        let re_s = re.to_str().unwrap();
+        std::fs::write(&re, relaid.as_bytes()).unwrap();
+        let r = dir.join(format!("r{i}.cvt"));
+        c1541(&[re_s, "-geosread", ask, r.to_str().unwrap()]);
+        let mut r = std::fs::read(&r).unwrap();
+        for at in [1, 2, 0x13, 0x14] {
+            r[at] = 0;
+        }
+        assert!(r == b, "{name}: c1541 reads the re-laid file differently");
+        c1541(&[re_s, "-validate"]);
+        assert!(
+            std::fs::read(&re).unwrap() == relaid.as_bytes(),
+            "{name}: c1541 -validate changed the re-laid disk"
+        );
         checked += 1;
     }
     eprintln!("checked {checked} GEOS copies against c1541");

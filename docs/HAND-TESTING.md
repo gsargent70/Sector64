@@ -24,6 +24,17 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
+### DISK-11: re-lay a disk (#98)
+
+- [ ] Re-lay a well-used disk from your collection (Tools > Re-lay Disk)
+      and save it under a new name. Every program should still load and
+      run in VICE, and the Disk Map should show the files together near
+      the directory.
+- [ ] Re-lay a GEOS disk, then boot it in GEOS: the desktop, its files
+      and the border should be as before.
+- [ ] On a real 1541, load a program from a well-used disk before and
+      after re-laying it: it should load at least as fast afterwards.
+
 ### EDIT-08: REL and GEOS files copy between disks (#89, v1.0.18)
 
 - [ ] Copy a REL file (a database or address book from a real disk) to

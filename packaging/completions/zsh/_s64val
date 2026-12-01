@@ -9,6 +9,7 @@ _arguments -s \
   '--all' \
   '--dry-run' \
   '-o:file:_files' \
+  '--relay' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
   '*:file:_files'

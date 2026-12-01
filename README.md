@@ -64,7 +64,9 @@ job with those failure modes designed out:
   (`tests/c1541_rel.rs`).
 
 - **Writing** (`Disk::format`, `write_file`, `scratch`, `rename`, `as_bytes`):
-  format a blank disk, allocate blocks through the BAM, write a file's data
+  format a blank disk, allocate blocks through the BAM where the drive itself
+  would put them (its interleave, from the directory outwards; `c1541` puts
+  every block in the same place), write a file's data
   chain and directory entry (extending onto a second directory sector when
   needed), delete a file (freeing its blocks and side sectors and reusing the
   slot), and rename in place. What it writes and edits is read back
@@ -136,6 +138,14 @@ job with those failure modes designed out:
   with the file each bad block is in, data on tracks 36-40, lost blocks,
   interleave, the DOS type and directory block counts, and the signs of copy
   protection among them.
+
+- **Re-laying a disk** (`Disk::relaid`, `s64val --relay`, GUI Tools > Re-lay
+  Disk): every file written again in directory order, laid out as the drive
+  lays out a new file, so scattered files end up together and slow-loading
+  ones get the drive's interleave. Only files and the directory move; the
+  header, blocks no file has, tracks 36-40, the error table and files hidden
+  on the directory track stay put. A
+  re-laid disk is the disk `c1541` makes writing the same files afresh.
 
 - **ARC archive** (`parse_arc` → `ArcEntry`, `s64arc`): walks a Commodore
   **ARC** archive (ARC230 and compatibles — the C64 format, unrelated to MS-DOS

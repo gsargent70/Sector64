@@ -492,6 +492,50 @@ fn copying_a_long_archive_name_twice_is_refused() {
 }
 
 #[test]
+fn relaying_a_disk_is_one_undo_step() {
+    let mut app = App::default();
+    app.apply(Act::Relay);
+    assert_eq!(app.status, "Open a disk image to re-lay it");
+
+    let mut app = app_with_disk();
+    app.add("ONE".into(), &[1; 600]);
+    app.add("TWO".into(), &[2; 600]);
+    let undo = app.pane.undo.len();
+    app.apply(Act::Relay);
+    assert_eq!(
+        app.status,
+        "Every file is already laid out as the drive lays it out"
+    );
+    assert_eq!(app.pane.undo.len(), undo, "nothing done, nothing to undo");
+
+    // Scratch ONE: THREE takes its slot, fills its gap and runs on past
+    // TWO.
+    let disk = &mut app.pane.disk.as_mut().unwrap().disk;
+    disk.scratch("ONE").unwrap();
+    disk.write_file("THREE", FileType::Prg, &[3; 254 * 10])
+        .unwrap();
+    app.pane.refresh();
+    let before = app.pane.disk.as_ref().unwrap().disk.as_bytes().to_vec();
+    let undo = app.pane.undo.len();
+    app.apply(Act::Relay);
+    assert!(
+        app.status.starts_with("Re-laid the disk ("),
+        "{}",
+        app.status
+    );
+    assert!(app.pane.is_dirty());
+    assert_eq!(app.pane.undo.len(), undo + 1);
+    assert_eq!(
+        names(&app),
+        ["THREE", "TWO"],
+        "the directory keeps its order"
+    );
+    assert_eq!(app.pane.nodes[0].data.as_ref().unwrap(), &vec![3; 254 * 10]);
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.disk.as_ref().unwrap().disk.as_bytes(), before);
+}
+
+#[test]
 fn validating_offers_repairs_as_one_undo_step() {
     let mut app = app_with_disk();
     app.add("ONE".into(), &[1; 600]);
@@ -1684,6 +1728,7 @@ fn every_menu_opens_whole_inside_a_narrow_window() {
             &[
                 "Validate / Repair",
                 "Disk Health…",
+                "Re-lay Disk",
                 "Find in Files…",
                 "Run in VICE",
             ],

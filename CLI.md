@@ -133,12 +133,13 @@ file that isn't a BASIC program is an error (exit 1).
 s64extract --list games.d64 menu
 ```
 
-### `s64val` — validate and repair a disk
+### `s64val` — validate, repair and re-lay a disk
 
 ```
 s64val [--map | --json] <image>
 s64val --health [--json] <image>
 s64val --repair [--all] [--dry-run] [--json] [-o <out>] <image>
+s64val --relay [--dry-run] [-o <out>] <image>
 ```
 
 Walks every file's block chain and compares it to the Block Availability
@@ -234,6 +235,36 @@ It exits `0` when the disk ends up clean and `1` when problems are left
 (or, on a dry run, when there's anything to fix). With `--json`: `fixes`
 (each with `fix`, `safe` and `applied`), `notes`, `applied` (how many),
 `written` (the file, or `null`) and `clean`.
+
+With `--relay`, it writes every file again, in directory order, laid out
+as the drive lays out a new file, as the window's Tools > Re-lay Disk
+does. Files scattered by years of saving and scratching end up together
+near the directory, and files another tool wrote one block after another
+(which a real drive loads slowly) get the drive's own spacing. Only the
+files and the directory move: the header, blocks no file has (a loader
+or copy protection may use them), tracks 36-40 and the error table stay
+as they were, and so do files on the directory track, where a drive
+never puts one (they're listed as `stays`). Scratched files can't be
+undeleted afterwards.
+
+- A disk that needs repairing first (damaged files, BAM errors) is
+  refused, as are 1581 partitions, CMD native disks, and a file that
+  reads the header, BAM or directory as its own data (a loader's trick
+  re-laying would break).
+- The image is written back, or to `-o <out>`; a G64 needs `-o`.
+  `--dry-run` lists the files that would move and writes nothing.
+- It exits `0` when the disk was re-laid (or had nothing to move) and `1`
+  when it was refused.
+
+```
+$ s64val --relay --dry-run worn.d64
+4 files would move:
+  "LATE"
+  "F1"
+  "F3"
+  "F4"
+Dry run: nothing written.
+```
 
 ### `s64basic` — turn BASIC text into a program
 

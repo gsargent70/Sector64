@@ -246,3 +246,69 @@ fn geos_names_on_a_cmd_disk_read_as_letters() {
     }
     assert!(disk.find_entry("viewfont").unwrap().is_some());
 }
+
+/// Re-laying (DISK-11) each sample disk keeps every file byte for byte and
+/// the blocks free, and leaves a disk that validates clean; or it's refused
+/// with the reason.
+#[test]
+fn real_disks_relay_without_losing_a_byte() {
+    let Some(dir) = samples_dir() else {
+        eprintln!("skipping: no samples directory");
+        return;
+    };
+    let (mut relaid, mut refused) = (0, 0);
+    let mut disks: Vec<(String, Disk)> = disk_images(&dir)
+        .into_iter()
+        .filter_map(|p| {
+            let d = Disk::load(fs::read(&p).ok()?).ok()?;
+            Some((p.display().to_string(), d))
+        })
+        .collect();
+    for (name, set) in zipcode_sets(&dir) {
+        let parts: Vec<Vec<u8>> = set.iter().map(|p| fs::read(p).unwrap()).collect();
+        if let Ok(img) = parse_zipcode([&parts[0], &parts[1], &parts[2], &parts[3]]) {
+            disks.push((name, Disk::load(img).unwrap()));
+        }
+    }
+    for (name, d) in disks {
+        match d.relaid() {
+            Ok(r) => {
+                let n = &r.disk;
+                assert!(n.validate().unwrap().is_clean(), "{name}");
+                assert_eq!(n.blocks_free().unwrap(), d.blocks_free().unwrap(), "{name}");
+                let (old, new) = (d.directory().unwrap(), n.directory().unwrap());
+                assert_eq!(old.len(), new.len(), "{name}");
+                for (a, b) in old.iter().zip(&new) {
+                    assert_eq!(a.name_raw, b.name_raw, "{name}");
+                    assert_eq!(a.blocks, b.blocks, "{name}: {}", a.name);
+                    if d.is_geos_file(a) {
+                        // The CVT starts with the entry; its block pointers move.
+                        let cvt = |d: &Disk, e| {
+                            let mut c = d.read_whole(e).unwrap();
+                            for at in [1, 2, 0x13, 0x14] {
+                                c[at] = 0;
+                            }
+                            c
+                        };
+                        assert!(cvt(&d, a) == cvt(n, b), "{name}: {}", a.name);
+                    } else if a.file_type == sector64::FileType::Rel {
+                        assert_eq!(
+                            d.read_rel(a).unwrap().records,
+                            n.read_rel(b).unwrap().records
+                        );
+                    } else if let Ok(data) = d.read_entry(a) {
+                        // A separator has nothing to read.
+                        assert!(data == n.read_entry(b).unwrap(), "{name}: {}", a.name);
+                    }
+                }
+                eprintln!("{name}: re-laid, {} files moved", r.moved.len());
+                relaid += 1;
+            }
+            Err(e) => {
+                eprintln!("{name}: {e}");
+                refused += 1;
+            }
+        }
+    }
+    eprintln!("re-laid {relaid} sample disks, {refused} refused");
+}

@@ -1,12 +1,13 @@
 .\" Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
 .TH S64VAL 1 "" "Sector64" "Sector64 command-line tools"
 .SH NAME
-s64val \- validate and repair a disk
+s64val \- validate, repair and re\-lay a disk
 .SH SYNOPSIS
 .nf
 s64val [\-\-map | \-\-json] <image>
 s64val \-\-health [\-\-json] <image>
 s64val \-\-repair [\-\-all] [\-\-dry\-run] [\-\-json] [\-o <out>] <image>
+s64val \-\-relay [\-\-dry\-run] [\-o <out>] <image>
 .fi
 .SH DESCRIPTION
 .PP
@@ -82,6 +83,26 @@ $ s64val \-\-repair \-\-all \-o fixed.d64 damaged.d64
 .RE
 .PP
 It exits \fB0\fR when the disk ends up clean and \fB1\fR when problems are left (or, on a dry run, when there's anything to fix). With \fB\-\-json\fR: \fBfixes\fR (each with \fBfix\fR, \fBsafe\fR and \fBapplied\fR), \fBnotes\fR, \fBapplied\fR (how many), \fBwritten\fR (the file, or \fBnull\fR) and \fBclean\fR.
+.PP
+With \fB\-\-relay\fR, it writes every file again, in directory order, laid out as the drive lays out a new file, as the window's Tools > Re\-lay Disk does. Files scattered by years of saving and scratching end up together near the directory, and files another tool wrote one block after another (which a real drive loads slowly) get the drive's own spacing. Only the files and the directory move: the header, blocks no file has (a loader or copy protection may use them), tracks 36\-40 and the error table stay as they were, and so do files on the directory track, where a drive never puts one (they're listed as \fBstays\fR). Scratched files can't be undeleted afterwards.
+.IP \(bu 2
+A disk that needs repairing first (damaged files, BAM errors) is refused, as are 1581 partitions, CMD native disks, and a file that reads the header, BAM or directory as its own data (a loader's trick re\-laying would break).
+.IP \(bu 2
+The image is written back, or to \fB\-o <out>\fR; a G64 needs \fB\-o\fR. \fB\-\-dry\-run\fR lists the files that would move and writes nothing.
+.IP \(bu 2
+It exits \fB0\fR when the disk was re\-laid (or had nothing to move) and \fB1\fR when it was refused.
+.PP
+.RS 4
+.nf
+$ s64val \-\-relay \-\-dry\-run worn.d64
+4 files would move:
+  "LATE"
+  "F1"
+  "F3"
+  "F4"
+Dry run: nothing written.
+.fi
+.RE
 .SH CONVENTIONS
 .IP \(bu 2
 \fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.

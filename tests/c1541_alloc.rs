@@ -9,7 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
-use sector64::{Disk, FileType};
+use sector64::{BamState, Disk, FileType};
 
 fn c1541_available() -> bool {
     Command::new("c1541")
@@ -164,4 +164,109 @@ fn files_land_where_c1541_puts_them() {
         }
     }
     eprintln!("{runs} disks laid out as c1541 lays them out");
+}
+
+/// A re-laid disk (DISK-11) is the disk `c1541` makes writing the same
+/// files, in the same order, onto a blank one: every used block the same
+/// (but for the slack after each file's last byte) and the same BAM.
+#[test]
+fn a_relaid_disk_is_the_files_written_afresh() {
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not found");
+        return;
+    }
+    let dir = tmp("c1541_relay");
+    let mut runs = 0;
+    for kind in ["d64", "d71", "d81", "d80", "d82"] {
+        for seed in 1..=3u32 {
+            // A disk c1541 fragmented: files written and scratched.
+            let mut rng = Rng(seed * 104729 + kind.len() as u32);
+            let worn = dir.join(format!("worn-{seed}.{kind}"));
+            let mut args: Vec<OsString> = vec![
+                "-format".into(),
+                "relay,rl".into(),
+                kind.into(),
+                worn.clone().into(),
+            ];
+            let mut model = blank(kind);
+            let mut live: Vec<String> = Vec::new();
+            for i in 0..40 {
+                if !live.is_empty() && rng.below(3) == 0 {
+                    let name = live.remove(rng.below(live.len()));
+                    model.scratch(&name).unwrap();
+                    args.extend(["-delete".into(), name.to_lowercase().into()]);
+                }
+                let free = model.blocks_free().unwrap() as usize;
+                let blocks = 1 + rng.below(free / 8 + 1);
+                if blocks + 1 > free {
+                    break;
+                }
+                let len = (blocks - 1) * 254 + 1 + rng.below(254);
+                let data = rng.bytes(len);
+                let name = format!("F{i}");
+                let host = dir.join(format!("{kind}-{seed}-{i}.bin"));
+                fs::write(&host, &data).unwrap();
+                model.write_file(&name, FileType::Prg, &data).unwrap();
+                args.extend(["-write".into(), host.into(), name.to_lowercase().into()]);
+                live.push(name);
+            }
+            let out = Command::new("c1541").args(&args).output().unwrap();
+            assert!(out.status.success());
+            let src = Disk::load(fs::read(&worn).unwrap()).unwrap();
+            let relaid = src.relaid().unwrap().disk;
+
+            // c1541 writes the same files, in directory order, afresh.
+            let fresh = dir.join(format!("fresh-{seed}.{kind}"));
+            let mut args: Vec<OsString> = vec![
+                "-format".into(),
+                "relay,rl".into(),
+                kind.into(),
+                fresh.clone().into(),
+            ];
+            for (j, e) in src.directory().unwrap().iter().enumerate() {
+                let host = dir.join(format!("{kind}-{seed}-fresh{j}.bin"));
+                fs::write(&host, src.read_entry(e).unwrap()).unwrap();
+                args.extend(["-write".into(), host.into(), e.name.to_lowercase().into()]);
+            }
+            let out = Command::new("c1541").args(&args).output().unwrap();
+            assert!(out.status.success());
+            let theirs = Disk::load(fs::read(&fresh).unwrap()).unwrap();
+
+            let ends: Vec<(u8, u8)> = relaid
+                .directory()
+                .unwrap()
+                .iter()
+                .map(|e| {
+                    *relaid
+                        .file_block_chain(e.first_track, e.first_sector)
+                        .unwrap()
+                        .last()
+                        .unwrap()
+                })
+                .collect();
+            let (ours_map, theirs_map) = (relaid.block_map(), theirs.block_map());
+            for t in 1..=relaid.track_count() {
+                for s in 0..relaid.geometry().sector_count(t).unwrap() as u8 {
+                    let used = ours_map.get(t, s).unwrap().bam;
+                    assert_eq!(
+                        used,
+                        theirs_map.get(t, s).unwrap().bam,
+                        "{kind} seed {seed}: BAM at {t}/{s}"
+                    );
+                    if used != BamState::Allocated {
+                        continue;
+                    }
+                    let (a, b) = (relaid.block(t, s).unwrap(), theirs.block(t, s).unwrap());
+                    let n = if ends.contains(&(t, s)) {
+                        a[1] as usize + 1
+                    } else {
+                        256
+                    };
+                    assert!(a[..n] == b[..n], "{kind} seed {seed}: block {t}/{s}");
+                }
+            }
+            runs += 1;
+        }
+    }
+    eprintln!("{runs} re-laid disks match c1541's fresh ones");
 }
