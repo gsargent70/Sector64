@@ -447,6 +447,18 @@ impl App {
             Act::BasicAdd => self.basic_add(),
             Act::Validate => self.validate(),
             Act::Health => self.check_health(),
+            Act::ToggleGallery => {
+                self.show_gallery = !self.show_gallery;
+                self.gallery = None;
+            }
+            Act::ShowPicture(i) => {
+                self.pane.selected = Some(i);
+                self.pane.marked.clear();
+                self.preview_mode = PreviewMode::Pic;
+                self.pic_format = None;
+                self.show_preview = true;
+                self.dual = false;
+            }
             Act::Repair => self.repair_disk(),
             Act::NewArchive if self.pane.is_dirty() => self.confirm = Some(Confirm::NewArchive),
             Act::NewArchive => self.new_archive(),

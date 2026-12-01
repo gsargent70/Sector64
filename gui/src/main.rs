@@ -139,6 +139,24 @@ struct PicView {
     pic: Result<(sector64::Picture, egui::TextureHandle), String>,
 }
 
+/// The Picture Gallery's thumbnails: every picture in the focused pane,
+/// with the names it was made from, so it's made again when the listing
+/// changes.
+pub(crate) struct Gallery {
+    names: Vec<String>,
+    pics: Vec<GalleryPic>,
+}
+
+/// One picture in the gallery.
+pub(crate) struct GalleryPic {
+    /// Its row in the pane's listing.
+    node: usize,
+    name: String,
+    format: PicFormat,
+    border: Option<u8>,
+    tex: egui::TextureHandle,
+}
+
 /// A pending action blocked by unsaved changes.
 enum Confirm {
     /// Open this file once the user discards changes.
@@ -276,6 +294,9 @@ struct App {
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
     show_preview: bool,
+    /// The Picture Gallery window is open, and its thumbnails once made.
+    show_gallery: bool,
+    gallery: Option<Gallery>,
     // whether the Help / user-manual window is open
     show_help: bool,
     // which page the Help window shows
@@ -376,6 +397,10 @@ enum Act {
     Validate,
     /// Tools > Disk Health: check the open disk and show the report.
     Health,
+    /// View > Picture Gallery: open or close it.
+    ToggleGallery,
+    /// A gallery thumbnail: select that file and show it in the PIC preview.
+    ShowPicture(usize),
     /// Validation window: apply the fixes that are ticked.
     Repair,
     NewArchive,

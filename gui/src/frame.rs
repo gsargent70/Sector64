@@ -548,6 +548,16 @@ impl App {
                             show_preview = false;
                         }
                     }
+                    if menu_entry(
+                        ui,
+                        !self.pane.nodes.is_empty(),
+                        entry(&ic.blank, "Picture Gallery", "Ctrl+G").selected(self.show_gallery),
+                        "thumbnails of every picture here (Koala Painter, Art Studio, \
+                         Advanced Art Studio, Doodle!)",
+                        "open a disk or archive to see its pictures",
+                    ) {
+                        acts.push(Act::ToggleGallery);
+                    }
                     ui.separator();
                     if menu_entry(
                         ui,
@@ -1169,6 +1179,9 @@ impl App {
                 self.show_validation = false;
             } else if self.health.is_some() {
                 self.health = None;
+            } else if self.show_gallery {
+                self.show_gallery = false;
+                self.gallery = None;
             } else if self.show_undelete {
                 self.show_undelete = false;
             } else if show_basic {
@@ -1251,6 +1264,57 @@ impl App {
             });
             if close {
                 self.health = None;
+            }
+        }
+
+        // Picture Gallery: the focused pane's pictures as thumbnails, made
+        // again when its listing changes.
+        if self.show_gallery {
+            let names: Vec<String> = self.pane.nodes.iter().map(|n| n.name.clone()).collect();
+            if self.gallery.as_ref().is_none_or(|g| g.names != names) {
+                let pics = gallery_pictures(&self.pane.nodes)
+                    .into_iter()
+                    .map(|(node, pic)| {
+                        let img = egui::ColorImage {
+                            size: [sector64::picture::WIDTH, sector64::picture::HEIGHT],
+                            pixels: pic.pixels.iter().map(|&c| c64_color(c)).collect(),
+                        };
+                        GalleryPic {
+                            node,
+                            name: self.pane.nodes[node].name.clone(),
+                            format: pic.format,
+                            border: pic.border,
+                            tex: ctx.load_texture(
+                                format!("gallery-{node}"),
+                                img,
+                                egui::TextureOptions::LINEAR,
+                            ),
+                        }
+                    })
+                    .collect();
+                self.gallery = Some(Gallery { names, pics });
+            }
+            let screen = ctx.screen_rect();
+            let mut open = true;
+            if let Some(gallery) = &self.gallery {
+                egui::Window::new(
+                    egui::RichText::new("PICTURE GALLERY")
+                        .color(c64::ACCENT)
+                        .strong(),
+                )
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(true)
+                .default_width(560.0_f32.min(screen.width() - 60.0))
+                .default_height(420.0_f32.min(screen.height() - 60.0))
+                .max_height(screen.height() - 60.0)
+                .show(ctx, |ui| {
+                    gallery_ui(ui, gallery, self.pane.selected, &mut acts)
+                });
+            }
+            if !open {
+                self.show_gallery = false;
+                self.gallery = None;
             }
         }
 
@@ -1622,6 +1686,9 @@ impl App {
             }
             if i.modifiers.command && i.key_pressed(egui::Key::S) && is_disk {
                 acts.push(Act::Save);
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::G) {
+                acts.push(Act::ToggleGallery);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::M) && has_map {
                 show_map = !show_map;

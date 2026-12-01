@@ -884,6 +884,103 @@ pub(crate) fn health_ui(
     }
 }
 
+/// The files in a listing that decode as pictures (by load address and
+/// length, as the PIC preview detects them), in listing order.
+pub(crate) fn gallery_pictures(nodes: &[Node]) -> Vec<(usize, sector64::Picture)> {
+    nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, n)| {
+            let data = n.data.as_ref().ok()?;
+            Some((i, sector64::picture::decode(data)?))
+        })
+        .collect()
+}
+
+/// The Picture Gallery window: a thumbnail of each picture, framed in its
+/// border colour where it has one, with its name and format. Clicking one
+/// selects the file and shows it in the PIC preview.
+pub(crate) fn gallery_ui(
+    ui: &mut egui::Ui,
+    gallery: &Gallery,
+    selected: Option<usize>,
+    acts: &mut Vec<Act>,
+) {
+    if gallery.pics.is_empty() {
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(
+                    "No pictures here. The gallery shows Koala Painter, Art Studio, \
+                     Advanced Art Studio and Doodle! files, found by where they load \
+                     and how long they are.",
+                )
+                .color(c64::TEXT_DIM),
+            )
+            .wrap(),
+        );
+        return;
+    }
+    ui.label(
+        egui::RichText::new(format!(
+            "{} picture{}; click one to show it in the preview",
+            gallery.pics.len(),
+            if gallery.pics.len() == 1 { "" } else { "s" }
+        ))
+        .color(c64::TEXT_DIM),
+    );
+    let thumb = egui::vec2(160.0, 100.0);
+    egui::ScrollArea::vertical()
+        .id_salt("gallery_scroll")
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = egui::vec2(10.0, 10.0);
+                for p in &gallery.pics {
+                    let chosen = selected == Some(p.node);
+                    let frame = egui::Frame::none()
+                        .fill(p.border.map_or(c64::WELL, c64_color))
+                        .inner_margin(egui::Margin::same(4.0))
+                        .stroke(egui::Stroke::new(
+                            2.0,
+                            if chosen { c64::BRIGHT } else { c64::ACCENT_DIM },
+                        ));
+                    ui.vertical(|ui| {
+                        ui.set_width(thumb.x + 12.0);
+                        let resp = frame
+                            .show(ui, |ui| {
+                                ui.add(
+                                    egui::Image::new((p.tex.id(), thumb))
+                                        .sense(egui::Sense::click()),
+                                )
+                            })
+                            .inner;
+                        let caption = ui.add(
+                            egui::Label::new(egui::RichText::new(&p.name).color(if chosen {
+                                c64::BRIGHT
+                            } else {
+                                c64::TEXT
+                            }))
+                            .truncate()
+                            .sense(egui::Sense::click()),
+                        );
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(p.format.name())
+                                    .small()
+                                    .color(c64::TEXT_DIM),
+                            )
+                            .truncate(),
+                        );
+                        if resp.clicked() || caption.clicked() {
+                            acts.push(Act::ShowPicture(p.node));
+                        }
+                        resp.on_hover_text(format!("{} ({})", p.name, p.format.name()));
+                    });
+                }
+            });
+        });
+}
+
 /// What a fix does, and what to think about before making it.
 pub(crate) fn fix_tip(fix: &Fix) -> &'static str {
     match fix {

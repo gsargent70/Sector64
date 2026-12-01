@@ -433,6 +433,13 @@ file. Use the toggle in its header to switch views:
          format; formats that save a border colour are framed
          in it. Hover over the picture to see a pixel's
          position, its 8x8 cell, and its colour.
+         To see every picture at once, choose View > Picture
+         Gallery (Ctrl+G): a thumbnail of each one on the disk
+         or in the archive, framed in its border colour, with
+         its name and format. Click one to select it and show
+         it here. The gallery finds pictures the way AUTO
+         does, so a picture it misses can still be shown by
+         choosing its format here.
 
   SID    A SID music file's header (PSID or RSID, versions 1
          to 4): the title, author and release; how many songs
@@ -1156,6 +1163,7 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 19).
     Ctrl+P      Show or hide the preview pane
     Ctrl+L      Validate or repair the open disk
     Ctrl+Shift+L  Lock or unlock the selected file(s)
+    Ctrl+G      Show or hide the picture gallery
     Ctrl+M      Show or hide the disk map
     Ctrl+E      Show or hide the sector editor
     Ctrl+F      Find text or bytes inside the listed files

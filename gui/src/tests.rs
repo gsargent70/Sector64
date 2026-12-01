@@ -309,6 +309,41 @@ fn disk_health_opens_on_a_disk_and_says_why_not_without_one() {
 }
 
 #[test]
+fn the_gallery_finds_the_pictures_and_shows_one_in_the_preview() {
+    let mut app = app_with_disk();
+    // A Koala Painter file (loads at $6000, 10001 bytes after that), an
+    // Art Studio one ($2000, 9009), and a PRG that's neither.
+    let mut koala = vec![0x00, 0x60];
+    koala.extend((0..10001u32).map(|i| (i * 7) as u8));
+    let mut art = vec![0x00, 0x20];
+    art.extend((0..9009u32).map(|i| (i * 3) as u8));
+    app.add("KOALA PIC".into(), &koala);
+    app.add("PROGRAM".into(), &[1, 8, 0, 0]);
+    app.add("ART".into(), &art);
+    let found: Vec<_> = gallery_pictures(&app.pane.nodes)
+        .into_iter()
+        .map(|(i, p)| (app.pane.nodes[i].name.clone(), p.format))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("KOALA PIC".to_string(), PicFormat::Koala),
+            ("ART".to_string(), PicFormat::ArtStudio)
+        ]
+    );
+
+    app.dual = true;
+    app.apply(Act::ToggleGallery);
+    assert!(app.show_gallery);
+    app.apply(Act::ShowPicture(2));
+    assert_eq!(app.pane.selected, Some(2));
+    assert!(app.preview_mode == PreviewMode::Pic);
+    assert!(app.show_preview && !app.dual);
+    app.apply(Act::ToggleGallery);
+    assert!(!app.show_gallery && app.gallery.is_none());
+}
+
+#[test]
 fn tab_focus_swaps_the_panes_only_in_dual_view() {
     let mut app = app_with_disk();
     app.add("ONE".into(), &[1, 8, 0]);
@@ -1640,7 +1675,10 @@ fn every_menu_opens_whole_inside_a_narrow_window() {
                 "Copy to Other Pane",
             ],
         ),
-        ("View", &["Preview", "Dual Panes", "Disk Map"]),
+        (
+            "View",
+            &["Preview", "Dual Panes", "Picture Gallery", "Disk Map"],
+        ),
         (
             "Tools",
             &[

@@ -286,7 +286,8 @@ selected file as a hex dump, PETSCII text, or a BASIC program listed as
 `LIST` shows it, in BASIC V2, the C128's BASIC 7.0 or Simons' BASIC (detected
 automatically, or picked by hand), as 6502 machine code (disassembled from the
 address a BASIC `SYS` line jumps to), as a Koala Painter, Art Studio, Advanced
-Art Studio or Doodle! picture, as sprites and characters (hires or
+Art Studio or Doodle! picture (View > **Picture Gallery** shows every picture
+on a disk or in an archive as thumbnails), as sprites and characters (hires or
 multicolour, lined up with the memory a PRG loads to), or as a SID tune's
 details (title, author, songs, load/init/play addresses, clock and SID chip); for an open disk, **Validate
 / Repair** cross-checks every file chain against the BAM and offers fixes to
