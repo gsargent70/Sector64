@@ -28,21 +28,7 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
-| EDIT-16 | Add `.cvt` and `.R00` files to a disk as GEOS and REL files | S; the core can write both since EDIT-08; `.cvt` is what extracting a VLIR file gives |
-| FMT-20 | Convert a GEOS disk to a GEOS disk (keep the GEOS header, so its GEOS files come along) | S; follow-up to EDIT-08, which needs a GEOS disk to copy them onto |
-| EDIT-17 | REL and GEOS files into archives: LNX records a REL file's record length, and a GEOS file can go as its CVT | S |
-| TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M; a launcher only, as Run in VICE is for VICE: find the tools on PATH, save the disk to a temp image, run the tool, show its output and progress; never copy or link their code (OpenCBM and nibtools are GPL); confirm before writing, since it overwrites the real disk |
-| EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M; follow-up to EDIT-06 |
-| FMT-14 | CMD-native subdirectories: list and map the files inside them | M; today only the top directory is read, so repair never frees blocks on such disks |
-| DISK-07 | Repair broken REL and GEOS files (rebuild side sectors, VLIR index) | L; DISK-04 can only remove them |
-| APP-10 | Open disk images from Finder (double-click, "Open with", drop on the Dock icon) | M; macOS sends these as Apple events winit 0.30 ignores; follow-up to APP-09 |
-| APP-11 | Sign and notarize the Mac app | S once enrolled; needs an Apple Developer account ($99/yr) |
-| APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M; less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
-| DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S; mostly a same-format FMT-13 conversion; Sector64 itself writes interleave 1, which DISK-10's report shows |
-| DISK-12 | Health report: a sector a G64 track holds twice (copy protection), and tracks past 35 in a G64 | S; follow-up to DISK-10; needs the decoder to keep what it saw |
-| EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
-| VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
-| VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
+| _(empty: new ideas go here first)_ | | |
 
 ---
 
@@ -71,6 +57,8 @@ ends).
 | FMT-19 | GEOS VLIR files: read every record, so their size is right and extracting gives the whole file, as a CVT | M | Done v1.0.17 | core `src/vlir.rs` (`Disk::is_vlir`, `read_whole`, `vlir::is_cvt`); found from the entry, so CMD and plain-header disks too; listed at full size, extracted as NAME.cvt; byte for byte as `c1541 geosread` (tests/c1541_geos.rs), except fonts with leading missing records, where c1541 drops the data; disk-to-disk copy and s64conv now refuse VLIR files on any disk instead of copying the index |
 | FMT-17 | CRT cartridge info (type, banks, chip packets) in the preview, and extract the ROM banks | S | Done v1.0.17 | core `src/crt.rs` (C64, C128, CBM-II, VIC-20, Plus/4 signatures; hardware names for the types cartconv lists); .crt lists as the cartridge then one row per chip; GUI CRT preview mode; s64ls/s64cmp/s64find/s64conv read it; 18 types checked against cartconv -f and its CRT-to-bin output |
 | FMT-18 | X64 (header-wrapped D64) and CBM 8050/8250 D80/D82 disk images | M | Done v1.0.17 | `Geometry::Cbm8050`/`Cbm8250` (four zones; header 39/0, BAM 38/0,3,6,9; directory 39/1), `format_d80`/`format_d82` byte for byte as c1541 formats them, both ways with c1541 and its -validate (`tests/c1541_d80.rs`); X64 read past its 64-byte header and saved with it (`is_x64`, `image_bytes`); GUI New Disk, Convert To, Open/Save, s64write format, s64conv; Run in VICE refuses an 8050 disk and gives VICE an X64's plain disk |
+| FMT-20 | Convert a GEOS disk to a GEOS disk (keep the GEOS header, so its GEOS files come along) | S | Planned | follow-up to EDIT-08, which needs a GEOS disk to copy them onto |
+| FMT-14 | CMD-native subdirectories: list and map the files inside them | M | Planned | today only the top directory is read, so repair never frees blocks on such disks |
 
 ## 2. Browse and preview (VIEW)
 
@@ -85,10 +73,12 @@ Seeing inside files without extracting them.
 | VIEW-05 | GFX: sprites and characters, hires or multicolour | M | Done v1.0.7 | |
 | VIEW-06 | DIS: 6502 disassembly, starting at the SYS target | M | Done v1.0.8 | all 256 opcodes checked against VICE |
 | VIEW-07 | PIC: Koala, Art Studio, Advanced Art Studio, Doodle! | M | Done v1.0.8 | pixel-checked against VICE |
-| VIEW-08 | geoPaint pictures in PIC | L | Idea | needs a GEOS geoPaint decoder first |
+| VIEW-08 | geoPaint pictures in PIC | L | Planned | needs a GEOS geoPaint decoder first |
 | VIEW-09 | SID music info: title, author, release, load/init/play addresses, songs | S | Done v1.0.14 | core `sector64::sid` (PSID/RSID v1-4, from the published format); GUI SID preview mode; DIS starts at a SID's init; a `.sid` opens as a one-tune listing (so s64find/s64cmp/s64conv read it too) |
 | VIEW-10 | Search by name across a listing, or inside files for text or hex bytes | M | Done v1.0.12 | core `sector64::search`; GUI Find window (Ctrl+F) shows matches in the hex preview or the Sector Editor |
 | VIEW-11 | Play a SID tune: Run in VICE (Ctrl+R) starts a selected SID tune in VICE's `vsid` player | S | Done v1.0.14 | a .sid, or a PSID/RSID on a disk or in an archive; the parser is now checked against vsid (tests/vsid_sid.rs) |
+| VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S | Planned |  |
+| VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M | Planned | Compare shows only the first difference today |
 
 ## 3. Editing (EDIT)
 
@@ -109,6 +99,11 @@ Changing disks and building archives.
 | EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done v1.0.15 | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
 | EDIT-12 | Change a file's type (PRG/SEQ/USR/DEL) and a PRG's load address without the sector editor | S | Done v1.0.16 | core `Disk::set_type`, `Disk::set_load_address`, `diredit::parse_address`; GUI Edit > Type and Address… (disk or new archive, one undo step); `s64write type`/`address`; REL refused |
 | EDIT-13 | Text files in and out: a .txt added as a SEQ with ASCII-to-PETSCII conversion, and SEQs extracted as readable text | S | Done v1.0.16 | core `petscii::text_to_petscii`/`petscii_to_text` (lossless: no-text codes as `{$xx}`); Add Files takes .txt; File > Extract as Text; `s64write add … text`, `s64extract --text`; checked against petcat -text |
+| EDIT-16 | Add `.cvt` and `.R00` files to a disk as GEOS and REL files | S | Planned | the core can write both since EDIT-08; `.cvt` is what extracting a VLIR file gives |
+| EDIT-17 | REL and GEOS files into archives: LNX records a REL file's record length, and a GEOS file can go as its CVT | S | Planned |  |
+| EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M | Planned | follow-up to EDIT-06 |
+| EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M | Planned |  |
+| EDIT-18 | Write new files with the drive's own interleave (10 on a 1541, as CBM DOS lays them out), not one block after another | S | Planned | Sector64 writes interleave 1, slow to load on a real 1541; DISK-10's report flags it; do with DISK-11 and before TOOL-03 |
 
 ## 4. Disk tools (DISK)
 
@@ -125,13 +120,17 @@ Checking and inspecting a disk's structure.
 | DISK-09 | Undelete: list scratched files the directory remembers and bring back those whose blocks are still free | M | Done v1.0.15 | core `sector64::undelete` (`Disk::scratched`, `Disk::undelete`); GUI Tools > Undelete…; `s64write deleted`/`undelete`; checked with c1541 (it scratches, we undelete, it reads back and validates) |
 | DISK-06 | Compare window: "Copy missing files" button that copies everything that's only on one side across | S | Done v1.0.10 | either direction; follow-up to DISK-03 |
 | DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S | Done v1.0.18 | core `Disk::health` (`src/health.rs`), `Disk::error_table`; CLI `s64val --health [--json]`; GUI Tools > Disk Health…; a G64 now gets an error table from the sectors that don't decode (`g64::to_d64_with_errors`), matching `c1541 -bread` block by block, and a sector a track holds twice reads as its first copy, as in VICE |
+| DISK-07 | Repair broken REL and GEOS files (rebuild side sectors, VLIR index) | L | Planned | DISK-04 can only remove them |
+| DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S | Planned | mostly a same-format FMT-13 conversion; Sector64 itself writes interleave 1, which DISK-10's report shows |
+| DISK-12 | Health report: a sector a G64 track holds twice (copy protection), and tracks past 35 in a G64 | S | Planned | follow-up to DISK-10; needs the decoder to keep what it saw |
 
 ## 5. Working with other tools (TOOL)
 
 | ID | Feature | Size | Status | Notes |
 |---|---|---|---|---|
 | TOOL-01 | Run in VICE: start the disk or selected program (x64sc / x128) | M | Done v1.0.8 | runs a temp copy |
-| TOOL-02 | Drag files out of the list to the file manager | M | Idea | winit drag-out support needed |
+| TOOL-02 | Drag files out of the list to the file manager | M | Idea | blocked until winit supports dragging out |
+| TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M | Planned | a launcher only, as Run in VICE is for VICE: find the tools on PATH, save the disk to a temp image, run the tool, show its output and progress; never copy or link their code (OpenCBM and nibtools are GPL); confirm before writing, since it overwrites the real disk |
 
 ## 6. Command-line tools (CLI)
 
@@ -158,7 +157,7 @@ Checking and inspecting a disk's structure.
 | APP-05 | File / Disk / Preview / Help menus with shortcut hints; disk logo | S | Done v1.0.8 | |
 | APP-06 | Dual-pane view: two disks side by side, Tab to switch | M | Done v1.0.9 | |
 | APP-07 | Background loading with a progress bar | M | Done v1.0.15 | Open, Open Recent, drops and the unsaved-changes prompt read and decode on a thread; an OPENING overlay (after 150 ms) shows bytes read, then Decoding, with Cancel; the result goes to the pane that asked; a failed open now keeps the pane |
-| APP-08 | Grow the window to fit the preview or long names | S | Idea | |
+| APP-08 | Grow the window to fit the preview or long names | S | Planned | |
 | APP-09 | macOS build: universal, unsigned Sector64.app and CLI tools in a zip | M | Done v1.0.11 | CI builds, tests and starts it; v1.0.11 (Intel) tried by hand on macOS 14, incl. Run in VICE: all worked; Apple Silicon not tried by hand |
 | APP-14 | Menus regrouped as File / Edit / View / Tools / Help; Quit, Select All (Ctrl+A), Preview (Ctrl+P), F1, Help pages for shortcuts and About | S | Done v1.0.13 | from the 2026-11 review: File held 19 items |
 | APP-15 | Retire the Copy window: Dual Panes does all it did | S | Done v1.0.13 | Copy window from EDIT-04 (v1.0.7) predates Dual Panes (APP-06, v1.0.9) |
@@ -169,13 +168,22 @@ Checking and inspecting a disk's structure.
 | APP-13 | Fix: the preview pane left part of a narrow window unpainted (other windows showed through) | S | Done v1.0.12 | its header now wraps to fit; DIS scrolls sideways like HEX; a test runs the whole UI headless at several widths |
 | APP-20 | File associations: double-clicking a .d64 etc. opens Sector64 (Linux MIME types in the installer and .desktop file, Windows "Open with") | S | Done v1.0.17 | `packaging/sector64-mime.xml` (shared-mime-info names; adds D2M and PC64, CRT by magic so certificates stay certificates); the .desktop file now names the real types; install.sh/uninstall.sh and the Linux tarball's INSTALL.txt register them and make Sector64 the app only where none is set; Windows zip gets register-file-types.cmd / unregister-file-types.cmd (HKCU only, OpenWithProgids, default only where none is set), tested in a Wine prefix; macOS stays APP-10 |
 | APP-21 | Picture gallery: thumbnails of every picture on a disk at once, using the PIC decoder | M | Done v1.0.18 | View > Picture Gallery (Ctrl+G); the focused pane's disk or archive, found as PIC's AUTO finds them; framed in the border colour; a click selects the file and shows it in the PIC preview; made again when the listing changes |
+| APP-10 | Open disk images from Finder (double-click, "Open with", drop on the Dock icon) | M | Planned | macOS sends these as Apple events winit 0.30 ignores; follow-up to APP-09 |
+| APP-11 | Sign and notarize the Mac app | S | Idea | once enrolled; needs an Apple Developer account ($99/yr) |
+| APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M | Idea | less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
 
 ---
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Now:** pick from the inbox; quick wins are EDIT-16 (add `.cvt` and `.R00` files) and FMT-20 (GEOS disk to GEOS disk).
-2. **Next:** VIEW-13 (hex diff in Compare), FMT-14 (CMD subdirectories).
+1. **Correctness first:** EDIT-18 and DISK-11 (new files and re-laid disks with the drive's own interleave, so they load at a real drive's speed), then FMT-14 (CMD subdirectories, which repair can't see today).
+2. **Finish REL and GEOS** (all small, following EDIT-08): EDIT-16 (add `.cvt` and `.R00`), FMT-20 (GEOS disk to GEOS disk), EDIT-17 (REL and GEOS into archives), DISK-12 (duplicated sectors and extra G64 tracks in the health report).
+3. **Real drives:** TOOL-03 (launch OpenCBM's tools), after group 1 so the disks it writes load well. Writing a real disk needs an XUM1541/ZoomFloppy and a drive to test with.
+4. **Inspecting and comparing:** VIEW-13 (hex diff in Compare), then EDIT-15 (whole-file hex editor, reusing that hex view), VIEW-12 (PETSCII screen dumps).
+5. **Larger features:** EDIT-09 (BASIC renumber and find/replace), VIEW-08 (geoPaint pictures, for the gallery too), DISK-07 (repair broken REL and GEOS files).
+6. **Platform and polish:** APP-08 (window fits its content) any time; APP-10 (open from Finder); APP-11 (signing, once there's an Apple Developer account); APP-12 (Mac GUI tests in CI); TOOL-02 when winit can drag out.
+
+Releases: groups 1 and 2 as v1.0.19, group 3 with group 4 as v1.0.20, then the rest.
 
 ## Done by release
 
