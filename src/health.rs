@@ -241,7 +241,29 @@ impl Disk {
                 summary: String::new(),
                 details: Vec::new(),
             };
-            if tracks <= 35 {
+            let past = self.g64_extras().map_or(&[][..], |x| &x.extra_tracks[..]);
+            if tracks <= 35 && !past.is_empty() {
+                // A G64 can hold tracks a D64 made from it can't.
+                check.level = Level::Note;
+                let list: Vec<String> = past.iter().map(|(t, _)| t.to_string()).collect();
+                check.summary = format!(
+                    "the G64 has something on track{} {}, past where a 1541 formats",
+                    if past.len() == 1 { "" } else { "s" },
+                    list.join(", ")
+                );
+                for &(t, n) in past {
+                    check.details.push(match n {
+                        0 => format!("track {t}: written, but no sector on it reads"),
+                        1 => format!("track {t}: 1 sector reads"),
+                        n => format!("track {t}: {n} sectors read"),
+                    });
+                }
+                protection.push(format!(
+                    "the G64 has something on track{} {} (the disk made from it ends at 35)",
+                    if past.len() == 1 { "" } else { "s" },
+                    list.join(", ")
+                ));
+            } else if tracks <= 35 {
                 check.summary = "35 tracks, as a 1541 formats them".into();
             } else {
                 let (mut in_files, mut hidden) = (0, 0);
@@ -289,6 +311,56 @@ impl Disk {
                 }
             }
             checks.push(check);
+        }
+
+        // What else a G64 holds: sectors held twice, and half tracks.
+        if let Some(x) = self.g64_extras() {
+            let mut twice = HealthCheck {
+                title: "Sectors held twice",
+                level: Level::Good,
+                summary: "no track of the G64 holds a sector twice".into(),
+                details: Vec::new(),
+            };
+            if !x.duplicates.is_empty() {
+                let n = x.duplicates.len();
+                twice.level = Level::Note;
+                twice.summary = format!(
+                    "{n} sector{} the G64 holds more than once; the first copy is the one read",
+                    if n == 1 { "" } else { "s" }
+                );
+                for &(t, s, copies) in &x.duplicates {
+                    twice
+                        .details
+                        .push(format!("track {t}, sector {s}: {copies} copies"));
+                }
+                protection.push(format!(
+                    "{n} sector{} held more than once on a track: a loader can read another \
+                     copy than DOS does",
+                    if n == 1 { "" } else { "s" }
+                ));
+            }
+            checks.push(twice);
+            let mut half = HealthCheck {
+                title: "Half tracks",
+                level: Level::Good,
+                summary: "nothing is on the G64's half tracks".into(),
+                details: Vec::new(),
+            };
+            if !x.half_tracks.is_empty() {
+                let list: Vec<String> = x.half_tracks.iter().map(|t| format!("{t}.5")).collect();
+                half.level = Level::Note;
+                half.summary = format!(
+                    "the G64 has something on half track{} {}",
+                    if list.len() == 1 { "" } else { "s" },
+                    list.join(", ")
+                );
+                protection.push(format!(
+                    "something on half track{} {}, between the tracks DOS uses",
+                    if list.len() == 1 { "" } else { "s" },
+                    list.join(", ")
+                ));
+            }
+            checks.push(half);
         }
 
         // Lost blocks: used in the BAM, by nothing.

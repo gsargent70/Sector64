@@ -135,7 +135,9 @@ job with those failure modes designed out:
 
 - **Disk health** (`Disk::health` → `HealthReport`, `s64val --health`, GUI
   Tools > Disk Health): read errors from the error table (`Disk::error_table`)
-  with the file each bad block is in, data on tracks 36-40, lost blocks,
+  with the file each bad block is in, data on tracks 36-40 (36-42 on a G64,
+  with sectors a G64 track holds twice and its half tracks:
+  `Disk::g64_extras`), lost blocks,
   interleave, the DOS type and directory block counts, and the signs of copy
   protection among them.
 

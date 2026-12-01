@@ -794,7 +794,15 @@ disk you can open, G64 and D2M included:
                      don't decode count, and they're found as
                      VICE finds them.
     Tracks 36-40     on a 40-track disk: data there, and
-                     whether a file or the BAM knows of it
+                     whether a file or the BAM knows of it.
+                     On a G64: anything written on tracks
+                     36 to 42, and how many sectors there
+                     read, which the disk made from it
+                     can't hold
+    Sectors held     on a G64: a sector a track holds more
+      twice          than once. The first copy is the one
+                     read; a loader can read another.
+    Half tracks      on a G64: anything between two tracks
     Lost blocks      marked used, but no file has them
     Interleave       how far apart each file's blocks are,
                      next to the drive's own spacing (10 on a

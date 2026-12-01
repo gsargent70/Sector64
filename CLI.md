@@ -165,8 +165,10 @@ s64val suspect.d64 && echo "disk is clean"
 With `--health`, it prints a health report instead, the GUI's Tools > Disk
 Health: read errors from the image's error table (with the file each bad
 block is in; a G64's sectors that don't decode count), data on tracks
-36-40, lost blocks, each file's interleave, the DOS type and block counts,
-then any signs of copy protection. It exits non-zero only when a check
+36-40 (on a G64, anything on tracks 36-42), sectors a G64 track holds
+twice and anything on its half tracks, lost blocks, each file's
+interleave, the DOS type and block counts, then any signs of copy
+protection. It exits non-zero only when a check
 warns: blocks that can't be read, or a broken structure.
 
 ```

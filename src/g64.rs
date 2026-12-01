@@ -128,6 +128,28 @@ fn rank(code: u8) -> u8 {
     }
 }
 
+/// What a G64 holds that the D64 made from it can't show, each a thing
+/// copy protection uses.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct G64Extras {
+    /// Sectors a track holds more than once, as (track, sector, copies that
+    /// decode). The first copy from the start of the track is the one read.
+    pub duplicates: Vec<(u8, u8, usize)>,
+    /// Tracks past 35 with sync marks on them, as (track, sectors on it that
+    /// decode, numbered as a 1541's tracks 31-35 are).
+    pub extra_tracks: Vec<(u8, usize)>,
+    /// Half tracks (between two whole ones) with sync marks on them, by the
+    /// whole track below: 18 for track 18.5.
+    pub half_tracks: Vec<u8>,
+}
+
+impl G64Extras {
+    /// Whether there's nothing to say.
+    pub fn is_empty(&self) -> bool {
+        self.duplicates.is_empty() && self.extra_tracks.is_empty() && self.half_tracks.is_empty()
+    }
+}
+
 /// Decode a G64 image into a 35-track D64 (174848 bytes).
 ///
 /// Only version-0 1541 images are handled. Tracks and sectors that cannot be
@@ -142,6 +164,12 @@ pub fn to_d64(bytes: &[u8]) -> Result<Vec<u8>> {
 /// why not (`$02` no header, error 20; `$03` no sync, 21; `$04` no data
 /// block, 22; `$05` data checksum, 23; `$09` header checksum, 27).
 pub fn to_d64_with_errors(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
+    to_d64_with_extras(bytes).map(|(d64, errors, _)| (d64, errors))
+}
+
+/// [`to_d64_with_errors`], and what else the G64 holds: sectors held twice,
+/// tracks past 35 and half tracks ([`G64Extras`]).
+pub fn to_d64_with_extras(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>, G64Extras)> {
     if bytes.len() < 12 || &bytes[..8] != MAGIC {
         return Err(Error::InvalidContainer);
     }
@@ -155,53 +183,112 @@ pub fn to_d64_with_errors(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
 
     let mut d64 = vec![0u8; geometry::total_blocks(D64_TRACKS) as usize * SECTOR];
     let mut errors = vec![NO_SYNC; geometry::total_blocks(D64_TRACKS) as usize];
+    let mut extras = G64Extras::default();
 
-    for t in 1..=D64_TRACKS {
-        let entry = (t as usize - 1) * stride;
+    // Each entry's GCR bytes, if it has any.
+    let track_at = |entry: usize| -> Option<&[u8]> {
         if entry >= num_entries {
-            break;
+            return None;
         }
         let tpos = 12 + entry * 4;
-        let Some(ob) = bytes.get(tpos..tpos + 4) else {
-            break;
-        };
+        let ob = bytes.get(tpos..tpos + 4)?;
         let off = u32::from_le_bytes([ob[0], ob[1], ob[2], ob[3]]) as usize;
         if off == 0 {
-            continue; // track not present in the image
+            return None; // track not present in the image
         }
-        let Some(lb) = bytes.get(off..off + 2) else {
-            continue;
-        };
+        let lb = bytes.get(off..off + 2)?;
         let gcr_len = u16::from_le_bytes([lb[0], lb[1]]) as usize;
-        let Some(track) = bytes.get(off + 2..off + 2 + gcr_len) else {
-            continue;
-        };
-        if track.len() >= 2 {
-            decode_track(track, t, &mut d64, &mut errors);
+        bytes
+            .get(off + 2..off + 2 + gcr_len)
+            .filter(|t| t.len() >= 2)
+    };
+    for t in 1..=D64_TRACKS {
+        if let Some(track) = track_at((t as usize - 1) * stride) {
+            let copies = decode_track(track, t, &mut d64, &mut errors);
+            for (sec, &n) in copies.iter().enumerate() {
+                if n > 1 {
+                    extras.duplicates.push((t, sec as u8, n));
+                }
+            }
         }
     }
-    Ok((d64, errors))
+    // Past track 35 (as far as 42), sectors numbered as tracks 31-35 are.
+    for t in D64_TRACKS + 1..=42 {
+        let Some(track) = track_at((t as usize - 1) * stride) else {
+            continue;
+        };
+        if has_sync(track) {
+            extras.extra_tracks.push((t, count_sectors(track, t)));
+        }
+    }
+    if stride == 2 {
+        for t in 1..=41u8 {
+            if track_at((t as usize - 1) * 2 + 1).is_some_and(has_sync) {
+                extras.half_tracks.push(t);
+            }
+        }
+    }
+    Ok((d64, errors, extras))
 }
 
-/// Scan one track's GCR bitstream, decoding each `header, data` sector pair into
-/// `d64`.
-fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8], errors: &mut [u8]) {
+/// Whether a track has a sync mark: something written on it.
+fn has_sync(gcr: &[u8]) -> bool {
     let bits = Bits::new(gcr);
-    let n = bits.nbits;
-    let spt = match geometry::sectors_per_track(track, D64_TRACKS) {
-        Some(s) => s,
-        None => return,
+    let mut run = 0;
+    // Once round, plus a sync's length to catch one across the seam.
+    for i in 0..bits.nbits + SYNC_BITS {
+        run = if bits.bit(i) == 1 { run + 1 } else { 0 };
+        if run >= SYNC_BITS {
+            return true;
+        }
+    }
+    false
+}
+
+/// How many different sectors of a track past 35 decode, numbered as a
+/// 1541's last zone is (17 sectors).
+fn count_sectors(gcr: &[u8], track: u8) -> usize {
+    const SPT: u8 = 17;
+    let mut d64 = vec![0u8; usize::from(SPT) * SECTOR];
+    let mut errors = vec![NO_SYNC; usize::from(SPT)];
+    scan_track(gcr, track, SPT, &mut d64, &mut errors);
+    errors.iter().filter(|&&e| e == OK).count()
+}
+
+/// Scan one of tracks 1-35, decoding each `header, data` sector pair into
+/// `d64`. Returns how many copies of each sector decoded.
+fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8], errors: &mut [u8]) -> Vec<usize> {
+    let Some(spt) = geometry::sectors_per_track(track, D64_TRACKS) else {
+        return Vec::new();
     };
-    // The track's sectors in the error table.
+    // The track's sectors in the image and the error table.
     let Some(first) = geometry::ts_to_offset(track, 0, D64_TRACKS)
         .ok()
         .map(|o| o / SECTOR)
     else {
-        return;
+        return Vec::new();
     };
+    let end = first + usize::from(spt);
+    let (Some(image), Some(table)) = (
+        d64.get_mut(first * SECTOR..end * SECTOR),
+        errors.get_mut(first..end),
+    ) else {
+        return Vec::new();
+    };
+    scan_track(gcr, track, spt, image, table)
+}
+
+/// Scan a track's GCR bitstream for sectors `0..spt` of `track`: each one
+/// that decodes goes into `image` (the track's sectors, in order), and
+/// `errors` (one per sector) gets the best outcome seen. Returns how many
+/// copies of each sector decoded.
+fn scan_track(gcr: &[u8], track: u8, spt: u8, d64: &mut [u8], errors: &mut [u8]) -> Vec<usize> {
+    let mut copies = vec![0usize; usize::from(spt)];
+    let bits = Bits::new(gcr);
+    let n = bits.nbits;
     // Keep the best outcome for a sector.
     let note = |errors: &mut [u8], sec: u8, code: u8| {
-        if let Some(e) = errors.get_mut(first + usize::from(sec)) {
+        if let Some(e) = errors.get_mut(usize::from(sec)) {
             if rank(code) > rank(*e) {
                 *e = code;
             }
@@ -268,13 +355,15 @@ fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8], errors: &mut [u8]) {
                         // A track can hold a sector twice, with different
                         // data (a copy protection trick): the first one
                         // from the start of the track counts, as in VICE.
-                        let first_copy = errors.get(first + usize::from(sec)) != Some(&OK);
+                        let first_copy = errors.get(usize::from(sec)) != Some(&OK);
+                        if cs == blk[257] {
+                            copies[usize::from(sec)] += 1;
+                        }
                         if cs == blk[257] && first_copy {
-                            if let Ok(o) = geometry::ts_to_offset(track, sec, D64_TRACKS) {
-                                if let Some(dst) = d64.get_mut(o..o + SECTOR) {
-                                    dst.copy_from_slice(&blk[1..257]);
-                                    note(errors, sec, OK);
-                                }
+                            let o = usize::from(sec) * SECTOR;
+                            if let Some(dst) = d64.get_mut(o..o + SECTOR) {
+                                dst.copy_from_slice(&blk[1..257]);
+                                note(errors, sec, OK);
                             }
                         } else if cs != blk[257] {
                             note(errors, sec, DATA_CHECKSUM);
@@ -285,11 +374,128 @@ fn decode_track(gcr: &[u8], track: u8, d64: &mut [u8], errors: &mut [u8]) {
             _ => {}
         }
     }
+    copies
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// GCR-encode bytes: each 4 bits become the 5-bit code a 1541 writes.
+    fn gcr(bytes: &[u8]) -> Vec<bool> {
+        const ENC: [u8; 16] = [
+            0x0a, 0x0b, 0x12, 0x13, 0x0e, 0x0f, 0x16, 0x17, 0x09, 0x19, 0x1a, 0x1b, 0x0d, 0x1d,
+            0x1e, 0x15,
+        ];
+        let mut bits = Vec::new();
+        for &b in bytes {
+            for nib in [b >> 4, b & 15] {
+                let code = ENC[usize::from(nib)];
+                bits.extend((0..5).rev().map(|i| code >> i & 1 == 1));
+            }
+        }
+        bits
+    }
+
+    /// A track's GCR bytes holding `sectors` (sector number and its data),
+    /// each a sync, header, gap, sync and data block, as a 1541 writes them.
+    pub(crate) fn track(track: u8, sectors: &[(u8, [u8; 256])]) -> Vec<u8> {
+        let (id1, id2) = (b'A', b'B');
+        let mut bits: Vec<bool> = Vec::new();
+        let sync = |bits: &mut Vec<bool>| bits.extend([true; 40]);
+        for (sec, data) in sectors {
+            sync(&mut bits);
+            let csum = sec ^ track ^ id2 ^ id1;
+            bits.extend(gcr(&[HEADER_ID, csum, *sec, track, id2, id1, 0x0F, 0x0F]));
+            bits.extend(gcr(&[0x55; 9]));
+            sync(&mut bits);
+            let mut block = vec![DATA_ID];
+            block.extend_from_slice(data);
+            block.push(data.iter().fold(0, |a, b| a ^ b));
+            block.extend([0, 0]);
+            bits.extend(gcr(&block));
+            bits.extend(gcr(&[0x55; 8]));
+        }
+        bits.resize(bits.len().div_ceil(8) * 8 + 64, false);
+        bits.chunks(8)
+            .map(|c| c.iter().fold(0u8, |a, &b| a << 1 | u8::from(b)))
+            .collect()
+    }
+
+    /// A G64 of 84 half-track entries, `tracks` at their entries (`(entry,
+    /// GCR bytes)`; whole track t is entry `2 * (t - 1)`).
+    pub(crate) fn g64(tracks: &[(usize, Vec<u8>)]) -> Vec<u8> {
+        let mut out = MAGIC.to_vec();
+        out.extend([0, 84, 0x40, 0x1F]);
+        let table = out.len();
+        out.resize(table + 84 * 8, 0);
+        for (entry, gcr) in tracks {
+            let at = out.len() as u32;
+            out[table + entry * 4..table + entry * 4 + 4].copy_from_slice(&at.to_le_bytes());
+            out.extend((gcr.len() as u16).to_le_bytes());
+            out.extend(gcr);
+        }
+        out
+    }
+
+    #[test]
+    fn what_a_d64_cant_hold_is_reported() {
+        let a = [0xAA; 256];
+        let b = [0xBB; 256];
+        let c = [0xCC; 256];
+        let img = g64(&[
+            // Track 1: sector 0 twice, with different data; sector 1 once.
+            (0, track(1, &[(0, a), (1, c), (0, b)])),
+            // Track 36: three sectors.
+            (70, track(36, &[(0, a), (1, a), (16, a)])),
+            // Track 37: written over, but nothing reads.
+            (72, vec![0xFF; 40].into_iter().chain([0x55; 6000]).collect()),
+            // Track 38: present, never written (no sync).
+            (74, vec![0x55; 6000]),
+            // Half track 18.5 has something on it.
+            (35, track(18, &[(2, c)])),
+        ]);
+        let (d64, errors, x) = to_d64_with_extras(&img).unwrap();
+        assert_eq!(x.duplicates, [(1, 0, 2)]);
+        assert_eq!(&d64[..256], &a, "the first copy is read");
+        assert_eq!(&d64[256..512], &c);
+        assert_eq!((errors[0], errors[1]), (OK, OK));
+        assert_eq!(x.extra_tracks, [(36, 3), (37, 0)]);
+        assert_eq!(x.half_tracks, [18]);
+        assert!(!x.is_empty());
+
+        // The disk keeps it, and the health report says so.
+        let disk = crate::Disk::load(img).unwrap();
+        assert_eq!(disk.g64_extras(), Some(&x));
+        let r = disk.health();
+        let check = |t: &str| r.checks.iter().find(|c| c.title == t).unwrap();
+        assert_eq!(
+            check("Sectors held twice").details,
+            ["track 1, sector 0: 2 copies"]
+        );
+        assert_eq!(
+            check("Tracks 36-40").details,
+            [
+                "track 36: 3 sectors read",
+                "track 37: written, but no sector on it reads"
+            ]
+        );
+        assert_eq!(
+            check("Half tracks").summary,
+            "the G64 has something on half track 18.5"
+        );
+        for sign in ["tracks 36, 37", "held more than once", "half track 18.5"] {
+            assert!(r.protection.iter().any(|p| p.contains(sign)), "{sign}");
+        }
+    }
+
+    #[test]
+    fn a_plain_g64_has_nothing_extra() {
+        let (_, _, x) = to_d64_with_extras(&g64(&[(0, track(1, &[(0, [1; 256])]))])).unwrap();
+        assert!(x.is_empty());
+        // A D64 has no G64 report at all.
+        assert!(crate::Disk::format("X", "01").g64_extras().is_none());
+    }
 
     #[test]
     fn rejects_non_g64() {

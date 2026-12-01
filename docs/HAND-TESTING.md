@@ -24,6 +24,12 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
+### DISK-12: G64 duplicates, tracks past 35, half tracks (#103)
+
+- [ ] Run Disk Health on protected G64s from your collection (ones known to
+      use extra tracks, half tracks or duplicate sectors): the report
+      should name them, and a clean G64 should have nothing extra.
+
 ### EDIT-17: REL and GEOS files into archives (#102)
 
 - [ ] Put a REL file into an LNX with Sector64, then unpack it with the real

@@ -97,3 +97,23 @@ fn g64_read_errors_match_c1541() {
     }
     eprintln!("checked {} G64(s) against c1541", g64s.len());
 }
+
+/// The Epyx sample's protection, as the health report sees it (DISK-12):
+/// track 13 holds sector 3 twice, and track 36 is written but holds no
+/// sector a drive reads. (`c1541` reads neither: it takes the first copy,
+/// and stops at track 35.)
+#[test]
+fn the_epyx_g64_holds_a_sector_twice_and_writes_track_36() {
+    let Some(img) = samples_dir()
+        .map(|d| d.join("9 to 5 Typing (1984)(Epyx).g64"))
+        .and_then(|p| std::fs::read(p).ok())
+    else {
+        eprintln!("skipping: the Epyx G64 isn't in the samples");
+        return;
+    };
+    let d = sector64::Disk::load(img).unwrap();
+    let x = d.g64_extras().unwrap();
+    assert_eq!(x.duplicates, [(13, 3, 2)]);
+    assert_eq!(x.extra_tracks, [(36, 0)]);
+    assert!(x.half_tracks.is_empty());
+}

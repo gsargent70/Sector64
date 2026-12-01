@@ -24,6 +24,9 @@ pub struct Disk {
     /// Where the disk starts in `data`: 64 past an X64 file's header, else 0.
     /// The header is kept, so the image saves back as the X64 it came from.
     base: usize,
+    /// For a disk read from a G64: what the G64 held that the disk can't
+    /// (sectors held twice, tracks past 35, half tracks).
+    g64: Option<crate::g64::G64Extras>,
 }
 
 /// The signature an X64 file (an old VICE disk image: a 64-byte header, then
@@ -90,8 +93,10 @@ impl Disk {
         // A G64 is a GCR bitstream image; decode it to a sector-level D64 first,
         // then read it with the ordinary machinery.
         // Where a sector didn't decode, the D64's error table says why.
+        let mut g64 = None;
         if data.starts_with(b"GCR-1541") {
-            let (d64, errors) = crate::g64::to_d64_with_errors(&data)?;
+            let (d64, errors, extras) = crate::g64::to_d64_with_extras(&data)?;
+            g64 = Some(extras);
             data = d64;
             if errors.iter().any(|&e| e != 1) {
                 data.extend_from_slice(&errors);
@@ -133,6 +138,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base,
+            g64,
         };
         // For 1541 40-track images, guess the extended-BAM format from the sector.
         if matches!(geom, Geometry::Cbm1541 { tracks } if tracks > bam::BAM_TRACKS) {
@@ -155,6 +161,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            g64: None,
         };
 
         let bam_off = geometry::ts_to_offset(DIRECTORY_TRACK, 0, track_count).unwrap();
@@ -208,6 +215,12 @@ impl Disk {
     /// X64 keeps its header).
     pub fn as_bytes(&self) -> &[u8] {
         &self.data
+    }
+
+    /// For a disk read from a G64, what the G64 held that the disk can't:
+    /// sectors a track holds twice, tracks past 35 and half tracks.
+    pub fn g64_extras(&self) -> Option<&crate::g64::G64Extras> {
+        self.g64.as_ref()
     }
 
     /// The error table the image carries after the disk, if it has one: a
@@ -281,6 +294,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            g64: None,
         };
         let id_bytes = petscii::encode_field(id, 2);
 
@@ -357,6 +371,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            g64: None,
         };
         {
             let b = disk.block_mut(39, 0).unwrap();
@@ -417,6 +432,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            g64: None,
         };
 
         // Header / side-0 BAM sector (18/0).
