@@ -103,7 +103,7 @@ Changing disks and building archives.
 | EDIT-05 | Copy across panes with F5 | S | Done v1.0.9 | |
 | EDIT-06 | BASIC text → runnable PRG (V2, 7.0, Simons'), the reverse of VIEW-03/04 | L | Done v1.0.10 | core `sector64::tokenize`, `s64basic`, GUI BASIC editor; checked against petcat and the C64/C128 ROMs |
 | EDIT-07 | Directory editing: reorder, separator/"art" entries, disk name and ID, lock/unlock | M | Done v1.0.14 | core `sector64::diredit` (`move_entry`, `add_separator`, `set_locked`, `set_header`); GUI Edit menu, Alt+Up/Down, Ctrl+Shift+L; checked with c1541 -dir/-validate (D64, D81); separators read empty and copy as separators; Rename/Delete now act on the row, not the first entry with that name, and deleting directory art no longer frees the directory's own blocks |
-| EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Done (unreleased, #89) | core `Disk::write_rel` (side sectors, and a super side sector on 1581/8250/CMD) and `copy_file_from`; GEOS files keep the info block and every VLIR record's blocks whole, onto a GEOS disk only (VICE's validate frees VLIR records on a disk that isn't GEOS); `c1541` reads REL copies as its own on all five disk kinds, `geosread` gets the same CVT; also fixed: `read_rel` found no records past a super side sector, and a new file in a freed first directory slot cut off the rest of the directory |
+| EDIT-08 | Proper REL and GEOS copy between disks (side sectors, VLIR records) | M | Done v1.0.18 | core `Disk::write_rel` (side sectors, and a super side sector on 1581/8250/CMD) and `copy_file_from`; GEOS files keep the info block and every VLIR record's blocks whole, onto a GEOS disk only (VICE's validate frees VLIR records on a disk that isn't GEOS); `c1541` reads REL copies as its own on all five disk kinds, `geosread` gets the same CVT; also fixed: `read_rel` found no records past a super side sector, and a new file in a freed first directory slot cut off the rest of the directory |
 | EDIT-10 | Add Files: pick several at once; each one's type from its name (`.prg`/`.seq`/`.usr`/`.del`) or PC64 header (`.P00`/`.S00`/`.U00`/`.D00`), dropped files too; one undo step | S | Done v1.0.13 | other files keep their whole name and get the "other files as" type; REL (`.rel`, `.R00`) refused, see EDIT-16 |
 | EDIT-14 | Boot menu: a BASIC program, first on the disk, that lists the disk's programs and loads the one picked | M | Done v1.0.15 | core `sector64::bootmenu` (BASIC V2 text through the EDIT-06 tokenizer); Edit > Add Boot Menu; `s64write menu`; up to 40 (two columns); RUN or SYS; run on a C64 in VICE (tests/vice_bootmenu.rs) |
 | EDIT-11 | Directory art: a PETSCII character picker for entry names (Edit > Name Characters…) | M | Done v1.0.15 | core `Disk::set_name_raw`; glyphs from C64 Pro Mono's U+E000+code layout (hex without the font); listing draws graphics names with glyphs; the dialog takes the keyboard so Delete edits the name |
@@ -124,7 +124,7 @@ Checking and inspecting a disk's structure.
 | DISK-08 | Sector editor: type text into the PETSCII column, and search the whole disk for text or bytes | M | Done v1.0.14 | click the text column to type characters (C64 upper-case set); Find (TEXT/HEX with ??) goes block by block from the cursor, across block boundaries, wraps, highlights the match; Back returns |
 | DISK-09 | Undelete: list scratched files the directory remembers and bring back those whose blocks are still free | M | Done v1.0.15 | core `sector64::undelete` (`Disk::scratched`, `Disk::undelete`); GUI Tools > Undelete…; `s64write deleted`/`undelete`; checked with c1541 (it scratches, we undelete, it reads back and validates) |
 | DISK-06 | Compare window: "Copy missing files" button that copies everything that's only on one side across | S | Done v1.0.10 | either direction; follow-up to DISK-03 |
-| DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S | Done (unreleased, #90) | core `Disk::health` (`src/health.rs`), `Disk::error_table`; CLI `s64val --health [--json]`; GUI Tools > Disk Health…; a G64 now gets an error table from the sectors that don't decode (`g64::to_d64_with_errors`), matching `c1541 -bread` block by block, and a sector a track holds twice reads as its first copy, as in VICE |
+| DISK-10 | Disk health report: the D64 error-table bytes, tracks 36-40, unusual interleave, signs of copy protection | S | Done v1.0.18 | core `Disk::health` (`src/health.rs`), `Disk::error_table`; CLI `s64val --health [--json]`; GUI Tools > Disk Health…; a G64 now gets an error table from the sectors that don't decode (`g64::to_d64_with_errors`), matching `c1541 -bread` block by block, and a sector a track holds twice reads as its first copy, as in VICE |
 
 ## 5. Working with other tools (TOOL)
 
@@ -145,7 +145,7 @@ Checking and inspecting a disk's structure.
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
 | CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done v1.0.16 | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
 | CLI-05 | Repair from the command line (`s64val --repair`) | S | Done v1.0.17 | safe fixes by default, `--all` for those that can lose data, `--dry-run`, `-o`, `--json`; repeats until nothing more applies; a G64 needs `-o`; c1541 -validate changes nothing on the result |
-| CLI-09 | Shell completions and man pages for the CLI tools | S | Done (unreleased, #92) | made from CLI.md by `tests/cli_docs.rs` into `packaging/man` and `packaging/completions/{bash,zsh,fish}` (a golden test; `SECTOR64_BLESS=1` remakes them); every tool takes `-h`/`--help` and `-V`/`--version`; `install.sh` and the Linux tarball install them; checked with `groff -ww` and by completing in `bash` |
+| CLI-09 | Shell completions and man pages for the CLI tools | S | Done v1.0.18 | made from CLI.md by `tests/cli_docs.rs` into `packaging/man` and `packaging/completions/{bash,zsh,fish}` (a golden test; `SECTOR64_BLESS=1` remakes them); every tool takes `-h`/`--help` and `-V`/`--version`; `install.sh` and the Linux tarball install them; checked with `groff -ww` and by completing in `bash` |
 
 ## 7. GUI and app (APP)
 
@@ -168,13 +168,13 @@ Checking and inspecting a disk's structure.
 | APP-16 | Fix: Up or Down with a filter typed could crash (indexed past the filtered rows) | S | Done v1.0.13 | found in the 2026-11 review |
 | APP-13 | Fix: the preview pane left part of a narrow window unpainted (other windows showed through) | S | Done v1.0.12 | its header now wraps to fit; DIS scrolls sideways like HEX; a test runs the whole UI headless at several widths |
 | APP-20 | File associations: double-clicking a .d64 etc. opens Sector64 (Linux MIME types in the installer and .desktop file, Windows "Open with") | S | Done v1.0.17 | `packaging/sector64-mime.xml` (shared-mime-info names; adds D2M and PC64, CRT by magic so certificates stay certificates); the .desktop file now names the real types; install.sh/uninstall.sh and the Linux tarball's INSTALL.txt register them and make Sector64 the app only where none is set; Windows zip gets register-file-types.cmd / unregister-file-types.cmd (HKCU only, OpenWithProgids, default only where none is set), tested in a Wine prefix; macOS stays APP-10 |
-| APP-21 | Picture gallery: thumbnails of every picture on a disk at once, using the PIC decoder | M | Done (unreleased, #91) | View > Picture Gallery (Ctrl+G); the focused pane's disk or archive, found as PIC's AUTO finds them; framed in the border colour; a click selects the file and shows it in the PIC preview; made again when the listing changes |
+| APP-21 | Picture gallery: thumbnails of every picture on a disk at once, using the PIC decoder | M | Done v1.0.18 | View > Picture Gallery (Ctrl+G); the focused pane's disk or archive, found as PIC's AUTO finds them; framed in the border colour; a click selects the file and shows it in the PIC preview; made again when the listing changes |
 
 ---
 
 ## Suggested order (a design choice; the user decides)
 
-1. **Now:** pick from the inbox; quick wins are EDIT-16 (add `.cvt` and `.R00` files) and DISK-10 (health report).
+1. **Now:** pick from the inbox; quick wins are EDIT-16 (add `.cvt` and `.R00` files) and FMT-20 (GEOS disk to GEOS disk).
 2. **Next:** VIEW-13 (hex diff in Compare), FMT-14 (CMD subdirectories).
 
 ## Done by release
@@ -195,3 +195,4 @@ the rows above give each feature's first release.
 - **v1.0.15:** CLI-04, EDIT-11, APP-07, DISK-09, FMT-16, EDIT-14
 - **v1.0.16:** CLI-08, EDIT-12, EDIT-13, FMT-15; fix: GEOS mixed-case names showed as dots (#81)
 - **v1.0.17:** CLI-05, FMT-19, FMT-17, FMT-18, APP-20
+- **v1.0.18:** EDIT-08, DISK-10, APP-21, CLI-09; fixes: a new file in a freed first directory slot cut off the rest of the directory, and REL files on D81/D82 read as empty (#89)
