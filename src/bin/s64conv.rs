@@ -23,11 +23,14 @@ use std::process::ExitCode;
 use common::Loaded;
 use sector64::convert::{convert_disk, convert_files, Converted, Target};
 
+const ABOUT: &str = "convert a disk or archive to another format";
+
 const USAGE: &str = "usage: s64conv [--force] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>";
 
 const TROUBLE: u8 = 2;
 
 fn main() -> ExitCode {
+    common::help_and_version("s64conv", ABOUT, USAGE);
     let mut force = false;
     let mut positional = Vec::new();
     for arg in std::env::args_os().skip(1) {

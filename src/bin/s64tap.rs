@@ -13,9 +13,13 @@ use std::process::ExitCode;
 
 use sector64::parse_tap;
 
+const ABOUT: &str = "summarise a TAP tape image";
+const USAGE: &str = "usage: s64tap <file.tap>";
+
 fn main() -> ExitCode {
+    common::help_and_version("s64tap", ABOUT, USAGE);
     let Some(path) = std::env::args().nth(1) else {
-        eprintln!("usage: s64tap <file.tap>");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
     let bytes = match std::fs::read(&path) {

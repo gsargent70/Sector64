@@ -13,9 +13,12 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
+const ABOUT: &str = "list a disk or archive";
+
 const USAGE: &str = "usage: s64ls [--json] <disk, archive or zip>";
 
 fn main() -> ExitCode {
+    common::help_and_version("s64ls", ABOUT, USAGE);
     let mut json = false;
     let mut path = None;
     for arg in std::env::args_os().skip(1) {

@@ -1,0 +1,67 @@
+.\" Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
+.TH S64LS 1 "" "Sector64" "Sector64 command-line tools"
+.SH NAME
+s64ls \- list a disk or archive
+.SH SYNOPSIS
+.nf
+s64ls [\-\-json] <disk, archive or zip>
+.fi
+.SH DESCRIPTION
+.PP
+Prints the directory of a disk image in the classic Commodore layout (the header line, each file with its block count and type, and the blocks\-free line). An archive (T64, LNX, LBR, P00, ARC/SDA, LHA/SFX, Wraptor, SID, TAP, a CRT cartridge, or a ZIP) lists its name and kind, then each file's size in bytes, name and type, with the packed size and method for a compressed one and the reason for one that can't be read:
+.PP
+.RS 4
+.nf
+"milleborne" ARC/SDA archive
+8503    "MILLE BORNE/RB"   prg  packed 6068 (lz)
+16363   "MILLE MOD1"       prg  packed 9374 (huffman+rle)
+2 files.
+.fi
+.RE
+.PP
+.RS 4
+.nf
+s64ls games.d64
+.fi
+.RE
+.PP
+With \fB\-\-json\fR: \fBname\fR, \fBid\fR, \fBdos_type\fR, \fBblocks_free\fR (\fBnull\fR where the format keeps no count), and \fBfiles\fR, each with \fBindex\fR (from 1, directory order), \fBname\fR, \fBname_hex\fR (the 16 raw name bytes, so PETSCII survives exactly), \fBtype\fR, \fBblocks\fR, \fBclosed\fR, \fBlocked\fR, \fBtrack\fR and \fBsector\fR (its first block), and \fBsize\fR in bytes (\fBnull\fR if it can't be read). For an archive: \fBname\fR, \fBformat\fR (e.g. \fB"Lynx archive"\fR), and \fBfiles\fR, each with \fBindex\fR, \fBname\fR, \fBtype\fR (empty where the format keeps none), \fBsize\fR, \fBpacked\fR (\fB{size, method}\fR or \fBnull\fR) and \fBerror\fR (or \fBnull\fR).
+.SH CONVENTIONS
+.IP \(bu 2
+\fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.
+.IP \(bu 2
+\fBInput\fR is always a file path given as an argument. Nothing reads from stdin.
+.IP \(bu 2
+\fBExtracted bytes go to stdout\fR, raw and unmodified (for a PRG that includes the two\-byte load address). Redirect to a file to save them.
+.IP \(bu 2
+\fBMessages and errors go to stderr\fR, so they never mix into extracted data.
+.IP \(bu 2
+\fBExit status\fR: \fB0\fR on success, \fB2\fR for a usage error (wrong arguments), and \fB1\fR (non\-zero) when the operation fails \(em a missing file, an unreadable image, a name that isn't present, or a validation failure. (\fBs64cmp\fR uses \fB1\fR for "they differ" and \fB2\fR for any failure.)
+.IP \(bu 2
+\fBCBM names\fR are matched case\-insensitively against the name as shown in the directory listing.
+.IP \(bu 2
+\fBZIP files\fR: \fBs64cmp\fR, \fBs64conv\fR and \fBs64find\fR take a \fB.zip\fR wherever they take a disk or archive. A ZIP holding one disk image or archive is that file; any other ZIP is a listing of its members.
+.IP \(bu 2
+\fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
+.PP
+.RS 4
+.nf
+s64ls \-\-json games.d64 | jq \-r '.files[] | select(.type == "prg") | .name'
+s64val \-\-json suspect.d64 | jq '.used_but_free | length'
+.fi
+.RE
+.SH SEE ALSO
+\fBs64extract\fR(1),
+\fBs64val\fR(1),
+\fBs64basic\fR(1),
+\fBs64cmp\fR(1),
+\fBs64find\fR(1),
+\fBs64conv\fR(1),
+\fBs64write\fR(1),
+\fBs64pack\fR(1),
+\fBs64arc\fR(1),
+\fBs64lha\fR(1),
+\fBs64wr3\fR(1),
+\fBs64cvt\fR(1),
+\fBs64tap\fR(1),
+\fBsector64\-gui\fR, and CLI.md in the Sector64 documentation.

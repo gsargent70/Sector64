@@ -23,6 +23,8 @@ use std::process::ExitCode;
 
 use sector64::{BasicDialect, Disk};
 
+const ABOUT: &str = "extract one file to stdout";
+
 const USAGE: &str = "usage: s64extract [--list[=v2|7.0|simons] | --text] <image> <name>";
 
 /// What to write: the raw bytes, or a BASIC listing (in a given dialect, or
@@ -35,6 +37,7 @@ enum Output {
 }
 
 fn main() -> ExitCode {
+    common::help_and_version("s64extract", ABOUT, USAGE);
     let mut output = Output::Raw;
     let mut positional = Vec::new();
     for arg in std::env::args_os().skip(1) {

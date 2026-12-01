@@ -360,7 +360,8 @@ sh packaging/uninstall.sh    # remove it again (settings and your images are lef
 
 It installs `sector64-gui` (also in your app launcher as **Sector64**) and the
 command-line tools to `~/.local/bin`, a desktop entry and app icon, and the
-manuals to `~/.local/share/doc/sector64`. It also registers the Commodore file
+manuals to `~/.local/share/doc/sector64`, with a man page for each command-line
+tool (`man s64ls`) and their bash, zsh and fish completions. It also registers the Commodore file
 types (`.d64`, `.d71`, `.d81`, `.d80`, `.d82`, `.g64`, `.x64`, `.d2m`, `.t64`,
 `.tap`, `.crt`, `.p00`, `.sid`) so double-clicking one opens Sector64, except a
 type already set to open in another program. Requires `cargo` (install Rust from

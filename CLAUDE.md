@@ -111,6 +111,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   and checks our error table says read exactly where it can, with the same
   bytes. The Epyx sample's track 13 holds sector 3 twice; the first copy
   counts.
+- `tests/cli_docs.rs` makes the man pages (`packaging/man`) and shell
+  completions (`packaging/completions`) from CLI.md and fails when the
+  committed ones differ. **After any CLI.md edit, run
+  `SECTOR64_BLESS=1 cargo test --test cli_docs`** and commit what it
+  writes. It also checks each tool's `--help` names every option and
+  subcommand in its CLI.md synopsis.
 - `tests/c1541_d80.rs` checks D80/D82 (CBM 8050/8250) against `c1541`:
   a blank disk byte for byte, files both ways, and `c1541 -validate`
   leaving our BAM as it is. `c1541` no longer reads X64 files, so the X64

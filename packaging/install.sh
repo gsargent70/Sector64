@@ -30,6 +30,10 @@ APPS="$DATA/applications"
 ICONS="$DATA/icons/hicolor/scalable/apps"
 DOC="$DATA/doc/sector64"
 MIME="$DATA/mime"
+MAN="$PREFIX/share/man/man1"
+BASHC="${BASH_COMPLETION_USER_DIR:-$DATA/bash-completion}/completions"
+ZSHC="$DATA/zsh/site-functions"
+FISHC="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions"
 
 echo "Building (release)…"
 cargo build --release -p sector64 -p sector64-gui
@@ -64,6 +68,17 @@ if command -v xdg-mime >/dev/null 2>&1; then
     done
 fi
 
+# Man pages and shell completions for the command-line tools. bash finds
+# its completions there by itself, and man its pages when $BIN is on PATH;
+# zsh needs the folder on its fpath, fish needs nothing.
+mkdir -p "$MAN" "$BASHC" "$ZSHC" "$FISHC"
+for t in $CLI; do
+    install -m644 "packaging/man/$t.1" "$MAN/$t.1"
+    install -m644 "packaging/completions/bash/$t" "$BASHC/$t"
+    install -m644 "packaging/completions/zsh/_$t" "$ZSHC/_$t"
+    install -m644 "packaging/completions/fish/$t.fish" "$FISHC/$t.fish"
+done
+
 # Documentation.
 install -m644 README.md "$DOC/README.md"
 install -m644 CLI.md "$DOC/CLI.md"
@@ -80,6 +95,8 @@ echo "Installed:"
 echo "  GUI : $BIN/sector64-gui   (also in your app launcher as \"Sector64\")"
 echo "  CLI : $CLI"
 echo "  docs: $DOC"
+echo "  man pages: $MAN (man s64ls ...)"
+echo "  completions: bash, fish; for zsh add $ZSHC to fpath in ~/.zshrc"
 echo "  file types: .d64 .d71 .d81 .d80 .d82 .g64 .x64 .d2m .t64 .tap .crt"
 echo "              .p00 .sid open in Sector64 (unless already set to another app)"
 echo

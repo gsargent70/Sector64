@@ -16,9 +16,12 @@ use std::process::ExitCode;
 use sector64::tokenize::tokenize;
 use sector64::BasicDialect;
 
+const ABOUT: &str = "turn BASIC text into a program";
+
 const USAGE: &str = "usage: s64basic [--dialect=v2|7.0|simons] [--load=HEX] <text> <out.prg>";
 
 fn main() -> ExitCode {
+    common::help_and_version("s64basic", ABOUT, USAGE);
     let mut dialect = BasicDialect::V2;
     let mut load = None;
     let mut positional = Vec::new();

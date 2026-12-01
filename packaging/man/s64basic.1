@@ -1,0 +1,63 @@
+.\" Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
+.TH S64BASIC 1 "" "Sector64" "Sector64 command-line tools"
+.SH NAME
+s64basic \- turn BASIC text into a program
+.SH SYNOPSIS
+.nf
+s64basic [\-\-dialect=v2|7.0|simons] [\-\-load=HEX] <text> <out.prg>
+.fi
+.SH DESCRIPTION
+.PP
+Tokenizes a BASIC program, one numbered line per line, into a runnable PRG: the reverse of \fBs64extract \-\-list\fR. The dialect is BASIC V2 unless given. The program loads at $0801 ($1C01 for BASIC 7.0) unless \fB\-\-load\fR or a petcat heading (\fB;name ==1001==\fR) says otherwise. Blank lines and lines starting with \fB;\fR are skipped.
+.PP
+.RS 4
+.nf
+s64extract \-\-list games.d64 menu > menu.txt
+# edit menu.txt \[u2026]
+s64basic menu.txt menu.prg
+s64write add games.d64 menu2 menu.prg
+.fi
+.RE
+.PP
+Control codes are written in braces: \fB{CLR}\fR, \fB{5 DOWN}\fR, \fB{rvon}\fR, \fB{SHIFT\-A}\fR, \fB{CBM\-A}\fR, \fB{$93}\fR, \fB{147}\fR. \fB?\fR and abbreviations work as they do on the machine. Letters can be written as \fBs64extract \-\-list\fR does (capitals are unshifted) or as \fBpetcat\fR does (small letters are); the case the keywords are in decides.
+.PP
+Every problem is reported with its line and nothing is written (exit 1). Line numbers out of order are only warned about. Machine code after a program isn't in its listing, so it's lost on the way round.
+.SH CONVENTIONS
+.IP \(bu 2
+\fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.
+.IP \(bu 2
+\fBInput\fR is always a file path given as an argument. Nothing reads from stdin.
+.IP \(bu 2
+\fBExtracted bytes go to stdout\fR, raw and unmodified (for a PRG that includes the two\-byte load address). Redirect to a file to save them.
+.IP \(bu 2
+\fBMessages and errors go to stderr\fR, so they never mix into extracted data.
+.IP \(bu 2
+\fBExit status\fR: \fB0\fR on success, \fB2\fR for a usage error (wrong arguments), and \fB1\fR (non\-zero) when the operation fails \(em a missing file, an unreadable image, a name that isn't present, or a validation failure. (\fBs64cmp\fR uses \fB1\fR for "they differ" and \fB2\fR for any failure.)
+.IP \(bu 2
+\fBCBM names\fR are matched case\-insensitively against the name as shown in the directory listing.
+.IP \(bu 2
+\fBZIP files\fR: \fBs64cmp\fR, \fBs64conv\fR and \fBs64find\fR take a \fB.zip\fR wherever they take a disk or archive. A ZIP holding one disk image or archive is that file; any other ZIP is a listing of its members.
+.IP \(bu 2
+\fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
+.PP
+.RS 4
+.nf
+s64ls \-\-json games.d64 | jq \-r '.files[] | select(.type == "prg") | .name'
+s64val \-\-json suspect.d64 | jq '.used_but_free | length'
+.fi
+.RE
+.SH SEE ALSO
+\fBs64ls\fR(1),
+\fBs64extract\fR(1),
+\fBs64val\fR(1),
+\fBs64cmp\fR(1),
+\fBs64find\fR(1),
+\fBs64conv\fR(1),
+\fBs64write\fR(1),
+\fBs64pack\fR(1),
+\fBs64arc\fR(1),
+\fBs64lha\fR(1),
+\fBs64wr3\fR(1),
+\fBs64cvt\fR(1),
+\fBs64tap\fR(1),
+\fBsector64\-gui\fR, and CLI.md in the Sector64 documentation.

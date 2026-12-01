@@ -31,11 +31,17 @@ RUSTFLAGS="${RUSTFLAGS:-} -C strip=symbols" \
 REL="${CARGO_TARGET_DIR:-target}/release"
 rm -rf "$OUT" "dist/$NAME.tar.gz"
 mkdir -p "$OUT/bin" "$OUT/doc" "$OUT/share/applications" \
-    "$OUT/share/icons/hicolor/scalable/apps" "$OUT/share/mime/packages"
+    "$OUT/share/icons/hicolor/scalable/apps" "$OUT/share/mime/packages" \
+    "$OUT/share/man/man1" "$OUT/share/bash-completion/completions" \
+    "$OUT/share/zsh/site-functions" "$OUT/share/fish/vendor_completions.d"
 
 install -m755 "$REL/sector64-gui" "$OUT/bin/"
 for t in $CLI; do
     install -m755 "$REL/$t" "$OUT/bin/"
+    install -m644 "packaging/man/$t.1" "$OUT/share/man/man1/"
+    install -m644 "packaging/completions/bash/$t" "$OUT/share/bash-completion/completions/"
+    install -m644 "packaging/completions/zsh/_$t" "$OUT/share/zsh/site-functions/"
+    install -m644 "packaging/completions/fish/$t.fish" "$OUT/share/fish/vendor_completions.d/"
 done
 install -m644 packaging/sector64.desktop "$OUT/share/applications/"
 install -m644 packaging/sector64.svg "$OUT/share/icons/hicolor/scalable/apps/"
@@ -74,6 +80,16 @@ Install for your user (no root):
     for t in \$(sed -n 's/^MimeType=//p' share/applications/sector64.desktop | tr ';' ' '); do
         [ -n "\$(xdg-mime query default \$t)" ] || xdg-mime default sector64.desktop \$t
     done
+
+    # Optional: man pages (man finds them when ~/.local/bin is on PATH)
+    # and shell completions for the command-line tools
+    mkdir -p ~/.local/share/man/man1 ~/.local/share/bash-completion/completions \
+        ~/.config/fish/completions ~/.local/share/zsh/site-functions
+    cp share/man/man1/*.1 ~/.local/share/man/man1/
+    cp share/bash-completion/completions/* ~/.local/share/bash-completion/completions/
+    cp share/fish/vendor_completions.d/*.fish ~/.config/fish/completions/
+    cp share/zsh/site-functions/_* ~/.local/share/zsh/site-functions/
+    # (zsh: add that folder to fpath in ~/.zshrc, before compinit)
 
 Tools: sector64-gui (GUI), s64ls, s64extract, s64val, s64write, s64pack,
        s64arc, s64lha, s64wr3, s64cvt, s64tap, s64cmp, s64basic, s64conv,

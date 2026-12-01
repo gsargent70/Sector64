@@ -16,10 +16,14 @@ use std::process::ExitCode;
 
 use sector64::{geos_type_name, parse_cvt, GeosStructure};
 
+const ABOUT: &str = "describe or extract a GEOS CVT file";
+const USAGE: &str = "usage: s64cvt <file.cvt> [outdir]";
+
 fn main() -> ExitCode {
+    common::help_and_version("s64cvt", ABOUT, USAGE);
     let mut args = std::env::args().skip(1);
     let Some(path) = args.next() else {
-        eprintln!("usage: s64cvt <file.cvt> [outdir]");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
     let out_dir = args.next();

@@ -13,11 +13,15 @@ ICONS="$DATA/icons/hicolor/scalable/apps"
 DOC="$DATA/doc/sector64"
 MIME="$DATA/mime"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+MAN="$PREFIX/share/man/man1"
+BASHC="${BASH_COMPLETION_USER_DIR:-$DATA/bash-completion}/completions"
+ZSHC="$DATA/zsh/site-functions"
+FISHC="$CONFIG/fish/completions"
 
 echo "Removing Sector64 from $BIN and $DATA …"
 rm -f "$BIN/sector64-gui"
 for t in $CLI; do
-    rm -f "$BIN/$t"
+    rm -f "$BIN/$t" "$MAN/$t.1" "$BASHC/$t" "$ZSHC/_$t" "$FISHC/$t.fish"
 done
 rm -f "$APPS/sector64.desktop"
 rm -f "$ICONS/sector64.svg"

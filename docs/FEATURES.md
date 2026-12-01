@@ -43,7 +43,6 @@ the core plus one front end.
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
-| CLI-09 | Shell completions and man pages for the CLI tools | S |
 
 ---
 
@@ -146,6 +145,7 @@ Checking and inspecting a disk's structure.
 | CLI-06 | Search from the command line: `s64find [--hex] [-l] [--max N] <pattern> <files>...`, text or hex inside the files of disks and archives | S | Done v1.0.14 | core from VIEW-10; offsets plus the first match's track/sector on a disk; grep-like exit codes; the 14th tool; s64cmp/s64conv/s64find share one loader |
 | CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done v1.0.16 | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
 | CLI-05 | Repair from the command line (`s64val --repair`) | S | Done v1.0.17 | safe fixes by default, `--all` for those that can lose data, `--dry-run`, `-o`, `--json`; repeats until nothing more applies; a G64 needs `-o`; c1541 -validate changes nothing on the result |
+| CLI-09 | Shell completions and man pages for the CLI tools | S | Done (unreleased, #92) | made from CLI.md by `tests/cli_docs.rs` into `packaging/man` and `packaging/completions/{bash,zsh,fish}` (a golden test; `SECTOR64_BLESS=1` remakes them); every tool takes `-h`/`--help` and `-V`/`--version`; `install.sh` and the Linux tarball install them; checked with `groff -ww` and by completing in `bash` |
 
 ## 7. GUI and app (APP)
 

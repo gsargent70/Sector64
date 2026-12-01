@@ -17,15 +17,19 @@ use std::process::ExitCode;
 
 use sector64::{decompress_wr3, Wr3File};
 
+const ABOUT: &str = "list or extract Wraptor-3 archives";
+const USAGE: &str =
+    "usage: s64wr3 list <archive.wr3>\n       s64wr3 extract <archive.wr3> [out-dir]";
+
 fn main() -> ExitCode {
+    common::help_and_version("s64wr3", ABOUT, USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [cmd, path] if cmd == "list" => list(path),
         [cmd, path] if cmd == "extract" => extract(path, Path::new(".")),
         [cmd, path, out] if cmd == "extract" => extract(path, Path::new(out)),
         _ => {
-            eprintln!("usage: s64wr3 list <archive.wr3>");
-            eprintln!("       s64wr3 extract <archive.wr3> [out-dir]");
+            eprintln!("{USAGE}");
             ExitCode::from(2)
         }
     }

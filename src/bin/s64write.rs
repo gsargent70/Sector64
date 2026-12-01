@@ -33,7 +33,28 @@ use std::process::ExitCode;
 
 use sector64::{Disk, FileType};
 
+const ABOUT: &str = "create and edit disk images";
+const USAGE: &str = "usage:\n  \
+    s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]\n  \
+    s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]\n  \
+    s64write delete    <image> <entry>\n  \
+    s64write rename    <image> <entry> <new name>\n  \
+    s64write name      <image> <disk name> <id>\n  \
+    s64write lock      <image> <entry>\n  \
+    s64write unlock    <image> <entry>\n  \
+    s64write move      <image> <entry> <position|last>\n  \
+    s64write separator <image> [<after entry>]\n  \
+    s64write menu      <image> [<name>]\n  \
+    s64write type      <image> <entry> <prg|seq|usr|del>\n  \
+    s64write address   <image> <entry> <$hex|decimal>\n  \
+    s64write deleted   <image>\n  \
+    s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
+    s64write import    <image> <archive.t64|.lnx|.lbr|.p00>\n  \
+    s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n\
+    An <entry> is a file's name or #N, the Nth entry in directory order.";
+
 fn main() -> ExitCode {
+    common::help_and_version("s64write", ABOUT, USAGE);
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let strs: Vec<String> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
 
@@ -66,26 +87,7 @@ fn main() -> ExitCode {
         Some("import") if strs.len() == 3 => cmd_import(&strs[1], &strs[2]),
         Some("unzip") if strs.len() == 3 => cmd_unzip(&strs[1], &strs[2]),
         _ => {
-            eprintln!(
-                "usage:\n  \
-                 s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]\n  \
-                 s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]\n  \
-                 s64write delete    <image> <entry>\n  \
-                 s64write rename    <image> <entry> <new name>\n  \
-                 s64write name      <image> <disk name> <id>\n  \
-                 s64write lock      <image> <entry>\n  \
-                 s64write unlock    <image> <entry>\n  \
-                 s64write move      <image> <entry> <position|last>\n  \
-                 s64write separator <image> [<after entry>]\n  \
-                 s64write menu      <image> [<name>]\n  \
-                 s64write type      <image> <entry> <prg|seq|usr|del>\n  \
-                 s64write address   <image> <entry> <$hex|decimal>\n  \
-                 s64write deleted   <image>\n  \
-                 s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
-                 s64write import    <image> <archive.t64|.lnx|.lbr|.p00>\n  \
-                 s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n\
-                 An <entry> is a file's name or #N, the Nth entry in directory order."
-            );
+            eprintln!("{USAGE}");
             return ExitCode::from(2);
         }
     };

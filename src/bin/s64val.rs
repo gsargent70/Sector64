@@ -30,10 +30,13 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
+const ABOUT: &str = "validate and repair a disk";
+
 const USAGE: &str =
     "usage: s64val [--map | --json] <image>\n       s64val --health [--json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>";
 
 fn main() -> ExitCode {
+    common::help_and_version("s64val", ABOUT, USAGE);
     let (mut map, mut json, mut health) = (false, false, false);
     let (mut repair, mut all, mut dry_run) = (false, false, false);
     let mut out: Option<std::ffi::OsString> = None;

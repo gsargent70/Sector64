@@ -27,8 +27,16 @@ cargo run --release --bin s64ls -- disk.d64
 The examples below use the bare command name as if the tools are on your
 `PATH`.
 
+`packaging/install.sh` (see the README) also installs a man page for each
+tool (`man s64ls`) and completions for bash, zsh and fish; the Linux
+download has them under `share/`. Both are made from this file, so they say
+what it says.
+
 ## Conventions
 
+- **Help**: every tool takes `-h` or `--help` as its first argument to
+  print what it's for and its usage, and `-V` or `--version` to print its
+  version.
 - **Input** is always a file path given as an argument. Nothing reads
   from stdin.
 - **Extracted bytes go to stdout**, raw and unmodified (for a PRG that

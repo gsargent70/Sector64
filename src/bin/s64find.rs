@@ -23,6 +23,8 @@ use std::process::ExitCode;
 use common::Loaded;
 use sector64::search::{block_of_offset, Pattern};
 
+const ABOUT: &str = "search disks and archives for text or bytes";
+
 const USAGE: &str = "usage: s64find [--hex] [-l] [--max N] [--json] <pattern> <disk or archive>...";
 
 const TROUBLE: u8 = 2;
@@ -44,6 +46,7 @@ struct Hit {
 }
 
 fn main() -> ExitCode {
+    common::help_and_version("s64find", ABOUT, USAGE);
     let (mut hex, mut names_only, mut json, mut max) = (false, false, false, 8usize);
     let mut positional = Vec::new();
     let mut args = std::env::args_os().skip(1);

@@ -13,10 +13,14 @@ use std::process::ExitCode;
 
 use sector64::{write_lbr, write_lnx, write_p00, write_t64, FileType, ImportFile};
 
+const ABOUT: &str = "create an archive from host files";
+const USAGE: &str = "usage: s64pack <out.t64|.lnx|.lbr|.p00> <file>...";
+
 fn main() -> ExitCode {
+    common::help_and_version("s64pack", ABOUT, USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
-        eprintln!("usage: s64pack <out.t64|.lnx|.lbr|.p00> <file>...");
+        eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
     let out = &args[0];

@@ -16,15 +16,17 @@ use std::process::ExitCode;
 
 use sector64::{parse_arc, parse_sda, ArcEntry};
 
+const ABOUT: &str = "list or extract ARC / SDA archives";
+const USAGE: &str = "usage:\n  s64arc list <archive.arc>\n  s64arc extract <archive.arc> <name>";
+
 fn main() -> ExitCode {
+    common::help_and_version("s64arc", ABOUT, USAGE);
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [cmd, path] if cmd == "list" => run_list(path),
         [cmd, path, name] if cmd == "extract" => run_extract(path, name),
         _ => {
-            eprintln!(
-                "usage:\n  s64arc list <archive.arc>\n  s64arc extract <archive.arc> <name>"
-            );
+            eprintln!("{USAGE}");
             ExitCode::from(2)
         }
     }

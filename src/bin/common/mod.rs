@@ -24,6 +24,23 @@ macro_rules! outln {
     }};
 }
 
+/// The flags every tool takes as its first argument: `-h`/`--help` prints
+/// what the tool is for and its usage, `-V`/`--version` its version, and the
+/// tool exits 0. Any other first argument is the tool's own to handle.
+pub fn help_and_version(tool: &str, about: &str, usage: &str) {
+    match std::env::args_os().nth(1).as_ref().and_then(|a| a.to_str()) {
+        Some("-h" | "--help") => {
+            outln!("{tool} — {about}\n\n{usage}\n\nSee man {tool}, or CLI.md.");
+            std::process::exit(0);
+        }
+        Some("-V" | "--version") => {
+            outln!("{tool} {}", env!("CARGO_PKG_VERSION"));
+            std::process::exit(0);
+        }
+        _ => {}
+    }
+}
+
 /// Write raw bytes (an extracted file) to stdout, with the same handling.
 pub fn write_stdout(data: &[u8]) {
     let mut out = io::stdout().lock();

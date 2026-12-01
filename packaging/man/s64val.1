@@ -1,0 +1,123 @@
+.\" Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
+.TH S64VAL 1 "" "Sector64" "Sector64 command-line tools"
+.SH NAME
+s64val \- validate and repair a disk
+.SH SYNOPSIS
+.nf
+s64val [\-\-map | \-\-json] <image>
+s64val \-\-health [\-\-json] <image>
+s64val \-\-repair [\-\-all] [\-\-dry\-run] [\-\-json] [\-o <out>] <image>
+.fi
+.SH DESCRIPTION
+.PP
+Walks every file's block chain and compares it to the Block Availability Map, reporting cross\-linked blocks and blocks that are in use but marked free. Exits non\-zero if the disk is inconsistent or structurally broken, so it is usable in scripts:
+.PP
+.RS 4
+.nf
+s64val suspect.d64 && echo "disk is clean"
+.fi
+.RE
+.PP
+With \fB\-\-health\fR, it prints a health report instead, the GUI's Tools > Disk Health: read errors from the image's error table (with the file each bad block is in; a G64's sectors that don't decode count), data on tracks 36\-40, lost blocks, each file's interleave, the DOS type and block counts, then any signs of copy protection. It exits non\-zero only when a check warns: blocks that can't be read, or a broken structure.
+.PP
+.RS 4
+.nf
+$ s64val \-\-health "9 to 5 Typing.g64"
+"..." CE
+[WARN] Read errors: 2 blocks the drive couldn't read
+       track 1, sector 1: error 23, data checksum error (no file)
+       track 13, sector 20: error 20, header not found (no file)
+[ok  ] Tracks 36\-40: 35 tracks, as a 1541 formats them
+[note] Lost blocks: 2 blocks marked used that no file has (Validate / Repair can free them)
+       track 13, sectors 3, 20
+\&...
+Signs of copy protection:
+  \- read errors on 2 blocks no file uses: a loader can check for an error put there on purpose
+  \- 2 blocks marked used that no file has: a boot loader or protection can hide data there
+.fi
+.RE
+.PP
+With \fB\-\-map\fR, it prints a disk map instead: one line per track (long tracks wrap every 64 sectors, marked \fB+64\fR, \fB+128\fR\[u2026]), one character per sector, then a legend.
+.PP
+.RS 4
+.nf
+       0         1         2
+  trk  012345678901234567890
+    1  AAAB.................
+  ...
+   18  ==.................
+
+  .  free               =  DOS (header, BAM, directory)
+  ?  allocated, unused   !  conflict (in use but free in the BAM, or shared)
+  A  "ONE"              prg  3 blocks
+  B  "TWO"              seq  1 block
+
+683 blocks: 4 in files, 2 DOS, 677 free, 0 allocated but unused, 0 in conflict
+.fi
+.RE
+.PP
+Each file's blocks show its letter (\fBA\fR\[u2013]\fBZ\fR, \fBa\fR\[u2013]\fBz\fR, \fB0\fR\[u2013]\fB9\fR, then \fB*\fR). \fB?\fR blocks are allocated but no file uses them: lost blocks, or data a copy\-protected disk or boot loader keeps outside the directory. The map follows broken chains as far as they go and lists the faults at the end. It exits non\-zero only when a block is in conflict or a chain is broken. It works on every disk image, G64 and D2M included.
+.PP
+With \fB\-\-json\fR (not with \fB\-\-map\fR): \fBclean\fR, \fBblocks_used\fR, \fBblocks_free\fR, and \fBcross_linked\fR and \fBused_but_free\fR as lists of \fB{track, sector}\fR.
+.PP
+With \fB\-\-repair\fR, it fixes the disk, as the window's Tools > Validate / Repair does:
+.IP \(bu 2
+It ends broken chains (a file's or the directory's) at their last readable block, and gives cross\-linked files their own copies of the blocks they share.
+.IP \(bu 2
+It removes entries that can't be read, and rebuilds the BAM: blocks in use get marked used, lost blocks are freed, and wrong free counts are corrected.
+.PP
+Only the safe fixes are applied unless you add \fB\-\-all\fR. The others can lose data, such as removing a file that was never closed, and are listed as \fBskipped\fR. The image is written back to the same file, or to \fB\-o <out>\fR. \fB\-\-dry\-run\fR lists what it would do and writes nothing. A G64 can't be written back as it was read, so it needs \fB\-o\fR (a \fB.d64\fR). Freeing lost blocks counts as safe, but copy\-protected disks can hide data in blocks no file uses: on one of those, look at \fB\-\-dry\-run\fR (or \fB\-\-map\fR) first, or write to a copy with \fB\-o\fR.
+.PP
+.RS 4
+.nf
+$ s64val \-\-repair \-\-dry\-run damaged.d64
+  would fix  Mark 1 block in use but listed as free
+  would fix  Free 1 block that nothing uses
+  skipped    "NOTES": remove from the directory (it was never closed)
+Skipped fixes can lose data; add \-\-all to apply them too.
+Dry run: nothing written.
+The disk still has problems.
+$ s64val \-\-repair \-\-all \-o fixed.d64 damaged.d64
+.fi
+.RE
+.PP
+It exits \fB0\fR when the disk ends up clean and \fB1\fR when problems are left (or, on a dry run, when there's anything to fix). With \fB\-\-json\fR: \fBfixes\fR (each with \fBfix\fR, \fBsafe\fR and \fBapplied\fR), \fBnotes\fR, \fBapplied\fR (how many), \fBwritten\fR (the file, or \fBnull\fR) and \fBclean\fR.
+.SH CONVENTIONS
+.IP \(bu 2
+\fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.
+.IP \(bu 2
+\fBInput\fR is always a file path given as an argument. Nothing reads from stdin.
+.IP \(bu 2
+\fBExtracted bytes go to stdout\fR, raw and unmodified (for a PRG that includes the two\-byte load address). Redirect to a file to save them.
+.IP \(bu 2
+\fBMessages and errors go to stderr\fR, so they never mix into extracted data.
+.IP \(bu 2
+\fBExit status\fR: \fB0\fR on success, \fB2\fR for a usage error (wrong arguments), and \fB1\fR (non\-zero) when the operation fails \(em a missing file, an unreadable image, a name that isn't present, or a validation failure. (\fBs64cmp\fR uses \fB1\fR for "they differ" and \fB2\fR for any failure.)
+.IP \(bu 2
+\fBCBM names\fR are matched case\-insensitively against the name as shown in the directory listing.
+.IP \(bu 2
+\fBZIP files\fR: \fBs64cmp\fR, \fBs64conv\fR and \fBs64find\fR take a \fB.zip\fR wherever they take a disk or archive. A ZIP holding one disk image or archive is that file; any other ZIP is a listing of its members.
+.IP \(bu 2
+\fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
+.PP
+.RS 4
+.nf
+s64ls \-\-json games.d64 | jq \-r '.files[] | select(.type == "prg") | .name'
+s64val \-\-json suspect.d64 | jq '.used_but_free | length'
+.fi
+.RE
+.SH SEE ALSO
+\fBs64ls\fR(1),
+\fBs64extract\fR(1),
+\fBs64basic\fR(1),
+\fBs64cmp\fR(1),
+\fBs64find\fR(1),
+\fBs64conv\fR(1),
+\fBs64write\fR(1),
+\fBs64pack\fR(1),
+\fBs64arc\fR(1),
+\fBs64lha\fR(1),
+\fBs64wr3\fR(1),
+\fBs64cvt\fR(1),
+\fBs64tap\fR(1),
+\fBsector64\-gui\fR, and CLI.md in the Sector64 documentation.

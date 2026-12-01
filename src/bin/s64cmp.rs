@@ -17,12 +17,15 @@ use std::process::ExitCode;
 use sector64::compare::{compare, summarize, Item, Status};
 use sector64::listing::ListedFile;
 
+const ABOUT: &str = "compare two disks or archives";
+
 const USAGE: &str = "usage: s64cmp [--all] [--json] <left> <right>";
 
 /// Couldn't compare: bad arguments, or a file that can't be read.
 const TROUBLE: u8 = 2;
 
 fn main() -> ExitCode {
+    common::help_and_version("s64cmp", ABOUT, USAGE);
     let (mut all, mut json) = (false, false);
     let mut positional = Vec::new();
     for arg in std::env::args_os().skip(1) {
