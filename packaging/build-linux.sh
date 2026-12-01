@@ -31,7 +31,7 @@ RUSTFLAGS="${RUSTFLAGS:-} -C strip=symbols" \
 REL="${CARGO_TARGET_DIR:-target}/release"
 rm -rf "$OUT" "dist/$NAME.tar.gz"
 mkdir -p "$OUT/bin" "$OUT/doc" "$OUT/share/applications" \
-    "$OUT/share/icons/hicolor/scalable/apps"
+    "$OUT/share/icons/hicolor/scalable/apps" "$OUT/share/mime/packages"
 
 install -m755 "$REL/sector64-gui" "$OUT/bin/"
 for t in $CLI; do
@@ -39,6 +39,7 @@ for t in $CLI; do
 done
 install -m644 packaging/sector64.desktop "$OUT/share/applications/"
 install -m644 packaging/sector64.svg "$OUT/share/icons/hicolor/scalable/apps/"
+install -m644 packaging/sector64-mime.xml "$OUT/share/mime/packages/sector64.xml"
 install -m644 README.md CLI.md gui/MANUAL.md LICENSE-MIT LICENSE-APACHE "$OUT/doc/"
 
 cat > "$OUT/INSTALL.txt" <<EOF
@@ -64,6 +65,15 @@ Install for your user (no root):
     mkdir -p ~/.local/share/icons/hicolor/scalable/apps
     cp share/icons/hicolor/scalable/apps/sector64.svg \\
         ~/.local/share/icons/hicolor/scalable/apps/
+
+    # Optional: open .d64, .d81, .t64, .crt and the rest in Sector64 when
+    # double-clicked (types already set to another app are left alone)
+    mkdir -p ~/.local/share/mime/packages
+    cp share/mime/packages/sector64.xml ~/.local/share/mime/packages/
+    update-mime-database ~/.local/share/mime
+    for t in \$(sed -n 's/^MimeType=//p' share/applications/sector64.desktop | tr ';' ' '); do
+        [ -n "\$(xdg-mime query default \$t)" ] || xdg-mime default sector64.desktop \$t
+    done
 
 Tools: sector64-gui (GUI), s64ls, s64extract, s64val, s64write, s64pack,
        s64arc, s64lha, s64wr3, s64cvt, s64tap, s64cmp, s64basic, s64conv,

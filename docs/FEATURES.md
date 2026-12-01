@@ -40,7 +40,6 @@ the core plus one front end.
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M; Compare shows only the first difference today |
 | CLI-09 | Shell completions and man pages for the CLI tools | S |
-| APP-20 | File associations: double-clicking a .d64 etc. opens Sector64 (Linux MIME types in the installer and .desktop file, Windows "Open with") | S |
 | APP-21 | Picture gallery: thumbnails of every picture on a disk at once, using the PIC decoder | M |
 
 ---
@@ -164,13 +163,14 @@ Checking and inspecting a disk's structure.
 | APP-19 | Fix: a new archive with unsaved files was thrown away without asking (Open, New, Quit); it now gets the same Save first / Discard / Cancel prompt as a disk | S | Done v1.0.13 | found building APP-17; the title shows (unsaved)/(saved) |
 | APP-16 | Fix: Up or Down with a filter typed could crash (indexed past the filtered rows) | S | Done v1.0.13 | found in the 2026-11 review |
 | APP-13 | Fix: the preview pane left part of a narrow window unpainted (other windows showed through) | S | Done v1.0.12 | its header now wraps to fit; DIS scrolls sideways like HEX; a test runs the whole UI headless at several widths |
+| APP-20 | File associations: double-clicking a .d64 etc. opens Sector64 (Linux MIME types in the installer and .desktop file, Windows "Open with") | S | Done (unreleased, #87) | `packaging/sector64-mime.xml` (shared-mime-info names; adds D2M and PC64, CRT by magic so certificates stay certificates); the .desktop file now names the real types; install.sh/uninstall.sh and the Linux tarball's INSTALL.txt register them and make Sector64 the app only where none is set; Windows zip gets register-file-types.cmd / unregister-file-types.cmd (HKCU only, OpenWithProgids, default only where none is set), tested in a Wine prefix; macOS stays APP-10 |
 
 ---
 
 ## Suggested order (a design choice; the user decides)
 
 1. **Now:** pick from the inbox; quick wins are EDIT-12 (file type and load address), EDIT-13 (text in and out) and CLI-08 (`s64ls` for archives).
-2. **Next:** DISK-10 (health report), VIEW-13 (hex diff in Compare), APP-20 (file associations).
+2. **Next:** DISK-10 (health report), VIEW-13 (hex diff in Compare).
 
 ## Done by release
 

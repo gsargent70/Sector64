@@ -40,12 +40,21 @@ for t in $CLI; do
 done
 cp README.md CLI.md LICENSE-MIT LICENSE-APACHE "$OUT/"
 cp gui/MANUAL.md "$OUT/MANUAL.md"
+cp packaging/windows/register-file-types.cmd packaging/windows/unregister-file-types.cmd "$OUT/"
 
 cat > "$OUT/README-WINDOWS.txt" <<'EOF'
 Sector64 for Windows (portable)
 
 Double-click Sector64.exe to start the disk-image browser. Nothing needs
 installing; the folder can live anywhere, such as on a USB stick.
+
+To open disk images and archives by double-clicking them, run
+register-file-types.cmd (double-click it) once, from this folder. It sets
+up .d64, .d71, .d81, .d80, .d82, .g64, .x64, .d2m, .t64, .tap, .crt, .p00,
+.sid, .lnx, .lbr and .wr3 for your Windows user only; a type you already
+open with another program (VICE, say) keeps it, and "Open with" offers
+Sector64 for it. Run it again if you move the folder;
+unregister-file-types.cmd undoes it.
 
 The s64*.exe files are the command-line tools (see CLI.md). Run them from
 Command Prompt or PowerShell inside this folder, or add the folder to PATH.

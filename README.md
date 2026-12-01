@@ -319,7 +319,9 @@ archive as…** a `.t64/.lnx/.lbr/.p00`.
   and icon, and the docs (see `INSTALL.txt` inside).
 - `sector64-<ver>-x86_64-windows.zip`: a portable Windows 10/11 build.
   Unzip it anywhere and run `Sector64.exe`; the `s64*.exe` tools are
-  alongside it.
+  alongside it. Run `register-file-types.cmd` once to open disk images by
+  double-clicking them (for your user only; `unregister-file-types.cmd`
+  undoes it).
 - `sector64-<ver>-universal-macos.zip` (**experimental**): `Sector64.app` and
   the CLI tools for macOS 11 or newer, Apple Silicon and Intel. The Intel
   version has been tried by hand on macOS 14 (Sonoma); the Apple Silicon one
@@ -342,7 +344,10 @@ sh packaging/uninstall.sh    # remove it again (settings and your images are lef
 
 It installs `sector64-gui` (also in your app launcher as **Sector64**) and the
 command-line tools to `~/.local/bin`, a desktop entry and app icon, and the
-manuals to `~/.local/share/doc/sector64`. Requires `cargo` (install Rust from
+manuals to `~/.local/share/doc/sector64`. It also registers the Commodore file
+types (`.d64`, `.d71`, `.d81`, `.d80`, `.d82`, `.g64`, `.x64`, `.d2m`, `.t64`,
+`.tap`, `.crt`, `.p00`, `.sid`) so double-clicking one opens Sector64, except a
+type already set to open in another program. Requires `cargo` (install Rust from
 <https://rustup.rs>).
 
 ## Build and run

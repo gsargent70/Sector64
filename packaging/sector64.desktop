@@ -9,4 +9,4 @@ Terminal=false
 StartupWMClass=sector64-gui
 Categories=Utility;Archiving;FileTools;
 Keywords=Commodore;C64;D64;D81;disk;image;ARC;LHA;PETSCII;
-MimeType=application/x-d64;application/x-d81;application/x-t64;
+MimeType=application/x-commodore-d64-disk;application/x-commodore-d71-disk;application/x-commodore-d81-disk;application/x-commodore-d80-disk;application/x-commodore-d82-disk;application/x-commodore-g64-disk;application/x-commodore-x64-disk;application/x-cmd-d2m-disk;application/x-commodore-tape;application/x-commodore-crt;application/x-pc64-file;audio/prs.sid;

@@ -11,6 +11,8 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 APPS="$DATA/applications"
 ICONS="$DATA/icons/hicolor/scalable/apps"
 DOC="$DATA/doc/sector64"
+MIME="$DATA/mime"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 echo "Removing Sector64 from $BIN and $DATA …"
 rm -f "$BIN/sector64-gui"
@@ -20,6 +22,13 @@ done
 rm -f "$APPS/sector64.desktop"
 rm -f "$ICONS/sector64.svg"
 rm -rf "$DOC"
+rm -f "$MIME/packages/sector64.xml"
+command -v update-mime-database >/dev/null 2>&1 && [ -d "$MIME/packages" ] && \
+    update-mime-database "$MIME" >/dev/null 2>&1 || true
+# The file types install.sh pointed at Sector64 (only lines naming it alone).
+if [ -f "$CONFIG/mimeapps.list" ]; then
+    sed -i '/^[^=]*=sector64\.desktop;\{0,1\}$/d' "$CONFIG/mimeapps.list"
+fi
 
 command -v update-desktop-database >/dev/null 2>&1 && \
     update-desktop-database "$APPS" >/dev/null 2>&1 || true

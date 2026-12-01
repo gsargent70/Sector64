@@ -192,7 +192,7 @@ the right and the listing makes room for it:
  4. OPENING A FILE
 ----------------------------------------------------------------
 
-Four ways:
+Five ways:
 
   - Menu:  File > Open…  (or press Ctrl+O), then pick a file
     (a .zip too; see "ZIP files" in section 2).
@@ -200,6 +200,25 @@ Four ways:
     RECENT FILES on the start screen.
   - Launch argument:  sector64-gui <path>
   - Drag a disk image or archive onto the window.
+  - Double-click it in your file manager (Linux and Windows; see
+    "Opening files by double-clicking" below).
+
+OPENING FILES BY DOUBLE-CLICKING
+
+  Sector64 opens .d64, .d71, .d81, .d80, .d82, .g64, .x64, .d2m,
+  .t64, .tap, .crt (cartridges, not certificates), .p00 and .sid
+  files from the file manager:
+    - Linux: packaging/install.sh sets this up. For the download,
+      INSTALL.txt has the commands. A type you already open with
+      another program (VICE, say) keeps it; pick Sector64 for it
+      with the file manager's "Open with".
+    - Windows: run register-file-types.cmd, in the Sector64
+      folder, once (again if you move the folder). It also covers
+      .lnx, .lbr and .wr3, is for your Windows user only, and
+      leaves types you open with another program as they are;
+      "Open with" offers Sector64 for those.
+      unregister-file-types.cmd undoes it.
+    - Mac: not yet (see section 19).
 
 Open Recent lists the last 10 files you opened or saved, newest
 first. Hover over a name to see its full path; when two files

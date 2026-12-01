@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  File types Sector64 opens, for the freedesktop.org shared MIME database.
+  The Commodore types match the names shared-mime-info gives them (2.4 and
+  later), so on a recent system this only fills in the ones it lacks: the
+  CMD FD-2000 D2M and the PC64 P00 family. install.sh puts it in
+  ~/.local/share/mime/packages and runs update-mime-database.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-commodore-d64-disk">
+    <comment>Commodore 1541 floppy disk image</comment>
+    <glob pattern="*.d64"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d71-disk">
+    <comment>Commodore 1571 floppy disk image</comment>
+    <glob pattern="*.d71"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d81-disk">
+    <comment>Commodore 1581 floppy disk image</comment>
+    <glob pattern="*.d81"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d80-disk">
+    <comment>Commodore 8050 floppy disk image</comment>
+    <glob pattern="*.d80"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-d82-disk">
+    <comment>Commodore 8250 floppy disk image</comment>
+    <glob pattern="*.d82"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-g64-disk">
+    <comment>Commodore 1541 GCR floppy disk image</comment>
+    <glob pattern="*.g64"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-x64-disk">
+    <comment>Commodore C64 headered disk image</comment>
+    <glob pattern="*.x64"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-tape">
+    <comment>Commodore tape image</comment>
+    <glob pattern="*.t64"/>
+    <glob pattern="*.tap"/>
+  </mime-type>
+  <mime-type type="application/x-commodore-crt">
+    <comment>Commodore cartridge</comment>
+    <magic>
+      <match type="string" offset="0" value="C64 CARTRIDGE   "/>
+      <match type="string" offset="0" value="C128 CARTRIDGE  "/>
+      <match type="string" offset="0" value="CBM2 CARTRIDGE  "/>
+      <match type="string" offset="0" value="VIC20 CARTRIDGE "/>
+      <match type="string" offset="0" value="PLUS4 CARTRIDGE "/>
+    </magic>
+    <!-- Low weight: a .crt is usually an X.509 certificate. -->
+    <glob pattern="*.crt" weight="30"/>
+  </mime-type>
+  <mime-type type="application/x-cmd-d2m-disk">
+    <comment>CMD FD-2000 floppy disk image</comment>
+    <glob pattern="*.d2m"/>
+  </mime-type>
+  <mime-type type="application/x-pc64-file">
+    <comment>PC64 Commodore file</comment>
+    <glob pattern="*.p00"/>
+    <glob pattern="*.s00"/>
+    <glob pattern="*.u00"/>
+    <glob pattern="*.r00"/>
+    <magic priority="60">
+      <match type="string" offset="0" value="C64File"/>
+    </magic>
+  </mime-type>
+</mime-info>
