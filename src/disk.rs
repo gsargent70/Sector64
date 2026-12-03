@@ -1075,9 +1075,20 @@ impl Disk {
         n
     }
 
-    /// Free data blocks available (every track except the directory track).
+    /// Free data blocks available: every track's but the directory
+    /// track's, except on a CMD native partition, whose files go on its
+    /// directory track too (though, as `c1541` counts them, its blocks
+    /// free leave that track out).
     pub(crate) fn count_free_data_blocks(&self) -> usize {
-        self.total_free() as usize
+        let mut n = self.total_free() as usize;
+        if matches!(self.geom, Geometry::CmdNative { .. }) {
+            let dir = self.dir_track();
+            let spt = self.geom.sector_count(dir).unwrap_or(0);
+            n += (64..spt)
+                .filter(|&s| self.bam_is_free(dir, s as u8))
+                .count();
+        }
+        n
     }
 
     /// Find a free directory slot, extending the directory chain with a new
@@ -1890,7 +1901,11 @@ mod tests {
             assert!(!used.contains(b), "new file took in-use block {b:?}");
             assert_eq!(disk.bam_is_allocated(b.0, b.1), Ok(true));
         }
-        assert_eq!(disk.blocks_free().unwrap(), 24 * 256 - 30);
+        // From the first free block on track 1, which (as c1541 counts)
+        // blocks free leaves out.
+        assert_eq!(chain[0], (1, 64));
+        assert_eq!(chain[19], (1, 83));
+        assert_eq!(disk.blocks_free().unwrap(), 24 * 256 - 10);
         assert!(disk.validate().unwrap().is_clean());
     }
 

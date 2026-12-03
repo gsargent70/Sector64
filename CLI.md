@@ -258,10 +258,12 @@ files and the directory move: the header, blocks no file has (a loader
 or copy protection may use them), tracks 36-40 and the error table stay
 as they were, and so do files on the directory track, where a drive
 never puts one (they're listed as `stays`). Scratched files can't be
-undeleted afterwards.
+undeleted afterwards. On a CMD native disk the files are packed from the
+start of the partition, as a CMD drive fills one, every subdirectory is
+made again with its files written into it, and files keep their dates.
 
 - A disk that needs repairing first (damaged files, BAM errors) is
-  refused, as are 1581 partitions, CMD native disks, and a file that
+  refused, as are 1581 partitions and a file that
   reads the header, BAM or directory as its own data (a loader's trick
   re-laying would break).
 - The image is written back, or to `-o <out>`; a G64 needs `-o`.

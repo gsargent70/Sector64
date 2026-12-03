@@ -146,8 +146,10 @@ job with those failure modes designed out:
   lays out a new file, so scattered files end up together and slow-loading
   ones get the drive's interleave. Only files and the directory move; the
   header, blocks no file has, tracks 36-40, the error table and files hidden
-  on the directory track stay put. A
-  re-laid disk is the disk `c1541` makes writing the same files afresh.
+  on the directory track stay put. A CMD native disk is re-laid with its
+  subdirectories, each made again with its files in it. A
+  re-laid disk is the disk `c1541` makes writing the same files afresh
+  (D64, D71, D81, D80, D82 and D2M).
 
 - **ARC archive** (`parse_arc` → `ArcEntry`, `s64arc`): walks a Commodore
   **ARC** archive (ARC230 and compatibles — the C64 format, unrelated to MS-DOS

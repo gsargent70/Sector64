@@ -12,14 +12,22 @@
 //! puts one, and it may be all the room the disk has. The directory is
 //! written again too, its blocks laid out as the drive lays them out.
 //!
+//! On a CMD native disk, each subdirectory is made again (its header and
+//! directory, as CMD DOS's `MD` makes them) and its files written into it,
+//! in its own order, nested subdirectories too. Its track 1 holds files as
+//! a matter of course, so those move like any other.
+//!
+//! Each entry written again keeps its own bytes (a CMD file's date, the
+//! block count the directory gives) but for where its blocks now are.
+//!
 //! Scratched files can't be undeleted afterwards: their old blocks may now
 //! hold other files.
 
 use crate::blockmap::Owner;
-use crate::directory::{FileType, SLOT_SIZE};
+use crate::cmddir::{Slot, MAX_DEPTH};
+use crate::directory::{Entry, FileType, SLOT_SIZE};
 use crate::disk::Disk;
 use crate::error::{Error, Result};
-use crate::geometry::Geometry;
 
 /// A re-laid disk.
 #[derive(Clone)]
@@ -42,14 +50,11 @@ impl Disk {
     ///
     /// Refused ([`Error::CannotRelay`]) for a disk that needs repairing
     /// first (cross-linked or broken files, files the BAM marks free), one
-    /// with a 1581 partition or a CMD-native disk (whose blocks must stay
-    /// put), a file that reads the header, BAM or directory as its data,
-    /// and a file that can't be read.
+    /// with a 1581 partition (whose blocks must stay put), a file that
+    /// reads the header, BAM or directory as its data, and a file that
+    /// can't be read.
     pub fn relaid(&self) -> Result<Relaid> {
         let refuse = |why: &str| Err(Error::CannotRelay(why.to_string()));
-        if matches!(self.geometry(), Geometry::CmdNative { .. }) {
-            return refuse("CMD native disks can't be re-laid yet");
-        }
         let map = self.block_map();
         if !map.problems.is_empty() || !self.validate().is_ok_and(|r| r.is_clean()) {
             return refuse("it has damaged files or BAM errors; Validate / Repair it first");
@@ -70,7 +75,7 @@ impl Disk {
         if let Some(e) = map
             .files
             .iter()
-            .find(|e| matches!(e.file_type, FileType::Other(_)))
+            .find(|e| matches!(e.file_type, FileType::Other(_)) && !self.is_subdirectory(e))
         {
             return Err(Error::CannotRelay(format!(
                 "\"{}\" is a partition, which has to stay where it is",
@@ -81,14 +86,27 @@ impl Disk {
         // Each file's own blocks are free again, but for files that stay;
         // so is the directory, but for its first block, which stays where
         // the drive looks for it.
+        // A subdirectory is always made again. A CMD native partition keeps
+        // files on its directory track as a matter of course.
         let (dir, first) = (self.dir_track(), self.dir_first());
+        let cmd = matches!(self.geometry(), crate::geometry::Geometry::CmdNative { .. });
         let stays: Vec<bool> = map
-            .chains
+            .files
             .iter()
-            .map(|c| c.iter().any(|&(t, _)| t == dir))
+            .zip(&map.chains)
+            .map(|(e, c)| !cmd && !self.is_subdirectory(e) && c.iter().any(|&(t, _)| t == dir))
             .collect();
-        let slots = self.entry_slots()?;
-        let mut disk = self.clone();
+        let staying: Vec<(u8, u8)> = map
+            .files
+            .iter()
+            .zip(&stays)
+            .filter(|(_, &s)| s)
+            .map(|(e, _)| (e.first_track, e.first_sector))
+            .collect();
+        let mut top = self.clone();
+        top.leave_to_top();
+        let slots = top.entry_slots()?;
+        let mut disk = top.clone();
         for (chain, _) in map.chains.iter().zip(&stays).filter(|(_, &s)| !s) {
             for &(t, s) in chain {
                 disk.bam_set(t, s, false);
@@ -109,19 +127,7 @@ impl Disk {
         b.fill(0);
         b[1] = 0xFF;
 
-        for (i, e) in map.files.iter().enumerate() {
-            if stays[i] {
-                // Its entry, as it was, pointing where it did.
-                let (t, s, slot) = slots[i].0;
-                let raw = &self.block(t, s)?[slot * SLOT_SIZE..][2..SLOT_SIZE];
-                let at = disk.find_dir_slot()?;
-                disk.write_slot(at, raw.try_into().expect("30 bytes"))?;
-                continue;
-            }
-            disk.copy_file_from(self, e).map_err(|err| {
-                Error::CannotRelay(format!("\"{}\" can't be written again: {err}", e.name))
-            })?;
-        }
+        top.write_again(&mut disk, slots, &staying, String::new(), 0)?;
         // The directory keeps its order, so entry i is entry i before.
         let now = disk.block_map();
         let moved = map
@@ -144,6 +150,89 @@ impl Disk {
             moved,
             kept,
         })
+    }
+
+    /// Write the entries at `slots` again into `disk`'s current directory,
+    /// in order: those whose first block is in `staying` as they were, a
+    /// CMD subdirectory made again with what's in it, the rest as new
+    /// files. `path` names the directory, for messages.
+    fn write_again(
+        &self,
+        disk: &mut Disk,
+        slots: Vec<(Slot, Entry)>,
+        staying: &[(u8, u8)],
+        path: String,
+        depth: usize,
+    ) -> Result<()> {
+        let fail = |e: &Entry, err: Error| {
+            Error::CannotRelay(format!(
+                "\"{path}{}\" can't be written again: {err}",
+                e.name
+            ))
+        };
+        for ((t, s, slot), e) in slots {
+            let raw: [u8; SLOT_SIZE - 2] = self.block(t, s)?[slot * SLOT_SIZE..][2..SLOT_SIZE]
+                .try_into()
+                .expect("30 bytes");
+            if self.is_subdirectory(&e) {
+                if depth >= MAX_DEPTH {
+                    return Err(fail(&e, Error::DirectoryTooLong { visited: depth }));
+                }
+                disk.make_subdirectory(&e.name)
+                    .map_err(|err| fail(&e, err))?;
+                let at = disk.entry_location(&e.name)?.ok_or(Error::FileNotFound)?;
+                // Its entry's own bytes (name, lock flag, date) but where it
+                // is now; its header keeps its ID and DOS type.
+                let header = {
+                    let b = disk.block(at.0, at.1)?;
+                    let o = at.2 * SLOT_SIZE;
+                    (b[o + 3], b[o + 4])
+                };
+                let mut entry = raw;
+                (entry[1], entry[2]) = header;
+                entry[28..30].copy_from_slice(&2u16.to_le_bytes());
+                disk.write_slot(at, &entry)?;
+                let id = self.block(e.first_track, e.first_sector)?[0x14..0x1D].to_vec();
+                disk.block_mut(header.0, header.1)?[0x14..0x1D].copy_from_slice(&id);
+                let made = disk
+                    .directory()?
+                    .into_iter()
+                    .find(|x| (x.first_track, x.first_sector) == header);
+                let cwd = disk.cwd;
+                disk.enter_subdirectory(&made.ok_or(Error::FileNotFound)?)?;
+                let inner = self.subdirectory_slots(&e);
+                let r = self.write_again(
+                    disk,
+                    inner,
+                    staying,
+                    format!("{path}{}/", e.name),
+                    depth + 1,
+                );
+                disk.cwd = cwd;
+                r?;
+            } else if staying.contains(&(e.first_track, e.first_sector)) {
+                // Its entry, as it was, pointing where it did.
+                let at = disk.find_dir_slot()?;
+                disk.write_slot(at, &raw)?;
+            } else {
+                disk.copy_file_from(self, &e).map_err(|err| fail(&e, err))?;
+                // The rest of its entry as it was (a CMD file's date, its
+                // block count as the directory says it), but for where its
+                // blocks are now. A GEOS file's own copy already keeps its
+                // entry.
+                if !self.is_placeholder(&e) && !self.is_geos_file(&e) {
+                    let (at, _) = *disk.entry_slots()?.last().ok_or(Error::FileNotFound)?;
+                    let o = at.2 * SLOT_SIZE + 2;
+                    let now = disk.block(at.0, at.1)?[o..o + SLOT_SIZE - 2].to_vec();
+                    let mut entry = raw;
+                    for i in [1, 2, 19, 20] {
+                        entry[i] = now[i];
+                    }
+                    disk.write_slot(at, &entry)?;
+                }
+            }
+        }
+        Ok(())
     }
 }
 

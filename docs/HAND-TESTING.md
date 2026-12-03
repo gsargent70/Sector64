@@ -15,6 +15,16 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### DISK-13: re-lay CMD native disks (#110)
+
+- [ ] Re-lay a well-used CMD disk image from your collection (with
+      subdirectories if you have one), save it as a new file and use it on
+      the real drive or in VICE: every program should load, subdirectories
+      should open, and the drive's validate should change nothing.
+- [ ] Add a file to a CMD disk with Sector64 and check on a real CMD
+      drive (or its own directory listing) that it's where the drive would
+      have put it, from track 1 sector 64 on.
+
 ### FMT-22: copy and convert CMD subdirectories (#109)
 
 - [ ] F5 a subdirectory from a real CMD disk image onto another CMD disk,

@@ -859,13 +859,18 @@ there), tracks 36-40 and the error table stay as they were. So
 does a file hidden on the directory track, where a drive never
 puts one: the status line says how many stayed.
 
+A CMD native disk (D2M or DNP) is re-laid whole, wherever the pane
+is: its files packed from the start of the disk, as a CMD drive
+fills one, and each subdirectory made again with its files written
+into it, in its own order. Files keep their dates.
+
 It's one step of Undo, and the disk isn't saved until you save
 it. Scratched files can't be undeleted once you've saved it,
 since their old blocks may now hold other files.
 
 It won't re-lay a disk that needs repairing first (Validate /
-Repair says what's wrong), a 1581 disk with a partition, a CMD
-native disk, or one with a file that reads the header, BAM or
+Repair says what's wrong), a 1581 disk with a partition, or one
+with a file that reads the header, BAM or
 directory as its own data (a loader's trick that re-laying would
 break); the status line says which. The command line has the same: s64val --relay.
 

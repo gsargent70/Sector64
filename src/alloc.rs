@@ -22,10 +22,22 @@
 //!
 //! This is how VICE's `c1541` writes files, and `tests/c1541_alloc.rs`
 //! checks that the two put every block in the same place.
+//!
+//! A **CMD native** partition is filled from the start instead: a file's
+//! first block is the first free block from track 1 sector 64 (track 1
+//! holds files too, past the first 64 sectors, which are the header's, the
+//! BAM's and the directory's), and each next block the next free one after
+//! it, track after track. Directory blocks go on from 1/34, one after
+//! another. `c1541` writes a D2M so (`tests/c1541_d2m_write.rs`), and the
+//! CMD drive that wrote the real D2M sample left the same pattern.
 
 use crate::disk::Disk;
 use crate::error::{Error, Result};
 use crate::geometry::Geometry;
+
+/// The sectors at the start of a CMD native partition's track 1 kept for
+/// its header, BAM and directory; files go after them.
+const CMD_DIRECTORY_AREA: u16 = 64;
 
 impl Disk {
     /// The sectors between one block of a file and the next on a track.
@@ -65,6 +77,28 @@ impl Disk {
     pub(crate) fn allocate_data_block(&mut self, after: Option<(u8, u8)>) -> Result<(u8, u8)> {
         let dir = self.dir_track();
         let last = self.track_count();
+        if matches!(self.geometry(), Geometry::CmdNative { .. }) {
+            // From the block before (or the very start) on, then round
+            // from the start again.
+            let (from_t, from_s) = after.map_or((1, 0), |(t, s)| (t, u16::from(s) + 1));
+            let found = (from_t..=last)
+                .map(|t| (t, if t == from_t { from_s } else { 0 }))
+                .chain((1..=from_t).map(|t| (t, 0)))
+                .find_map(|(t, from)| {
+                    let from = if t == dir {
+                        from.max(CMD_DIRECTORY_AREA)
+                    } else {
+                        from
+                    };
+                    (from..self.sectors_on(t))
+                        .map(|s| s as u8)
+                        .find(|&s| self.bam_is_free(t, s))
+                        .map(|s| (t, s))
+                });
+            let (t, s) = found.ok_or(Error::DiskFull)?;
+            self.bam_set(t, s, true);
+            return Ok((t, s));
+        }
         let found = match after {
             None => {
                 // Nearest the directory, the lower track first.

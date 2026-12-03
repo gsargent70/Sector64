@@ -28,7 +28,7 @@ use crate::error::{Error, Result};
 use crate::geometry::Geometry;
 
 /// How deep subdirectories may nest before they're taken to be a loop.
-const MAX_DEPTH: usize = 32;
+pub(crate) const MAX_DEPTH: usize = 32;
 
 /// A directory slot: track, sector and slot number (0 to 7).
 pub(crate) type Slot = (u8, u8, usize);
@@ -107,7 +107,7 @@ impl Disk {
             .collect()
     }
 
-    fn subdirectory_slots(&self, dir: &Entry) -> Vec<(Slot, Entry)> {
+    pub(crate) fn subdirectory_slots(&self, dir: &Entry) -> Vec<(Slot, Entry)> {
         if !self.is_subdirectory(dir) {
             return Vec::new();
         }
@@ -681,9 +681,9 @@ pub(crate) mod tests {
         assert!(d.as_bytes() == before);
         let mut d = blank();
         make_dir(&mut d, (1, 1), "EMPTY");
-        let free = d.blocks_free().unwrap();
+        let free = d.count_free_data_blocks();
         d.scratch("EMPTY").unwrap();
-        assert_eq!(d.blocks_free().unwrap(), free + 2);
+        assert_eq!(d.count_free_data_blocks(), free + 2);
     }
 
     fn names(d: &Disk) -> Vec<String> {
@@ -760,9 +760,9 @@ pub(crate) mod tests {
     #[test]
     fn a_made_subdirectory_reads_as_one_and_takes_files() {
         let mut d = blank();
-        let free = d.blocks_free().unwrap();
+        let free = d.count_free_data_blocks();
         d.make_subdirectory("GAMES").unwrap();
-        assert_eq!(d.blocks_free().unwrap(), free - 2);
+        assert_eq!(d.count_free_data_blocks(), free - 2);
         assert!(matches!(
             d.make_subdirectory("GAMES"),
             Err(crate::Error::FileExists)
@@ -852,5 +852,105 @@ pub(crate) mod tests {
         let names: Vec<&str> = members.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
         assert!(left.is_empty());
+    }
+
+    /// The tree's paths and each file's bytes.
+    fn contents(d: &Disk) -> Vec<(String, Vec<u8>)> {
+        d.tree()
+            .unwrap()
+            .into_iter()
+            .map(|t| {
+                let data = if d.is_subdirectory(&t.entry) {
+                    Vec::new()
+                } else {
+                    d.read_entry(&t.entry).unwrap()
+                };
+                (t.path, data)
+            })
+            .collect()
+    }
+
+    /// DISK-13: a CMD disk worn by saving and scratching, re-laid, is the
+    /// disk you get making the same subdirectories and writing the same
+    /// files afresh, in the same order; and a file's date stays.
+    #[test]
+    fn a_cmd_disk_relays_as_its_tree_written_afresh() {
+        let mut d = blank();
+        // Wear it: files written and scratched, top and in subdirectories.
+        for i in 0..6 {
+            d.write_file(&format!("GAP{i}"), FileType::Prg, &[i; 900])
+                .unwrap();
+        }
+        d.make_subdirectory("TOOLS").unwrap();
+        d.scratch("GAP1").unwrap();
+        d.scratch("GAP3").unwrap();
+        let tools = d.find_entry("TOOLS").unwrap().unwrap();
+        d.enter_subdirectory(&tools).unwrap();
+        d.write_file("EDIT", FileType::Prg, &[2; 3000]).unwrap();
+        d.make_subdirectory("DEEP").unwrap();
+        let deep = d.find_entry("DEEP").unwrap().unwrap();
+        d.enter_subdirectory(&deep).unwrap();
+        d.write_file("INNER", FileType::Seq, &[3; 600]).unwrap();
+        d.leave_to_top();
+        d.scratch("GAP0").unwrap();
+        d.write_file("LAST", FileType::Prg, &[4; 5000]).unwrap();
+        // TOP's date, as CMD DOS stamps it.
+        let at = d.entry_location("LAST").unwrap().unwrap();
+        let o = at.2 * SLOT_SIZE;
+        d.block_mut(at.0, at.1).unwrap()[o + 0x19..o + 0x1E].copy_from_slice(&[94, 3, 17, 13, 45]);
+        // Entered somewhere, as the window might be.
+        d.enter_subdirectory(&d.find_entry("TOOLS").unwrap().unwrap())
+            .unwrap();
+
+        let r = d.relaid().unwrap();
+        let n = r.disk;
+        assert_eq!(contents(&n), contents(&d));
+        assert!(n.validate().unwrap().is_clean());
+        assert!(n.repair_plan().choices.is_empty());
+        assert!(n.current_path().is_empty());
+        let at = n.entry_location("LAST").unwrap().unwrap();
+        let o = at.2 * SLOT_SIZE;
+        assert_eq!(
+            n.block(at.0, at.1).unwrap()[o + 0x19..o + 0x1E],
+            [94, 3, 17, 13, 45]
+        );
+
+        // The same tree written afresh, in directory order.
+        let order: Vec<String> = d
+            .top_directory()
+            .unwrap()
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        assert_eq!(order, ["LAST", "GAP2", "GAP4", "GAP5", "TOOLS"]);
+        let top = |name: &str| {
+            d.top_directory()
+                .unwrap()
+                .into_iter()
+                .find(|e| e.name == name)
+                .unwrap()
+        };
+        let mut fresh = blank();
+        for name in ["LAST", "GAP2", "GAP4", "GAP5"] {
+            fresh.copy_file_from(&d, &top(name)).unwrap();
+        }
+        fresh.make_subdirectory("TOOLS").unwrap();
+        fresh
+            .enter_subdirectory(&fresh.find_entry("TOOLS").unwrap().unwrap())
+            .unwrap();
+        fresh.write_file("EDIT", FileType::Prg, &[2; 3000]).unwrap();
+        fresh.make_subdirectory("DEEP").unwrap();
+        fresh
+            .enter_subdirectory(&fresh.find_entry("DEEP").unwrap().unwrap())
+            .unwrap();
+        fresh.write_file("INNER", FileType::Seq, &[3; 600]).unwrap();
+        fresh.leave_to_top();
+        assert_eq!(n.block_map().chains, fresh.block_map().chains);
+        assert_eq!(n.blocks_free().unwrap(), fresh.blocks_free().unwrap());
+
+        // Re-laying again moves nothing.
+        let again = n.relaid().unwrap();
+        assert!(again.moved.is_empty(), "{:?}", again.moved);
+        assert!(again.disk.as_bytes() == n.as_bytes());
     }
 }
