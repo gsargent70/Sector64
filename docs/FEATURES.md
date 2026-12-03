@@ -28,33 +28,7 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
-| FMT-23 | Read NIB/NBZ (nibtools raw images): decode to a D64 as a G64 is, with the same health report | M; most preserved protected disks are NIBs; follow-up to DISK-12 |
-| FMT-24 | Write a G64 from a D64, the error table's bad sectors written as bad GCR, for emulators and `nibwrite` | M; pairs with TOOL-03 |
-| FMT-25 | More CMD images: D1M and D4M, and DHD hard-drive images with several partitions | M; follow-up to FMT-03 |
-| FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S; DISK-10 only reports tracks 36-40 today |
-| FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M; the reverse of FMT-15; check by loading in VICE |
-| FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L; FMT-15 reports turbo parts but can't read them |
-| FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M; check with cartconv and x64sc |
-| VIEW-14 | More BASIC dialects: BASIC 3.5 (Plus/4, C16), 4.0 (PET), VIC-20 programs at `$1001` | M; follow-up to VIEW-04, checked against petcat |
-| VIEW-15 | More picture formats: FLI, AFLI, Drazpaint, Amica Paint, Hires Manager, compressed Koala | M; for PIC and the gallery; pixel-checked against VICE |
-| VIEW-16 | Disassembler labels: KERNAL and I/O names, branch targets as labels, export as assembler source (ACME/64tass) that builds back to the same bytes | M; follow-up to VIEW-06 |
-| VIEW-17 | Export the directory as the C64 shows `LOAD"$",8`: a PNG in the C64 font, or PETSCII text, for sharing | S |
-| VIEW-18 | Estimated load time of each file on a stock 1541, from where its blocks lie | S; shows what EDIT-18/DISK-11 fix |
-| EDIT-20 | Make a disk from a folder: drop a folder in the GUI, or `s64write build` from a manifest (names, types, order, separators) for build pipelines | S; for cc65/KickAss users |
-| EDIT-21 | Unpack crunched programs: run the decruncher in a built-in 6502 emulator until it jumps to the program, and save the unpacked PRG | L; clean room, no packer code; checked against VICE memory dumps |
-| DISK-14 | BAM editor: allocate or free blocks by clicking in the Disk Map, with undo | S; follow-up to DISK-02 |
-| DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M; GUI window and a CLI tool |
-| DISK-16 | Identify images against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S; nothing fetched from the internet |
-| TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M; needs the device to test on |
-| TOOL-05 | Run in VICE reuses a VICE that's already running (attach and autostart through its remote monitor) instead of starting a new one | S; follow-up to TOOL-01 |
-| TOOL-06 | Export for SD2IEC, Pi1541 and Kung Fu Flash: a folder of images with names those devices take, and optionally a file browser PRG | S |
-| CLI-10 | `s64sh`: an interactive shell and script runner with c1541-style commands and history | M |
-| CLI-11 | Batch over many files: the tools take folders and globs, `-r`, and `-d OUTDIR` | S |
-| CLI-12 | Publish the core crate on crates.io, with docs.rs pages and examples | S; the core is already dependency-free |
-| APP-22 | Settings: text size and UI scale, colour themes (C64 blue, light, high contrast), remembered pane layout | M |
-| APP-23 | A browser (WASM) build, so people can try Sector64 on its itch page | M; egui runs in the browser; files through upload and download |
-| APP-24 | Flatpak and AppImage packages, and an AUR package once the account exists | M |
-| APP-25 | Tabs: several disks open in each pane | S |
+| _(empty: new ideas go here first)_ | | |
 
 ---
 
@@ -87,6 +61,13 @@ ends).
 | FMT-14 | CMD-native subdirectories: list and map the files inside them | M | Done (unreleased, #99) | core `src/cmddir.rs`: `Disk::tree` (each subdirectory's files after its entry, with `DIR/NAME` paths), `subdirectory`, `find_path`, `is_subdirectory`; the block map, validate and repair see every file (repair fixes them where they are, and frees lost blocks again on such disks); a non-empty subdirectory can't be scratched (as CMD's RD); type mnemonics `dir` and `cbm`; CLI `s64ls` lists the tree (JSON adds `path`, `depth`), `s64extract` takes `DIR/NAME`, `s64find`/`s64cmp` see them; convert skips a subdirectory with the reason; GUI shows what a subdirectory row is, and its Disk Map and Validate cover them; no CMD ROM for an oracle, so fixtures are built from the published layout |
 | FMT-21 | GUI: open a CMD subdirectory in the pane (browse into it and back, extract, add, rename, scratch there) | M | Idea | follow-up to FMT-14; the pane's rows are the top directory's entries today |
 | FMT-22 | Copy and convert CMD subdirectories: their files come along (to another CMD disk as subdirectories, or flattened with a choice of names) | S | Idea | follow-up to FMT-14; convert skips them with the reason today |
+| FMT-23 | Read NIB/NBZ (nibtools raw images): decode to a D64 as a G64 is, with the same health report | M | Idea | most preserved protected disks are NIBs; follow-up to DISK-12 |
+| FMT-24 | Write a G64 from a D64, the error table's bad sectors written as bad GCR, for emulators and `nibwrite` | M | Idea | pairs with TOOL-03 |
+| FMT-25 | More CMD images: D1M and D4M, and DHD hard-drive images with several partitions | M | Idea | follow-up to FMT-03 |
+| FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S | Idea | DISK-10 only reports tracks 36-40 today |
+| FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M | Idea | the reverse of FMT-15; check by loading in VICE |
+| FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Idea | FMT-15 reports turbo parts but can't read them |
+| FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M | Idea | check with cartconv and x64sc |
 
 ## 2. Browse and preview (VIEW)
 
@@ -107,6 +88,11 @@ Seeing inside files without extracting them.
 | VIEW-11 | Play a SID tune: Run in VICE (Ctrl+R) starts a selected SID tune in VICE's `vsid` player | S | Done v1.0.14 | a .sid, or a PSID/RSID on a disk or in an archive; the parser is now checked against vsid (tests/vsid_sid.rs) |
 | VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S | Planned |  |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M | Planned | Compare shows only the first difference today |
+| VIEW-14 | More BASIC dialects: BASIC 3.5 (Plus/4, C16), 4.0 (PET), VIC-20 programs at `$1001` | M | Idea | follow-up to VIEW-04, checked against petcat |
+| VIEW-15 | More picture formats: FLI, AFLI, Drazpaint, Amica Paint, Hires Manager, compressed Koala | M | Idea | for PIC and the gallery; pixel-checked against VICE |
+| VIEW-16 | Disassembler labels: KERNAL and I/O names, branch targets as labels, export as assembler source (ACME/64tass) that builds back to the same bytes | M | Idea | follow-up to VIEW-06 |
+| VIEW-17 | Export the directory as the C64 shows `LOAD"$",8`: a PNG in the C64 font, or PETSCII text, for sharing | S | Idea | |
+| VIEW-18 | Estimated load time of each file on a stock 1541, from where its blocks lie | S | Idea | shows what EDIT-18/DISK-11 fix |
 
 ## 3. Editing (EDIT)
 
@@ -133,6 +119,8 @@ Changing disks and building archives.
 | EDIT-09 | BASIC editor: renumber, find/replace, and keep machine code after a listed program | M | Planned | follow-up to EDIT-06 |
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M | Planned |  |
 | EDIT-18 | Write new files with the drive's own interleave (10 on a 1541, as CBM DOS lays them out), not one block after another | S | Done (unreleased, #97) | core `src/alloc.rs`: first block on the track nearest the directory, then the drive's interleave (10 on a 1541, 6 on a 1571 and 8050, 5 on an 8250, 1 on a 1581 and CMD native), directory blocks 3 apart; every writer uses it (new files, copies, REL, GEOS); `tests/c1541_alloc.rs` writes and scratches the same files as `c1541` on every disk kind and gets the same image byte for byte; also: new D81s get the 1581's I/O byte `$C0` in their BAM blocks, as `c1541` writes it |
+| EDIT-20 | Make a disk from a folder: drop a folder in the GUI, or `s64write build` from a manifest (names, types, order, separators) for build pipelines | S | Idea | for cc65/KickAss users |
+| EDIT-21 | Unpack crunched programs: run the decruncher in a built-in 6502 emulator until it jumps to the program, and save the unpacked PRG | L | Idea | clean room, no packer code; checked against VICE memory dumps |
 
 ## 4. Disk tools (DISK)
 
@@ -153,6 +141,9 @@ Checking and inspecting a disk's structure.
 | DISK-11 | Re-lay a disk: rewrite every file contiguously with the standard interleave (defragment, fix slow loads) | S | Done (unreleased, #98) | core `Disk::relaid` (`src/relay.rs`): on a copy, frees the files' blocks and the directory's, then writes each entry again in directory order with EDIT-18's layout; header, lost blocks, tracks 36-40, GEOS border, error table and files on the directory track stay put; refuses a disk that needs repair, 1581 partitions, a file whose chain runs through the header/BAM/directory (Zip-Code's loader does) and CMD native (DISK-13); CLI `s64val --relay [--dry-run] [-o]`; GUI Tools > Re-lay Disk (one Undo step); `tests/c1541_alloc.rs`: a disk `c1541` fragmented, re-laid, is the disk `c1541` makes writing the same files afresh |
 | DISK-13 | Re-lay CMD native disks, subdirectories included | S | Idea | follow-up to DISK-11 and FMT-14; DISK-11 refuses CMD native for now |
 | DISK-12 | Health report: a sector a G64 track holds twice (copy protection), and tracks past 35 in a G64 | S | Done (unreleased, #103) | `g64::to_d64_with_extras` → `G64Extras` (sectors held more than once with their copy counts, tracks 36-42 with a sync and how many sectors read there, half tracks with a sync), kept by `Disk::load` (`Disk::g64_extras`); health report: Tracks 36-40 covers the G64's, new Sectors held twice and Half tracks checks, each a sign of protection; the Epyx sample shows its known 13/3 duplicate and a written track 36; fixtures are G64s built with a test GCR encoder (`c1541` can't make tracks past 35) |
+| DISK-14 | BAM editor: allocate or free blocks by clicking in the Disk Map, with undo | S | Idea | follow-up to DISK-02 |
+| DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M | Idea | GUI window and a CLI tool |
+| DISK-16 | Identify images against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S | Idea | nothing fetched from the internet |
 
 ## 5. Working with other tools (TOOL)
 
@@ -161,6 +152,9 @@ Checking and inspecting a disk's structure.
 | TOOL-01 | Run in VICE: start the disk or selected program (x64sc / x128) | M | Done v1.0.8 | runs a temp copy |
 | TOOL-02 | Drag files out of the list to the file manager | M | Idea | blocked until winit supports dragging out |
 | TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M | Planned | a launcher only, as Run in VICE is for VICE: find the tools on PATH, save the disk to a temp image, run the tool, show its output and progress; never copy or link their code (OpenCBM and nibtools are GPL); confirm before writing, since it overwrites the real disk |
+| TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M | Idea | needs the device to test on |
+| TOOL-05 | Run in VICE reuses a VICE that's already running (attach and autostart through its remote monitor) instead of starting a new one | S | Idea | follow-up to TOOL-01 |
+| TOOL-06 | Export for SD2IEC, Pi1541 and Kung Fu Flash: a folder of images with names those devices take, and optionally a file browser PRG | S | Idea | |
 
 ## 6. Command-line tools (CLI)
 
@@ -175,6 +169,9 @@ Checking and inspecting a disk's structure.
 | CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done v1.0.16 | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
 | CLI-05 | Repair from the command line (`s64val --repair`) | S | Done v1.0.17 | safe fixes by default, `--all` for those that can lose data, `--dry-run`, `-o`, `--json`; repeats until nothing more applies; a G64 needs `-o`; c1541 -validate changes nothing on the result |
 | CLI-09 | Shell completions and man pages for the CLI tools | S | Done v1.0.18 | made from CLI.md by `tests/cli_docs.rs` into `packaging/man` and `packaging/completions/{bash,zsh,fish}` (a golden test; `SECTOR64_BLESS=1` remakes them); every tool takes `-h`/`--help` and `-V`/`--version`; `install.sh` and the Linux tarball install them; checked with `groff -ww` and by completing in `bash` |
+| CLI-10 | `s64sh`: an interactive shell and script runner with c1541-style commands and history | M | Idea | |
+| CLI-11 | Batch over many files: the tools take folders and globs, `-r`, and `-d OUTDIR` | S | Idea | |
+| CLI-12 | Publish the core crate on crates.io, with docs.rs pages and examples | S | Idea | the core is already dependency-free |
 
 ## 7. GUI and app (APP)
 
@@ -201,6 +198,10 @@ Checking and inspecting a disk's structure.
 | APP-10 | Open disk images from Finder (double-click, "Open with", drop on the Dock icon) | M | Planned | macOS sends these as Apple events winit 0.30 ignores; follow-up to APP-09 |
 | APP-11 | Sign and notarize the Mac app | S | Idea | once enrolled; needs an Apple Developer account ($99/yr) |
 | APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M | Idea | less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
+| APP-22 | Settings: text size and UI scale, colour themes (C64 blue, light, high contrast), remembered pane layout | M | Idea | |
+| APP-23 | A browser (WASM) build, so people can try Sector64 on its itch page | M | Idea | egui runs in the browser; files through upload and download |
+| APP-24 | Flatpak and AppImage packages, and an AUR package once the account exists | M | Idea | |
+| APP-25 | Tabs: several disks open in each pane | S | Idea | |
 
 ---
 
