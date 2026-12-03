@@ -3616,3 +3616,99 @@ fn the_disk_map_marks_blocks_used_or_free_as_undo_steps() {
         .iter()
         .any(|(t, _)| t.starts_with("Click a block to mark it used or free")));
 }
+
+/// C64 Pro Mono's screen-code glyphs are the PETSCII ones: U+EE00 plus a
+/// screen code draws what the PETSCII code that prints it draws, and the
+/// codes from $80 are the same, reversed. Skipped without the font.
+#[test]
+fn the_fonts_screen_codes_match_its_petscii() {
+    let Some(bytes) = find_c64_font() else {
+        eprintln!("skipping: the C64 font isn't installed");
+        return;
+    };
+    let font = ab_glyph::FontRef::try_from_slice(&bytes).unwrap();
+    // Outlines rasterise a pixel or two differently at the edges of a
+    // shape, so glyphs match when at most two pixels differ.
+    let near = |a: [[bool; 8]; 8], b: [[bool; 8]; 8]| {
+        a.iter()
+            .flatten()
+            .zip(b.iter().flatten())
+            .filter(|(x, y)| x != y)
+            .count()
+            <= 2
+    };
+    for code in 0u8..0x80 {
+        let p = sector64::screendump::screen_to_petscii(code);
+        let want = crate::dirpng::glyph_bits(&font, petscii_glyph(p).unwrap());
+        let normal = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(code, false));
+        assert!(near(normal, want), "screen code {code:02X}");
+        let reversed =
+            crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(code | 0x80, false));
+        let inverse = want.map(|row| row.map(|b| !b));
+        assert!(near(reversed, inverse), "screen code {:02X}", code | 0x80);
+    }
+    // The lower-case set has the small letters where the upper-case set
+    // has capitals.
+    let a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(1, false));
+    let small_a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(1, true));
+    assert_ne!(a, small_a);
+    let big_a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(0x41, true));
+    assert_eq!(a, big_a);
+}
+
+#[test]
+fn a_screen_dump_previews_as_a_screen() {
+    let mut app = app_with_disk();
+    // "HI" in white at the top left, the rest spaces in light blue, with
+    // a black border and background: 2002 bytes, not starting with 0.
+    let mut dump = vec![0x20u8; 1000];
+    dump[0] = 0x08;
+    dump[1] = 0x09;
+    let mut colours = vec![14u8; 1000];
+    colours[0] = 1;
+    colours[1] = 1;
+    dump.extend(colours);
+    dump.extend([0, 0]);
+    app.add("SCREEN".into(), &dump);
+    app.apply(Act::Select(0));
+    app.show_preview = true;
+    app.preview_mode = PreviewMode::Pic;
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let texts = drawn_texts(&frames(&mut app, &ctx));
+    let has = |want: &str| texts.iter().any(|(t, _)| t.contains(want));
+    let view = app.pane.pic_cache.as_ref().unwrap();
+    if find_c64_font().is_none() {
+        assert!(has("needs the C64 Pro Mono font"), "{texts:?}");
+        return;
+    }
+    let (shown, _) = view.pic.as_ref().unwrap();
+    assert!(has(
+        "Text screen: screen codes and colours, border and background"
+    ));
+    assert!(has("UPPER CASE") && has("Save as PETSCII"));
+    assert_eq!(shown.border, Some(0));
+    // H's left stroke is white; the space beside the text is black.
+    let column = |x: usize| {
+        (0..8)
+            .map(|y| shown.pixels[y * 320 + x])
+            .collect::<Vec<_>>()
+    };
+    assert!(column(1).contains(&1), "{:?}", column(1));
+    assert!(shown.pixels[..8 * 320]
+        .iter()
+        .enumerate()
+        .all(|(i, &c)| c == if i % 320 < 16 { c } else { 0 }));
+
+    // Saved as PETSCII, it's what the core makes.
+    let dir = std::env::temp_dir().join(format!("s64-screen-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("screen.seq");
+    app.save_screen_petscii(&path);
+    let want = sector64::screendump::detect(&dump)
+        .unwrap()
+        .to_petscii(false);
+    assert_eq!(std::fs::read(&path).unwrap(), want);
+    let _ = std::fs::remove_dir_all(&dir);
+}

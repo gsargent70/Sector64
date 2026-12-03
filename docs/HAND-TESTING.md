@@ -15,6 +15,15 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### VIEW-12: text-screen dumps in the PIC preview (#PR)
+
+- [ ] Preview a few PETSCII art files from your collection that are
+      plain screen dumps (1000, 2000 or 2002 bytes): they should look as
+      on the C64, in the right character set once you pick it.
+- [ ] Save one as PETSCII, put it on a disk as a SEQ, and print it in
+      VICE or on a real C64 (e.g. `OPEN1,8,2,"NAME,S":` and a GET# loop
+      printing each byte): the screen should match the preview.
+
 ### DISK-14: BAM editing in the Disk Map (#117)
 
 - [ ] Tick Edit BAM on a disk of your own, mark a few amber blocks free

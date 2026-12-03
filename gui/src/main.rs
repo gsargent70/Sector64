@@ -140,9 +140,22 @@ struct GfxView {
 /// The picture the PIC preview shows, decoded when the selection or the
 /// chosen format changes.
 struct PicView {
-    key: (usize, Option<PicFormat>),
+    /// The file, the format asked for, and the character set for a screen.
+    key: (usize, Option<PicFormat>, bool),
     /// The decoded picture and its texture, or why there's none.
-    pic: Result<(sector64::Picture, egui::TextureHandle), String>,
+    pic: Result<(Shown, egui::TextureHandle), String>,
+}
+
+/// What the PIC preview shows: a paint program's picture, or a text
+/// screen dump drawn with the C64 font (VIEW-12).
+struct Shown {
+    /// 320×200 C64 colour numbers.
+    pixels: Vec<u8>,
+    border: Option<u8>,
+    /// What it is, for the line above it.
+    what: String,
+    /// The dump, when it's a text screen.
+    screen: Option<sector64::screendump::ScreenDump>,
 }
 
 /// The Picture Gallery's thumbnails: every picture in the focused pane,
@@ -273,6 +286,8 @@ struct App {
     sector: sector::SectorEditor,
     /// The hex editor (EDIT-15): a whole file's bytes, while it's open.
     hex: Option<HexEditor>,
+    /// Screen dumps show in the lower-case character set.
+    screen_lower: bool,
     /// The Disk Map's clicks mark blocks used or free in the BAM.
     map_bam_edit: bool,
     show_hex: bool,
@@ -461,6 +476,8 @@ enum Act {
     HexWrite,
     /// Mark a block used (`true`) or free in the BAM, from the Disk Map.
     BamSet(u8, u8, bool),
+    /// Save the previewed screen dump as PETSCII to print (a .seq).
+    SaveScreenPetscii,
     /// Find window: search the listing's files.
     Find,
     /// Mark every file the listing shows (the filter decides which).

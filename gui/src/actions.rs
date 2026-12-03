@@ -559,6 +559,23 @@ impl App {
                     self.export_directory(kind, &path);
                 }
             }
+            Act::SaveScreenPetscii => {
+                let name = self
+                    .pane
+                    .selected
+                    .and_then(|i| self.pane.nodes.get(i))
+                    .map_or_else(
+                        || "screen".to_string(),
+                        |n| sanitize(&n.name.to_lowercase()),
+                    );
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("seq", &["seq"])
+                    .set_file_name(format!("{name}.seq"))
+                    .save_file()
+                {
+                    self.save_screen_petscii(&path);
+                }
+            }
             Act::Undelete(n) => {
                 let ft = match self.undelete_type {
                     1 => FileType::Seq,
@@ -1284,6 +1301,26 @@ impl App {
             }
             Err(e) => self.status = format!("Couldn't write track {t}, sector {s}: {e}"),
         }
+    }
+
+    /// The PIC preview's Save as PETSCII: the previewed screen dump as the
+    /// PETSCII that draws it, in the character set it's shown in.
+    pub(crate) fn save_screen_petscii(&mut self, path: &Path) {
+        let dump = self
+            .pane
+            .pic_cache
+            .as_ref()
+            .and_then(|v| v.pic.as_ref().ok())
+            .and_then(|(s, _)| s.screen.as_ref());
+        let Some(dump) = dump else {
+            self.status = "Preview a text-screen dump (PIC) to save it as PETSCII".into();
+            return;
+        };
+        let bytes = dump.to_petscii(self.screen_lower);
+        self.status = match std::fs::write(path, bytes) {
+            Ok(()) => format!("Saved the screen as PETSCII to {}", path.display()),
+            Err(e) => format!("Couldn't save {}: {e}", path.display()),
+        };
     }
 
     /// Tools > Hex Editor: open the selected file's bytes. While edits to

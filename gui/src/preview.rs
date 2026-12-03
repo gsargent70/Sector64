@@ -382,42 +382,80 @@ pub(crate) fn pic_failure(data: &[u8], format: Option<PicFormat>) -> String {
             };
             format!(
                 "(not a picture this preview knows: Koala Painter pictures load at $6000, \
-                 Art Studio and Advanced Art Studio at $2000, Doodle! at $5C00{load}. \
-                 Choose a format above to show it as one anyway, or try GFX.)"
+                 Art Studio and Advanced Art Studio at $2000, Doodle! at $5C00{load}; \
+                 text-screen dumps are 1000, 2000 or 2002 bytes. Choose a format above \
+                 to show it as one anyway, or try GFX.)"
             )
         }
     }
 }
 
 /// The PIC preview: the selected file decoded as a paint program's picture,
-/// framed in its border colour where the format saves one, scaled to fit the
-/// pane. Hovering shows the pixel's position and colour.
+/// or as a text-screen dump drawn with the C64 font, framed in its border
+/// colour where it has one, scaled to fit the pane. Hovering shows the
+/// pixel's position and colour (a screen's cell and character). A screen
+/// dump gets a choice of character set and a way to save it as PETSCII.
 pub(crate) fn pic_ui(
     ui: &mut egui::Ui,
     cache: &mut Option<PicView>,
     node: usize,
     data: &[u8],
     format: Option<PicFormat>,
+    lower: &mut bool,
+    acts: &mut Vec<Act>,
 ) {
     use sector64::picture::{self, HEIGHT, WIDTH};
-    let key = (node, format);
+    use sector64::screendump::{self, DEFAULT_BORDER};
+    let key = (node, format, *lower);
     if cache.as_ref().map(|c| c.key) != Some(key) {
         let decoded = match format {
             Some(f) => picture::decode_as(data, f),
             None => picture::decode(data),
         };
-        let pic = decoded
-            .map(|p| {
-                let img = egui::ColorImage {
-                    size: [WIDTH, HEIGHT],
-                    pixels: p.pixels.iter().map(|&c| c64_color(c)).collect(),
+        let shown = match (decoded, format) {
+            (Some(p), _) => {
+                let mode = if p.format.multicolor() {
+                    "multicolour"
+                } else {
+                    "hires"
                 };
-                let tex = ui
-                    .ctx()
-                    .load_texture("pic-preview", img, egui::TextureOptions::NEAREST);
-                (p, tex)
-            })
-            .ok_or_else(|| pic_failure(data, format));
+                Ok(Shown {
+                    what: format!("{} picture, {mode}, 320×200", p.format.name()),
+                    pixels: p.pixels,
+                    border: p.border,
+                    screen: None,
+                })
+            }
+            (None, None) => match screendump::detect(data) {
+                Some(dump) => match find_c64_font() {
+                    Some(font) => {
+                        crate::dirpng::screen_pixels(&font, &dump, *lower).map(|pixels| Shown {
+                            what: format!("Text screen: {}", dump.describe()),
+                            pixels,
+                            border: Some(dump.border.unwrap_or(DEFAULT_BORDER)),
+                            screen: Some(dump),
+                        })
+                    }
+                    None => Err(
+                        "(a text-screen dump: drawing it needs the C64 Pro Mono font, \
+                                 which isn't installed)"
+                            .to_string(),
+                    ),
+                },
+                None => Err(pic_failure(data, format)),
+            },
+            (None, Some(_)) => Err(pic_failure(data, format)),
+        };
+        let pic = shown.map(|s| {
+            let img = egui::ColorImage {
+                size: [WIDTH, HEIGHT],
+                pixels: s.pixels.iter().map(|&c| c64_color(c)).collect(),
+            };
+            let tex = ui
+                .ctx()
+                .load_texture("pic-preview", img, egui::TextureOptions::NEAREST);
+            (s, tex)
+        });
         *cache = Some(PicView { key, pic });
     }
     let view = cache.as_ref().unwrap();
@@ -428,15 +466,25 @@ pub(crate) fn pic_ui(
             return;
         }
     };
-    let mode = if pic.format.multicolor() {
-        "multicolour"
-    } else {
-        "hires"
-    };
-    ui.label(
-        egui::RichText::new(format!("{} picture, {mode}, 320×200", pic.format.name()))
-            .color(c64::TEXT_DIM),
-    );
+    ui.add(egui::Label::new(egui::RichText::new(&pic.what).color(c64::TEXT_DIM)).wrap());
+    if pic.screen.is_some() {
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(lower, false, "UPPER CASE")
+                .on_hover_text("the C64's upper-case and graphics characters");
+            ui.selectable_value(lower, true, "lower case")
+                .on_hover_text("the lower- and upper-case characters (Shift+C= on a C64)");
+            if ui
+                .button("Save as PETSCII…")
+                .on_hover_text(
+                    "a file that draws this screen when printed on a C64, \
+                     to put on a disk as a SEQ",
+                )
+                .clicked()
+            {
+                acts.push(Act::SaveScreenPetscii);
+            }
+        });
+    }
     // Whole-number scales stay crisp; a pane narrower than the picture
     // shrinks it to fit.
     let border = if pic.border.is_some() { 8.0 } else { 0.0 };
@@ -463,20 +511,42 @@ pub(crate) fn pic_ui(
         let p = (pos - resp.rect.min) / scale;
         let (x, y) = (p.x.max(0.0) as usize, p.y.max(0.0) as usize);
         if x < WIDTH && y < HEIGHT {
-            let c = pic.pixels[y * WIDTH + x];
-            resp.on_hover_text_at_pointer(format!(
-                "x {x}, y {y} (cell {}, {})\ncolour {c}: {}",
-                x / 8,
-                y / 8,
-                C64_PALETTE[c as usize].3
-            ));
+            let tip = match &pic.screen {
+                Some(d) => {
+                    let i = y / 8 * 40 + x / 8;
+                    let ink = d.ink(i);
+                    format!(
+                        "row {}, column {}\nscreen code ${:02X}{}\ncolour {ink}: {}",
+                        y / 8,
+                        x / 8,
+                        d.chars[i],
+                        if d.chars[i] >= 0x80 {
+                            " (reversed)"
+                        } else {
+                            ""
+                        },
+                        C64_PALETTE[ink as usize].3
+                    )
+                }
+                None => {
+                    let c = pic.pixels[y * WIDTH + x];
+                    format!(
+                        "x {x}, y {y} (cell {}, {})\ncolour {c}: {}",
+                        x / 8,
+                        y / 8,
+                        C64_PALETTE[c as usize].3
+                    )
+                }
+            };
+            resp.on_hover_text_at_pointer(tip);
         }
     }
     if let Some(b) = pic.border {
-        ui.label(
-            egui::RichText::new(format!("border: {}", C64_PALETTE[b as usize].3))
-                .color(c64::TEXT_DIM),
-        );
+        let mut s = format!("border: {}", C64_PALETTE[b as usize].3);
+        if let Some(d) = &pic.screen {
+            s += &format!(", background: {}", C64_PALETTE[d.paper() as usize].3);
+        }
+        ui.label(egui::RichText::new(s).color(c64::TEXT_DIM));
     }
 }
 

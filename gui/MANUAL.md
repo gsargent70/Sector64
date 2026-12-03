@@ -470,6 +470,24 @@ file. Use the toggle in its header to switch views:
          it here. The gallery finds pictures the way AUTO
          does, so a picture it misses can still be shown by
          choosing its format here.
+         Text screens: with format AUTO, a file that isn't a
+         picture but has the size of a text-screen dump shows
+         as the C64 screen it saved, drawn with the C64 font:
+           1000 bytes   the 40x25 screen codes
+           2000 bytes   the screen codes, then the colours
+           2002 bytes   the same, then the border and
+                        background colours
+         each with or without a two-byte load address before
+         it (a 2002-byte file starting with a 0 byte is taken
+         as having one). Without colours the text is light
+         blue on blue, as a C64 starts. UPPER CASE and lower
+         case switch the character set (a dump doesn't say
+         which it was made in). Hover to see a cell's screen
+         code and colour. Save as PETSCII writes a file that
+         draws the screen when printed on a C64: put it on a
+         disk as a SEQ and print it, or open it in a PETSCII
+         viewer. This needs the C64 Pro Mono font
+         (section 19).
 
   SID    A SID music file's header (PSID or RSID, versions 1
          to 4): the title, author and release; how many songs

@@ -991,7 +991,15 @@ impl App {
                                 .selected
                                 .and_then(|i| self.pane.nodes.get(i).map(|n| (i, n.data.as_ref()))),
                         ) {
-                            pic_ui(ui, &mut pic_cache, i, data, pic_format);
+                            pic_ui(
+                                ui,
+                                &mut pic_cache,
+                                i,
+                                data,
+                                pic_format,
+                                &mut self.screen_lower,
+                                &mut acts,
+                            );
                         } else if preview_mode == PreviewMode::Dis {
                             let job = dis_layout(
                                 &preview,

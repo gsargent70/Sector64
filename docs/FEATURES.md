@@ -86,7 +86,7 @@ Seeing inside files without extracting them.
 | VIEW-09 | SID music info: title, author, release, load/init/play addresses, songs | S | Done v1.0.14 | core `sector64::sid` (PSID/RSID v1-4, from the published format); GUI SID preview mode; DIS starts at a SID's init; a `.sid` opens as a one-tune listing (so s64find/s64cmp/s64conv read it too) |
 | VIEW-10 | Search by name across a listing, or inside files for text or hex bytes | M | Done v1.0.12 | core `sector64::search`; GUI Find window (Ctrl+F) shows matches in the hex preview or the Sector Editor |
 | VIEW-11 | Play a SID tune: Run in VICE (Ctrl+R) starts a selected SID tune in VICE's `vsid` player | S | Done v1.0.14 | a .sid, or a PSID/RSID on a disk or in an archive; the parser is now checked against vsid (tests/vsid_sid.rs) |
-| VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S | Planned |  |
+| VIEW-12 | Screen dumps: show 1000-byte screen plus colour RAM files as a PETSCII screen | S | In progress | PIC preview, Save as PETSCII; `screendump` |
 | VIEW-13 | Hex diff in Compare Panes: two differing files side by side with the changed bytes marked | M | In progress | Bytes button in Compare, `s64cmp --bytes` |
 | VIEW-14 | More BASIC dialects: BASIC 3.5 (Plus/4, C16), 4.0 (PET), VIC-20 programs at `$1001` | M | Idea | follow-up to VIEW-04, checked against petcat |
 | VIEW-15 | More picture formats: FLI, AFLI, Drazpaint, Amica Paint, Hires Manager, compressed Koala | M | Idea | for PIC and the gallery; pixel-checked against VICE |
