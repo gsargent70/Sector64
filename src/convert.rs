@@ -73,7 +73,7 @@ impl Target {
         )
     }
 
-    fn blank(self, name: &str, id: &str) -> Disk {
+    pub(crate) fn blank(self, name: &str, id: &str) -> Disk {
         match self {
             Target::D71 => Disk::format_d71(name, id),
             Target::D81 => Disk::format_d81(name, id),

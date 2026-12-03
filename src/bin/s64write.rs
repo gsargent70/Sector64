@@ -17,6 +17,7 @@
 //! s64write undelete  <image> <scratched> [prg|seq|usr]
 //! s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>
 //! s64write unzip     <out.d64> <zipcode base>
+//! s64write build     <image> <folder|manifest> [--force]
 //! ```
 //!
 //! `add` stores the host file's raw bytes (for a PRG, that includes its two-byte
@@ -50,7 +51,8 @@ const USAGE: &str = "usage:\n  \
     s64write deleted   <image>\n  \
     s64write undelete  <image> <scratched> [prg|seq|usr]\n  \
     s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>\n  \
-    s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n\
+    s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n  \
+    s64write build     <image> <folder|manifest> [--force]\n\
     An <entry> is a file's name or #N, the Nth entry in directory order.";
 
 fn main() -> ExitCode {
@@ -86,6 +88,9 @@ fn main() -> ExitCode {
         }
         Some("import") if strs.len() == 3 => cmd_import(&strs[1], &strs[2]),
         Some("unzip") if strs.len() == 3 => cmd_unzip(&strs[1], &strs[2]),
+        Some("build") if strs.len() == 3 || (strs.len() == 4 && strs[3] == "--force") => {
+            cmd_build(&strs[1], &strs[2], strs.len() == 4)
+        }
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -510,5 +515,60 @@ fn cmd_address(image: &str, entry: &str, address: &str) -> Result<String, String
     Ok(format!(
         "\"{}\" now loads at ${addr:04X}",
         entry_name(&disk, i)
+    ))
+}
+
+/// Make a disk from a folder's files (in name order) or from a manifest
+/// (see `sector64::build`). The image's extension picks the disk kind.
+fn cmd_build(image: &str, from: &str, force: bool) -> Result<String, String> {
+    use sector64::build::{build, folder_manifest, parse_manifest};
+    use sector64::convert::Target;
+    let out = Path::new(image);
+    if out.exists() && !force {
+        return Err(format!("{image} already exists (--force replaces it)"));
+    }
+    let ext = out.extension().and_then(|e| e.to_str()).unwrap_or_default();
+    let to = Target::from_ext(ext)
+        .filter(|t| t.is_disk())
+        .ok_or_else(|| format!("{image}: the image must end in .d64, .d71, .d81, .d80 or .d82"))?;
+    let src = Path::new(from);
+    let stem = |p: &Path| {
+        p.file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("DISK")
+            .to_uppercase()
+    };
+    let (manifest, base) = if src.is_dir() {
+        let mut names = Vec::new();
+        let mut skipped = 0;
+        for e in std::fs::read_dir(src).map_err(|e| format!("cannot read {from}: {e}"))? {
+            let e = e.map_err(|e| format!("cannot read {from}: {e}"))?;
+            if e.file_type().is_ok_and(|t| t.is_file()) {
+                names.push(e.file_name().to_string_lossy().into_owned());
+            } else {
+                skipped += 1;
+            }
+        }
+        if skipped > 0 {
+            eprintln!("s64write: {from}: {skipped} folder(s) inside left out");
+        }
+        let folder = src
+            .canonicalize()
+            .ok()
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| "DISK".into());
+        (folder_manifest(&folder, &names), src.to_path_buf())
+    } else {
+        let text = std::fs::read_to_string(src).map_err(|e| format!("cannot read {from}: {e}"))?;
+        let m = parse_manifest(&text, &stem(out)).map_err(|e| format!("{from} {e}"))?;
+        (m, src.parent().map(Path::to_path_buf).unwrap_or_default())
+    };
+    let built = build(&manifest, to, from, |p| std::fs::read(base.join(p)))?;
+    save(image, &built.disk)?;
+    let n = built.files.len();
+    Ok(format!(
+        "built {image}: {n} file{}, {} blocks free",
+        if n == 1 { "" } else { "s" },
+        built.disk.blocks_free().unwrap_or(0)
     ))
 }

@@ -214,6 +214,16 @@ impl App {
                         ) {
                             acts.push(Act::NewArchive);
                         }
+                        if menu_entry(
+                            ui,
+                            true,
+                            entry(&ic.folder, "Disk from Folder…", ""),
+                            "a new disk of a folder's files, in name order (or drop \
+                             a folder on the window)",
+                            "",
+                        ) {
+                            acts.push(Act::DiskFromFolder);
+                        }
                     });
                     if menu_entry(ui, true, entry(&ic.folder, "Open…", "Ctrl+O"), "", "") {
                         acts.push(Act::OpenDialog);

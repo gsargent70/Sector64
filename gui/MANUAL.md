@@ -231,7 +231,9 @@ Dragging opens the file only when nothing editable is open (the
 start screen, or a read-only file such as an ARC or G64). With an
 editable disk or a new archive open, dropped files are added to
 it instead (see 8). If you drop several files, the first is
-opened and the rest are ignored.
+opened and the rest are ignored. A dropped folder becomes a new
+disk of its files (see "A DISK FROM A FOLDER" in 8), or, onto an
+open disk, adds them.
 
 On Linux, drag-and-drop works only when Sector64 runs on X11; see
 "Drag-and-drop on Linux (Wayland)" in section 19.
@@ -564,6 +566,18 @@ CREATING A NEW DISK
   Click Create or press Enter; Esc or Cancel closes it. A freshly
   formatted, empty image is created (unsaved). Use Save As… to
   write it to a file.
+
+A DISK FROM A FOLDER
+
+  File > New ▸ > Disk from Folder…, or dropping a folder on the
+  window with nothing editable open, makes a new disk of the
+  folder's files: in name order, each named and typed as Add
+  Files does it (below), the disk named after the folder. It's a
+  D64, or a D81 when they don't fit on one. Folders inside it,
+  and names starting with a dot, are left out. It's unsaved; Save
+  As… keeps it. Dropped on an open disk, a folder adds its files.
+  For a disk built the same way every time (names, types, order,
+  separators, a boot menu), see s64write build in CLI.md.
 
 ADDING FILES
 

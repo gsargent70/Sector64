@@ -64,6 +64,12 @@ impl App {
     /// the pane when it's done (`poll_loading`). Opening another file first
     /// drops this one.
     pub(crate) fn start_open(&mut self, path: PathBuf, note: Option<String>) {
+        // A folder (dropped, or picked for File > New > Disk from Folder)
+        // becomes a new disk of its files.
+        if path.is_dir() {
+            self.disk_from_folder(&path);
+            return;
+        }
         let read = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         let (tx, rx) = std::sync::mpsc::channel();
@@ -187,6 +193,55 @@ impl App {
         self.pane.marked.clear();
         self.pane.renaming = None;
         self.pane.refresh();
+    }
+
+    /// Put a new disk in the pane made of `dir`'s files, in name order,
+    /// typed by their names as Add Files types them: a D64, or a D81 when
+    /// they don't fit on one. Unsaved, named after the folder.
+    pub(crate) fn disk_from_folder(&mut self, dir: &Path) {
+        use sector64::build::{build, folder_manifest};
+        use sector64::convert::Target;
+        let (paths, skipped) = folder_files(dir);
+        let names: Vec<String> = paths
+            .iter()
+            .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+            .collect();
+        let folder = dir
+            .file_name()
+            .map_or_else(|| "DISK".into(), |n| n.to_string_lossy().into_owned());
+        let m = folder_manifest(&folder, &names);
+        let made = build(&m, Target::D64, &folder, |p| std::fs::read(dir.join(p)))
+            .map(|b| (b, "D64"))
+            .or_else(|_| {
+                build(&m, Target::D81, &folder, |p| std::fs::read(dir.join(p))).map(|b| (b, "D81"))
+            });
+        match made {
+            Ok((built, kind)) => {
+                self.sector.source.clear();
+                self.pane.clear_history();
+                self.pane.read_only_disk = false;
+                self.pane.ro_disk = None;
+                self.pane.archive = None;
+                self.pane.disk = Some(EditDisk {
+                    disk: built.disk,
+                    path: None,
+                    dirty: true,
+                });
+                self.pane.selected = None;
+                self.pane.refresh();
+                self.pane.opened_path = None;
+                let left = if skipped > 0 {
+                    format!("; {skipped} folder(s) inside left out")
+                } else {
+                    String::new()
+                };
+                self.status = format!(
+                    "Made a {kind} of \"{folder}\": {} file(s) (unsaved; Save As… to keep it){left}",
+                    built.files.len()
+                );
+            }
+            Err(e) => self.status = format!("Cannot make a disk of \"{folder}\": {e}"),
+        }
     }
 
     /// Stop waiting for a background load; the pane stays as it was.
@@ -327,6 +382,15 @@ impl App {
             Act::CopiedPath => self.status = "Copied path to clipboard".into(),
             // (Only drops on a pane with nothing editable open get here, but
             // check anyway.)
+            Act::DiskFromFolder => {
+                if let Some(d) = rfd::FileDialog::new().pick_folder() {
+                    if self.pane.is_dirty() {
+                        self.confirm = Some(Confirm::OpenFile(d));
+                    } else {
+                        self.disk_from_folder(&d);
+                    }
+                }
+            }
             Act::OpenDropped(p, _) if self.pane.is_dirty() => {
                 self.confirm = Some(Confirm::OpenFile(p))
             }
@@ -1165,7 +1229,7 @@ impl App {
         };
         self.add_imports(vec![Ok(Incoming {
             file,
-            kind: Kind::Plain,
+            kind: sector64::build::HostKind::Plain,
         })]);
     }
 
@@ -1173,7 +1237,17 @@ impl App {
     /// (`game.prg`, `notes.seq`) or its PC64 header (`.P00`, `.S00`).
     pub(crate) fn add_paths(&mut self, paths: &[PathBuf]) {
         let fallback = self.fallback_type();
-        let files = paths
+        // A folder's files go in, in name order.
+        let mut expanded = Vec::new();
+        for p in paths {
+            if p.is_dir() {
+                let (files, _) = folder_files(p);
+                expanded.extend(files);
+            } else {
+                expanded.push(p.clone());
+            }
+        }
+        let files = expanded
             .iter()
             .map(|p| {
                 let shown = p.file_name().map_or_else(

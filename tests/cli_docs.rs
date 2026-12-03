@@ -601,7 +601,7 @@ fn synopses_parse_into_options_and_subcommands() {
         subcommands("s64arc", &get("s64arc").synopsis),
         ["list", "extract"]
     );
-    assert_eq!(subcommands("s64write", &get("s64write").synopsis).len(), 16);
+    assert_eq!(subcommands("s64write", &get("s64write").synopsis).len(), 17);
     assert!(subcommands("s64cvt", &get("s64cvt").synopsis).is_empty());
     assert!(
         options(&get("s64cvt").synopsis).is_empty(),

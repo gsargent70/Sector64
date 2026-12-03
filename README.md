@@ -141,6 +141,13 @@ job with those failure modes designed out:
   interleave, the DOS type and directory block counts, and the signs of copy
   protection among them.
 
+- **Making a disk from host files** (`build::parse_manifest`,
+  `folder_manifest`, `build`, `host_file`; `s64write build`; GUI File > New >
+  Disk from Folder and folder drops): a folder's files in name order, or a
+  manifest that names, types, orders and locks them, with separators and a
+  boot menu, for build pipelines. `c1541` lists and reads the built disks,
+  and its validate changes nothing.
+
 - **Re-laying a disk** (`Disk::relaid`, `s64val --relay`, GUI Tools > Re-lay
   Disk): every file written again in directory order, laid out as the drive
   lays out a new file, so scattered files end up together and slow-loading

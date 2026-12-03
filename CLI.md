@@ -455,6 +455,7 @@ s64write deleted   <image>
 s64write undelete  <image> <scratched> [prg|seq|usr]
 s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>
 s64write unzip     <out.d64> <zipcode base>
+s64write build     <image> <folder|manifest> [--force]
 ```
 
 Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD-native
@@ -498,6 +499,33 @@ D2M images and X64 files can be edited too; an X64 keeps its header). Edits are 
     length; onto a GEOS disk, a member that's a CVT comes back as the GEOS
     file it was.
 
+- `build` makes a new disk in one step, its kind from the image's name
+  (`.d64`, `.d71`, `.d81`, `.d80` or `.d82`), for build scripts. It won't
+  replace an existing image unless given `--force`, and it writes nothing
+  if any file can't go on.
+  - From a **folder**: its files in name order (not the folders inside it,
+    nor names starting with a dot), named and typed by their file names
+    as the window's Add Files does them (`game.prg` is the PRG `GAME`,
+    `notes.txt` a SEQ in PETSCII, `.P00`/`.R00`/`.cvt` as `import` takes
+    them). The disk is named after the folder, with ID `01`.
+  - From a **manifest**, a text file saying what goes on the disk, one
+    item a line (`#` starts a comment; a word with spaces goes in double
+    quotes; paths are relative to the manifest):
+
+    ```text
+    disk "MY GAME" 01            # the name and ID; add geos for a GEOS disk
+    file game.prg                # named and typed by its file name
+    file "intro screen.bin" as INTRO prg locked
+    separator                    # a ---------------- line
+    file readme.txt as "READ ME" text
+    menu                         # a boot menu, put first on the disk
+    ```
+
+    `file` takes `as NAME`, a type (`prg`, `seq`, `usr`, `del`, or `text`
+    for host text made a PETSCII SEQ) and `locked`, in any order. Without
+    a `disk` line the disk is named after the image. A mistake stops the
+    build with the manifest's line number.
+
 An `<entry>` is a file's name (the first with that name, in any case),
 or `#N` for the Nth entry in directory order. Separators all share one
 name, so `#N` is how to pick one.
@@ -512,6 +540,7 @@ s64write separator disk.d64 README
 s64write lock      disk.d64 GREETING
 s64write name      disk.d64 "GAMES 1" G1
 s64write delete    disk.d64 '#2'
+s64write build     game.d64 disk.txt
 ```
 
 ---

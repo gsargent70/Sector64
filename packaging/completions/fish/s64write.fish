@@ -2,4 +2,5 @@
 
 complete -c s64write -s h -l help -d 'Show what it is for and its usage'
 complete -c s64write -s V -l version -d 'Show its version'
-complete -c s64write -n __fish_use_subcommand -f -a 'format add delete rename name lock unlock move separator menu type address deleted undelete import unzip'
+complete -c s64write -n __fish_use_subcommand -f -a 'format add delete rename name lock unlock move separator menu type address deleted undelete import unzip build'
+complete -c s64write -l force

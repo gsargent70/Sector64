@@ -2,7 +2,8 @@
 # Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
 
 _arguments -s \
+  '--force' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
-  '1:command:(format add delete rename name lock unlock move separator menu type address deleted undelete import unzip)' \
+  '1:command:(format add delete rename name lock unlock move separator menu type address deleted undelete import unzip build)' \
   '*:file:_files'

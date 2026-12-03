@@ -15,6 +15,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### EDIT-20: make a disk from a folder or a manifest (#111)
+
+- [ ] Drop a folder of your own files on the window (on X11), and try
+      File > New > Disk from Folder…: the disk should list them in name
+      order with sensible names and types, and load in VICE.
+- [ ] Use `s64write build` with a manifest in a real build (cc65, KickAss
+      or similar) and run the disk in VICE, boot menu included.
+
 ### DISK-13: re-lay CMD native disks (#110)
 
 - [ ] Re-lay a well-used CMD disk image from your collection (with

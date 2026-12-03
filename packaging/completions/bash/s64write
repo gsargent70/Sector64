@@ -3,11 +3,11 @@
 _s64write() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if [[ $COMP_CWORD -eq 1 ]]; then
-        COMPREPLY=($(compgen -W "format add delete rename name lock unlock move separator menu type address deleted undelete import unzip -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "format add delete rename name lock unlock move separator menu type address deleted undelete import unzip build -h --help -V --version" -- "$cur"))
         return
     fi
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "-h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--force -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))

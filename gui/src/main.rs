@@ -382,6 +382,8 @@ enum Act {
     /// A file was dropped on the window with nothing editable open: open it.
     /// The count is how many other dropped files were ignored.
     OpenDropped(PathBuf, usize),
+    /// File > New > Disk from Folder…: pick a folder.
+    DiskFromFolder,
     /// Show a status message.
     /// Open a file from the recent-files list.
     OpenRecent(PathBuf),

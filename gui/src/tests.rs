@@ -712,7 +712,7 @@ fn host_files_take_their_type_from_their_name_or_pc64_header() {
     assert!(get("x.r00", &p00).is_err());
     p00[25] = 30;
     let rel = host_import(Path::new("x.r00"), p00, FileType::Usr).unwrap();
-    assert_eq!(rel.kind, Kind::Rel(30));
+    assert_eq!(rel.kind, sector64::build::HostKind::Rel(30));
     assert_eq!(rel.file.file_type, FileType::Rel);
     // A CVT: GEOS, named inside it.
     let mut cvt = vec![0u8; 508];
@@ -720,7 +720,7 @@ fn host_files_take_their_type_from_their_name_or_pc64_header() {
     cvt[9..19].fill(0xA0);
     cvt[0x1E..0x3A].copy_from_slice(b"SEQ formatted GEOS file V1.0");
     let geos = host_import(Path::new("app.cvt"), cvt, FileType::Usr).unwrap();
-    assert_eq!(geos.kind, Kind::Geos);
+    assert_eq!(geos.kind, sector64::build::HostKind::Geos);
     assert_eq!(geos.file.name, "GeoApp");
     assert!(get("bad.cvt", &[0; 600]).is_err());
 }
@@ -3295,4 +3295,52 @@ fn f5_copies_a_cmd_subdirectory_whole_or_flattened() {
     copy_rows(&src, &mut archive, &[1], "the archive");
     archive.refresh();
     assert_eq!(names_of(&archive), ["TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
+}
+
+#[test]
+fn a_folder_becomes_a_disk_or_goes_onto_the_open_one() {
+    let dir = std::env::temp_dir().join(format!("s64-folder-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let src = dir.join("my games");
+    std::fs::create_dir_all(src.join("sub")).unwrap();
+    std::fs::write(src.join("pong.prg"), b"\x01\x08pong").unwrap();
+    std::fs::write(src.join("notes.txt"), b"hi").unwrap();
+    std::fs::write(src.join(".DS_Store"), b"junk").unwrap();
+
+    // Dropped (or picked) with nothing open: a new, unsaved D64.
+    let mut app = App::default();
+    app.apply(Act::OpenDropped(src.clone(), 0));
+    assert_eq!(names(&app), ["NOTES", "PONG"]);
+    let ed = app.pane.disk.as_ref().unwrap();
+    assert!(ed.dirty && ed.path.is_none());
+    assert_eq!(ed.disk.header().unwrap().name, "MY GAMES");
+    assert!(
+        app.status
+            .starts_with("Made a D64 of \"my games\": 2 file(s)"),
+        "{}",
+        app.status
+    );
+    assert!(
+        app.status.contains("1 folder(s) inside left out"),
+        "{}",
+        app.status
+    );
+
+    // Dropped on an open disk: its files are added, one undo step.
+    let mut app = app_with_disk();
+    app.apply(Act::AddPaths(vec![src.clone()]));
+    assert_eq!(names(&app), ["NOTES", "PONG"]);
+    app.apply(Act::Undo);
+    assert!(names(&app).is_empty());
+
+    // Too much for a D64: a D81.
+    let big = dir.join("big");
+    std::fs::create_dir_all(&big).unwrap();
+    for i in 0..3 {
+        std::fs::write(big.join(format!("part{i}.prg")), vec![0u8; 80_000]).unwrap();
+    }
+    let mut app = App::default();
+    app.apply(Act::OpenDropped(big, 0));
+    assert!(app.status.starts_with("Made a D81"), "{}", app.status);
+    let _ = std::fs::remove_dir_all(&dir);
 }
