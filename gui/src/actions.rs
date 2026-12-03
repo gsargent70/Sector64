@@ -498,6 +498,8 @@ impl App {
                 }
             }
             Act::SectorWrite => self.sector_write(),
+            Act::HexEdit => self.hex_edit(),
+            Act::HexWrite => self.hex_write(),
             Act::Find => self.run_find(),
             Act::FindShow(node, offset) => self.find_show(node, offset),
             Act::CompareSelect(l, r) => {
@@ -1280,6 +1282,111 @@ impl App {
                 self.status = done;
             }
             Err(e) => self.status = format!("Couldn't write track {t}, sector {s}: {e}"),
+        }
+    }
+
+    /// Tools > Hex Editor: open the selected file's bytes. While edits to
+    /// another file are unwritten, that one stays open instead.
+    pub(crate) fn hex_edit(&mut self) {
+        let Some(i) = self.pane.selected else {
+            self.status = "Select a file to edit its bytes".into();
+            return;
+        };
+        let node = &self.pane.nodes[i];
+        let source = self.sector_source();
+        if let Some(h) = &self.hex {
+            let other = h.source != source || h.index != i || h.name != node.name;
+            if h.modified() && other {
+                self.show_hex = true;
+                self.status = format!("Write or revert the changes to \"{}\" first", h.name);
+                return;
+            }
+        }
+        if node.badge == "dir" {
+            self.status = format!("\"{}\" is a subdirectory, not a file", node.name);
+            return;
+        }
+        let data = match &node.data {
+            Ok(d) => d.clone(),
+            Err(e) => {
+                self.status = format!("Can't read \"{}\": {e}", node.name);
+                return;
+            }
+        };
+        let is_prg = node.badge.eq_ignore_ascii_case("prg");
+        let same = self
+            .hex
+            .as_ref()
+            .is_some_and(|h| h.source == source && h.index == i && h.name == node.name);
+        if !same {
+            self.hex = Some(HexEditor::open(source, i, node.name.clone(), is_prg, data));
+        }
+        self.show_hex = true;
+    }
+
+    /// Keep the hex editor on its file: mark it lost when the pane no
+    /// longer has it, and show it afresh when it changed underneath with
+    /// nothing edited here (the main Undo, say).
+    pub(crate) fn hex_sync(&mut self) {
+        let source = self.sector_source();
+        let Some(h) = &mut self.hex else {
+            return;
+        };
+        let node = self
+            .pane
+            .nodes
+            .get(h.index)
+            .filter(|n| h.source == source && n.name == h.name);
+        h.lost = node.is_none();
+        if let Some(Ok(data)) = node.map(|n| &n.data) {
+            if !h.modified() && *data != h.original {
+                h.reload(data.clone());
+            }
+        }
+    }
+
+    /// The hex editor's Write: the file gets the edited bytes, in its own
+    /// directory entry or archive slot, as one Undo step.
+    pub(crate) fn hex_write(&mut self) {
+        let Some(h) = &self.hex else {
+            return;
+        };
+        if h.lost {
+            self.status = format!("\"{}\" isn't in this pane any more", h.name);
+            return;
+        }
+        let (i, name, bytes) = (h.index, h.name.clone(), h.buf.clone());
+        let before = self.pane.snapshot();
+        let result = if let Some(ed) = &mut self.pane.disk {
+            ed.disk
+                .rewrite_entry(i, &bytes)
+                .map(|()| ed.dirty = true)
+                .map_err(|e| e.to_string())
+        } else if let Some(stage) = &mut self.pane.archive {
+            match stage.get_mut(i) {
+                Some(f) if f.file_type == FileType::Rel => {
+                    Err("can't edit REL files byte by byte".to_string())
+                }
+                Some(f) => {
+                    f.data = bytes.clone();
+                    Ok(())
+                }
+                None => Err("file not found".to_string()),
+            }
+        } else {
+            Err("this pane is read-only".to_string())
+        };
+        match result {
+            Ok(()) => {
+                let done = format!("Wrote {} bytes to \"{name}\"", bytes.len());
+                self.pane.record(before, &done);
+                self.pane.refresh();
+                if let Some(h) = &mut self.hex {
+                    h.written();
+                }
+                self.status = done;
+            }
+            Err(e) => self.status = format!("Couldn't write \"{name}\": {e}"),
         }
     }
 

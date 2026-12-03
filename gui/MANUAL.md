@@ -171,7 +171,7 @@ the right and the listing makes room for it:
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
     Tools    Validate / Repair, Disk Health, Re-lay Disk,
-             Undelete, Sector Editor,
+             Undelete, Sector Editor, Hex Editor,
              Compare Panes, Find in Files, BASIC Editor and Run
              in VICE.
     Help     this manual, its keyboard shortcuts on their own,
@@ -1017,6 +1017,46 @@ Take care: the editor changes exactly the bytes you type, with no
 checks. Wrong links or BAM bytes can break files; Validate /
 Repair (section 10) finds most such damage.
 
+THE HEX EDITOR
+
+The sector editor works on one block at a time. To edit a whole
+file's bytes, select it and choose Tools > Hex Editor (Ctrl+H),
+or right-click it and choose Hex Editor. It works on any file a
+pane lists, on a disk or in an archive.
+
+The window shows the file 16 bytes a row: the offset, the bytes
+in hex and the same bytes as C64 text. Click a byte in the hex
+to type hex digits, or in the text to type characters; Tab
+switches between them. Arrows, PgUp/PgDn, Home/End (the row)
+and Ctrl+Home/End (the file) move. Changed bytes are orange.
+
+  - Insert (or the Insert button) puts a zero byte in at the
+    cursor; Delete takes out the byte at the cursor, Backspace
+    the one before it. The bytes after move along.
+  - The cell after the last byte (shown as ··) is where typing
+    adds bytes to the end.
+  - Undo and Redo (Ctrl+Z and Ctrl+Y while the grid has the
+    keyboard) step through the edits made in the window.
+  - Go to takes an offset ($1F for hex, or 31). For a PRG, @ and
+    a C64 address (@$0810) goes to the byte loaded there, and the
+    line under the grid gives the cursor's address. A PRG's first
+    two bytes, its load address, are light blue.
+
+Write puts the bytes back into the file: on a disk, in its own
+directory entry, keeping its name, type and place in the
+directory. When it needs as many blocks as before, it uses the
+same blocks; otherwise its blocks are freed and new ones laid
+out as the drive would. The main Undo (Ctrl+Z in the list) takes
+a Write back, and Save writes the disk file as usual. Revert
+forgets the edits made since the file was opened or written.
+
+Closing the window keeps unwritten edits for when you open it
+again; another file can't be opened in it until you write or
+revert them. Write is greyed out for a read-only pane (copy the
+file to a disk or new archive first), and refuses a locked file
+(unlock it first), REL files (their records) and GEOS files
+(their info block and records).
+
 
 ----------------------------------------------------------------
  12. COPYING BETWEEN DISKS
@@ -1296,6 +1336,7 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 19).
     Ctrl+G      Show or hide the picture gallery
     Ctrl+M      Show or hide the disk map
     Ctrl+E      Show or hide the sector editor
+    Ctrl+H      Open the selected file in the hex editor
     Ctrl+F      Find text or bytes inside the listed files
     Ctrl+K      Turn Dual Panes on or off
     Ctrl+B      Show or hide the BASIC editor

@@ -335,6 +335,17 @@ pub(crate) fn pane_ui(
                         acts.push(Act::ExtractSelected);
                         ui.close_menu();
                     }
+                    if ui
+                        .add_enabled(
+                            extractable && node.badge != "dir",
+                            icon_button(&ic.blank, "Hex Editor").shortcut_text(key_hint("Ctrl+H")),
+                        )
+                        .clicked()
+                    {
+                        acts.push(Act::Select(i));
+                        acts.push(Act::HexEdit);
+                        ui.close_menu();
+                    }
                     if can_copy_across
                         && ui
                             .add(

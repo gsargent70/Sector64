@@ -15,6 +15,17 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### EDIT-15: hex editor for a whole file (#PR)
+
+- [ ] Open a program in Tools > Hex Editor, change a few bytes (a text
+      message, say), Write, Save, and run it in VICE: the change should
+      show, and the disk should validate clean.
+- [ ] Try the keys as you'd expect a hex editor to work (typing hex and
+      text, Tab, Insert, Delete, Backspace, PgUp/PgDn, Ctrl+Z inside the
+      grid) and note anything that feels wrong.
+- [ ] Edit a large file (100 KB or more on a D81): scrolling and typing
+      should stay smooth.
+
 ### VIEW-13: hex diff in Compare (#115)
 
 - [ ] Compare two versions of one of your programs (say a cracked and an

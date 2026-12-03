@@ -141,6 +141,11 @@ impl App {
         if show_sector {
             self.sector_sync();
         }
+        self.hex_sync();
+        let mut hex = self.hex.take();
+        let mut show_hex = self.show_hex && hex.is_some();
+        // The hex editor opens on a readable file that isn't a subdirectory.
+        let can_hex = sel_extractable && !sel_dir;
         let can_compare = !self.pane.nodes.is_empty() && !self.back.nodes.is_empty();
         let mut show_compare = self.show_compare && can_compare;
         let mut compare_all = self.compare_all;
@@ -686,6 +691,15 @@ impl App {
                         "open a disk image to edit its sectors",
                     ) {
                         show_sector = !show_sector;
+                    }
+                    if menu_entry(
+                        ui,
+                        can_hex,
+                        entry(&ic.blank, "Hex Editor", "Ctrl+H").selected(show_hex),
+                        "edit the selected file's bytes in hex or text, then write them back",
+                        "select a file to edit its bytes",
+                    ) {
+                        acts.push(Act::HexEdit);
                     }
                     ui.separator();
                     if menu_entry(
@@ -1244,6 +1258,8 @@ impl App {
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             if show_help {
                 show_help = false;
+            } else if show_hex {
+                show_hex = false;
             } else if show_sector {
                 show_sector = false;
             } else if show_map {
@@ -1528,6 +1544,27 @@ impl App {
             }
         }
 
+        // Hex editor window: the whole file's bytes, written back in one step.
+        if let (true, Some(h)) = (show_hex, hex.as_mut()) {
+            let screen = ctx.screen_rect();
+            let view = HexView {
+                writable: self.pane.editable(),
+            };
+            egui::Window::new(
+                egui::RichText::new("HEX EDITOR")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .max_height(screen.height() - 60.0)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(screen.center())
+            .show(ctx, |ui| {
+                hex_editor_ui(ui, h, &view, &mut show_hex, &mut acts)
+            });
+        }
+
         // Find window: search the listing's files for text or bytes.
         if show_find {
             let source = self.sector_source();
@@ -1782,6 +1819,13 @@ impl App {
             if i.modifiers.command && i.key_pressed(egui::Key::F) {
                 show_find = !show_find;
             }
+            if i.modifiers.command && i.key_pressed(egui::Key::H) {
+                if show_hex {
+                    show_hex = false;
+                } else if can_hex {
+                    acts.push(Act::HexEdit);
+                }
+            }
             if i.modifiers.command && i.key_pressed(egui::Key::D) && can_compare {
                 show_compare = !show_compare;
             }
@@ -1925,6 +1969,10 @@ impl App {
         self.help_page = help_page;
         self.show_map = show_map;
         self.show_sector = show_sector;
+        // Closed, the editor keeps unwritten edits for next time; with none,
+        // it lets the file go.
+        self.hex = hex.filter(|h| show_hex || h.modified());
+        self.show_hex = show_hex;
         if show_find && !self.show_find {
             self.find.focus = true;
         }

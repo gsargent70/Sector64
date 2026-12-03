@@ -3465,3 +3465,111 @@ fn a_command_arrow_leaves_the_selection_alone() {
     press(&mut app, egui::Modifiers::NONE);
     assert_eq!(app.pane.selected, Some(0));
 }
+
+/// Run a few frames of the whole window at 1280 × 800 and return the last.
+fn frames(app: &mut App, ctx: &egui::Context) -> egui::FullOutput {
+    let input = || egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1280.0, 800.0),
+        )),
+        ..Default::default()
+    };
+    let mut out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+    for _ in 0..3 {
+        out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+    }
+    out
+}
+
+#[test]
+fn the_hex_editor_writes_a_file_back_as_one_undo_step() {
+    let mut app = app_with_disk();
+    let data: Vec<u8> = [1, 8].into_iter().chain(0..100).collect();
+    app.add("CODE".into(), &data);
+    app.add("OTHER".into(), &[1, 8, 9]);
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    assert!(app.show_hex);
+    let h = app.hex.as_mut().unwrap();
+    assert!(h.is_prg && h.address(2) == Some(0x0801));
+    h.place(2);
+    h.type_digit(0xE);
+    h.type_digit(0xA);
+    h.place(h.buf.len());
+    h.type_char('Z');
+    app.apply(Act::HexWrite);
+    assert_eq!(app.status, "Wrote 103 bytes to \"CODE\"");
+    let mut want = data.clone();
+    want[2] = 0xEA;
+    want.push(b'Z');
+    assert_eq!(app.pane.nodes[0].data.as_deref(), Ok(&want[..]));
+    assert!(!app.hex.as_ref().unwrap().modified());
+    assert!(app.pane.disk.as_ref().unwrap().dirty);
+
+    // The main Undo takes the write back, and the editor follows.
+    app.apply(Act::Undo);
+    app.hex_sync();
+    assert_eq!(app.pane.nodes[0].data.as_deref(), Ok(&data[..]));
+    assert_eq!(app.hex.as_ref().unwrap().buf, data);
+
+    // Drawn, it fits the window and shows the PRG's addresses.
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    app.hex.as_mut().unwrap().place(0x12);
+    let out = frames(&mut app, &ctx);
+    let texts = drawn_texts(&out);
+    let has = |want: &str| texts.iter().any(|(t, _)| t.contains(want));
+    assert!(has("HEX EDITOR") && has("\"CODE\""), "{texts:?}");
+    assert!(has("address $0811"), "{texts:?}");
+    for (t, r) in texts.iter().filter(|(t, _)| !t.trim().is_empty()) {
+        assert!(r.right() <= 1280.0 && r.bottom() <= 800.0, "{t:?} at {r:?}");
+    }
+
+    // A file deleted from the pane can't be written.
+    let h = app.hex.as_mut().unwrap();
+    h.place(2);
+    h.type_char('Q');
+    app.apply(Act::Select(0));
+    app.apply(Act::Delete);
+    app.hex_sync();
+    assert!(app.hex.as_ref().unwrap().lost);
+    app.apply(Act::HexWrite);
+    assert_eq!(app.status, "\"CODE\" isn't in this pane any more");
+    // With those edits unwritten, another file doesn't replace them.
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    assert!(app
+        .status
+        .starts_with("Write or revert the changes to \"CODE\""));
+    app.hex.as_mut().unwrap().revert();
+    app.apply(Act::HexEdit);
+    assert_eq!(app.hex.as_ref().unwrap().name, "OTHER");
+}
+
+#[test]
+fn the_hex_editor_refuses_a_locked_file_and_edits_a_new_archive() {
+    let mut app = app_with_disk();
+    app.add("LOCKED".into(), &[1, 8, 1]);
+    app.apply(Act::Select(0));
+    app.apply(Act::ToggleLock);
+    app.apply(Act::HexEdit);
+    app.hex.as_mut().unwrap().type_digit(0);
+    app.apply(Act::HexWrite);
+    assert!(app.status.contains("locked"), "{}", app.status);
+    assert_eq!(app.pane.nodes[0].data.as_deref(), Ok(&[1, 8, 1][..]));
+
+    let mut app = App::default();
+    app.apply(Act::NewArchive);
+    app.add("ONE".into(), &[1, 8, 1]);
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    let h = app.hex.as_mut().unwrap();
+    h.place(2);
+    h.delete();
+    app.apply(Act::HexWrite);
+    assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [1, 8]);
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [1, 8, 1]);
+}

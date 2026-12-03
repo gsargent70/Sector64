@@ -16,6 +16,7 @@ mod dialogs;
 mod dirpng;
 mod files;
 mod frame;
+mod hexedit;
 mod listing;
 #[cfg(target_os = "macos")]
 mod mac;
@@ -30,6 +31,7 @@ mod widgets;
 use basic_ui::*;
 use dialogs::*;
 use files::*;
+use hexedit::*;
 use listing::*;
 use preview::*;
 use tools::*;
@@ -269,6 +271,9 @@ struct App {
     /// Whether the Sector Editor window is open, and the block it shows.
     show_sector: bool,
     sector: sector::SectorEditor,
+    /// The hex editor (EDIT-15): a whole file's bytes, while it's open.
+    hex: Option<HexEditor>,
+    show_hex: bool,
     /// Whether the Find window is open, and its search.
     show_find: bool,
     find: FindState,
@@ -448,6 +453,10 @@ enum Act {
     SectorOpen(u8, u8),
     /// Sector Editor: write its staged edits to the disk.
     SectorWrite,
+    /// Open the selected file in the hex editor.
+    HexEdit,
+    /// Write the hex editor's bytes back to the file.
+    HexWrite,
     /// Find window: search the listing's files.
     Find,
     /// Mark every file the listing shows (the filter decides which).

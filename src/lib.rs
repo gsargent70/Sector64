@@ -57,6 +57,7 @@ pub mod picture;
 pub mod relay;
 pub mod relwrite;
 pub mod repair;
+pub mod rewrite;
 pub mod search;
 pub mod sid;
 pub mod disk;
