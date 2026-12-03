@@ -28,7 +28,33 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
-| _(empty: new ideas go here first)_ | | |
+| FMT-23 | Read NIB/NBZ (nibtools raw images): decode to a D64 as a G64 is, with the same health report | M; most preserved protected disks are NIBs; follow-up to DISK-12 |
+| FMT-24 | Write a G64 from a D64, the error table's bad sectors written as bad GCR, for emulators and `nibwrite` | M; pairs with TOOL-03 |
+| FMT-25 | More CMD images: D1M and D4M, and DHD hard-drive images with several partitions | M; follow-up to FMT-03 |
+| FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S; DISK-10 only reports tracks 36-40 today |
+| FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M; the reverse of FMT-15; check by loading in VICE |
+| FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L; FMT-15 reports turbo parts but can't read them |
+| FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M; check with cartconv and x64sc |
+| VIEW-14 | More BASIC dialects: BASIC 3.5 (Plus/4, C16), 4.0 (PET), VIC-20 programs at `$1001` | M; follow-up to VIEW-04, checked against petcat |
+| VIEW-15 | More picture formats: FLI, AFLI, Drazpaint, Amica Paint, Hires Manager, compressed Koala | M; for PIC and the gallery; pixel-checked against VICE |
+| VIEW-16 | Disassembler labels: KERNAL and I/O names, branch targets as labels, export as assembler source (ACME/64tass) that builds back to the same bytes | M; follow-up to VIEW-06 |
+| VIEW-17 | Export the directory as the C64 shows `LOAD"$",8`: a PNG in the C64 font, or PETSCII text, for sharing | S |
+| VIEW-18 | Estimated load time of each file on a stock 1541, from where its blocks lie | S; shows what EDIT-18/DISK-11 fix |
+| EDIT-20 | Make a disk from a folder: drop a folder in the GUI, or `s64write build` from a manifest (names, types, order, separators) for build pipelines | S; for cc65/KickAss users |
+| EDIT-21 | Unpack crunched programs: run the decruncher in a built-in 6502 emulator until it jumps to the program, and save the unpacked PRG | L; clean room, no packer code; checked against VICE memory dumps |
+| DISK-14 | BAM editor: allocate or free blocks by clicking in the Disk Map, with undo | S; follow-up to DISK-02 |
+| DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M; GUI window and a CLI tool |
+| DISK-16 | Identify images against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S; nothing fetched from the internet |
+| TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M; needs the device to test on |
+| TOOL-05 | Run in VICE reuses a VICE that's already running (attach and autostart through its remote monitor) instead of starting a new one | S; follow-up to TOOL-01 |
+| TOOL-06 | Export for SD2IEC, Pi1541 and Kung Fu Flash: a folder of images with names those devices take, and optionally a file browser PRG | S |
+| CLI-10 | `s64sh`: an interactive shell and script runner with c1541-style commands and history | M |
+| CLI-11 | Batch over many files: the tools take folders and globs, `-r`, and `-d OUTDIR` | S |
+| CLI-12 | Publish the core crate on crates.io, with docs.rs pages and examples | S; the core is already dependency-free |
+| APP-22 | Settings: text size and UI scale, colour themes (C64 blue, light, high contrast), remembered pane layout | M |
+| APP-23 | A browser (WASM) build, so people can try Sector64 on its itch page | M; egui runs in the browser; files through upload and download |
+| APP-24 | Flatpak and AppImage packages, and an AUR package once the account exists | M |
+| APP-25 | Tabs: several disks open in each pane | S |
 
 ---
 
