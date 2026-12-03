@@ -500,6 +500,7 @@ impl App {
             Act::SectorWrite => self.sector_write(),
             Act::HexEdit => self.hex_edit(),
             Act::HexWrite => self.hex_write(),
+            Act::BamSet(t, s, used) => self.bam_set(t, s, used),
             Act::Find => self.run_find(),
             Act::FindShow(node, offset) => self.find_show(node, offset),
             Act::CompareSelect(l, r) => {
@@ -1388,6 +1389,50 @@ impl App {
             }
             Err(e) => self.status = format!("Couldn't write \"{name}\": {e}"),
         }
+    }
+
+    /// Disk Map > Edit BAM: mark one block used or free, as one Undo step.
+    /// The DOS's own blocks stay used.
+    pub(crate) fn bam_set(&mut self, t: u8, s: u8, used: bool) {
+        let before = self.pane.snapshot();
+        let Some(ed) = &mut self.pane.disk else {
+            self.status = "This disk is read-only, so its BAM can't be changed".into();
+            return;
+        };
+        let map = ed.disk.block_map();
+        let Some(b) = map.get(t, s) else {
+            self.status = format!("There's no track {t}, sector {s} on this disk");
+            return;
+        };
+        if !bam_editable(b) {
+            self.status = if b.owner == sector64::Owner::System {
+                format!("Track {t}, sector {s} is the DOS's own (header, BAM or directory); it stays used")
+            } else {
+                format!("The BAM doesn't cover track {t}")
+            };
+            return;
+        }
+        let user = match b.owner {
+            sector64::Owner::File(i) => Some(map.files[i].name.clone()),
+            _ => None,
+        };
+        if let Err(e) = ed.disk.set_allocated(t, s, used) {
+            self.status = format!("Couldn't change track {t}, sector {s}: {e}");
+            return;
+        }
+        ed.dirty = true;
+        let done = format!(
+            "Marked track {t}, sector {s} {} in the BAM",
+            if used { "used" } else { "free" }
+        );
+        self.pane.record(before, &done);
+        self.pane.refresh();
+        self.status = match user {
+            Some(name) if !used => {
+                format!("{done}; \"{name}\" still uses it, so a new file could overwrite it")
+            }
+            _ => done,
+        };
     }
 
     /// The type File > Add Files gives a file whose extension doesn't say.

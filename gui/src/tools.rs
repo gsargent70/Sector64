@@ -121,19 +121,41 @@ pub(crate) fn block_tooltip(map: &BlockMap, track: u8, sector: u8) -> String {
     lines.join("\n")
 }
 
+/// What was done in the disk map this frame.
+#[derive(Default)]
+pub(crate) struct MapClick {
+    /// The file whose block was clicked, to select it.
+    pub(crate) select: Option<usize>,
+    /// The block to open in the Sector Editor.
+    pub(crate) open: Option<(u8, u8)>,
+    /// A block to mark used (`true`) or free in the BAM.
+    pub(crate) bam: Option<(u8, u8, bool)>,
+}
+
+/// Whether a block's BAM bit can be changed from the map: not the DOS's
+/// own blocks (header, BAM, directory), and only where the BAM covers it.
+pub(crate) fn bam_editable(b: &sector64::MapBlock) -> bool {
+    b.owner != Owner::System && b.bam != BamState::Unknown
+}
+
 /// Draw the disk map: a legend, any chain faults, then a grid with a column
-/// per track and a row per sector. Returns the file whose block was clicked,
-/// and the block that was double-clicked (to open in the Sector Editor).
+/// per track and a row per sector. A click selects the file whose block it
+/// is, or with `bam_edit` marks the block used or free; a double-click
+/// opens it in the Sector Editor; a right-click offers both (BAM changes
+/// only when `writable`).
 pub(crate) fn disk_map_ui(
     ui: &mut egui::Ui,
     map: &BlockMap,
     selected: Option<usize>,
-) -> (Option<usize>, Option<(u8, u8)>) {
+    bam_edit: bool,
+    writable: bool,
+) -> MapClick {
+    let mut out = MapClick::default();
     let tracks = map.tracks.len();
     let rows = map.tracks.iter().map(Vec::len).max().unwrap_or(0);
     if tracks == 0 || rows == 0 {
         ui.label("(this disk has no blocks to map)");
-        return (None, None);
+        return out;
     }
 
     // Legend.
@@ -188,8 +210,6 @@ pub(crate) fn disk_map_ui(
         .unwrap_or(10);
     let row_every = if rows > 64 { 16 } else { 5 };
 
-    let mut clicked = None;
-    let mut opened = None;
     egui::ScrollArea::both()
         .id_salt("disk_map_scroll")
         .auto_shrink([false, true])
@@ -263,19 +283,75 @@ pub(crate) fn disk_map_ui(
                 painter.rect_stroke(r, 1.0, egui::Stroke::new(2.0, c64::BRIGHT));
             }
 
+            // The block a click would change in the BAM, and to what.
+            let toggle = |(t, s): (u8, u8)| {
+                let b = map.get(t, s)?;
+                bam_editable(b).then_some((t, s, b.bam != BamState::Allocated))
+            };
             if resp.clicked() {
-                clicked = hovered_file;
+                if bam_edit && writable {
+                    out.bam = hovered.and_then(toggle);
+                } else {
+                    out.select = hovered_file;
+                }
             }
-            if resp.double_clicked() {
-                opened = hovered;
+            if resp.double_clicked() && !bam_edit {
+                out.open = hovered;
             }
+            // The right-clicked block, kept while its menu is open.
+            let menu_id = ui.make_persistent_id("disk_map_menu_block");
+            if resp.secondary_clicked() {
+                if let Some(b) = hovered {
+                    ui.data_mut(|d| d.insert_temp(menu_id, b));
+                }
+            }
+            let menu_block: Option<(u8, u8)> = ui.data(|d| d.get_temp(menu_id));
+            resp.context_menu(|ui| {
+                let Some((t, s)) = menu_block else {
+                    ui.close_menu();
+                    return;
+                };
+                ui.label(
+                    egui::RichText::new(format!("Track {t}, sector {s}")).color(c64::TEXT_DIM),
+                );
+                let to = toggle((t, s));
+                let label = match to {
+                    Some((.., true)) => "Mark Used in BAM",
+                    _ => "Mark Free in BAM",
+                };
+                let why = if !writable {
+                    "this disk is read-only"
+                } else {
+                    "the DOS's own blocks stay used, and the BAM doesn't cover every track"
+                };
+                if ui
+                    .add_enabled(writable && to.is_some(), egui::Button::new(label))
+                    .on_disabled_hover_text(why)
+                    .clicked()
+                {
+                    out.bam = to;
+                    ui.close_menu();
+                }
+                if ui.button("Open in Sector Editor").clicked() {
+                    out.open = Some((t, s));
+                    ui.close_menu();
+                }
+            });
             if let Some((t, s)) = hovered {
-                let tip =
-                    block_tooltip(map, t, s) + "\n(double-click to open it in the Sector Editor)";
+                let how = if bam_edit && writable {
+                    match toggle((t, s)) {
+                        Some((.., true)) => "click to mark it used in the BAM",
+                        Some(_) => "click to mark it free in the BAM",
+                        None => "the DOS's own blocks stay used",
+                    }
+                } else {
+                    "double-click to open it in the Sector Editor"
+                };
+                let tip = block_tooltip(map, t, s) + &format!("\n({how})");
                 resp.on_hover_text_at_pointer(tip);
             }
         });
-    (clicked, opened)
+    out
 }
 
 /// Draw the Find window: the query and its kind, then each matching file

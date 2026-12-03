@@ -1502,13 +1502,37 @@ impl App {
                                 }
                             });
                         });
+                        let writable = self.pane.disk.is_some();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.add_enabled(
+                                writable,
+                                egui::Checkbox::new(&mut self.map_bam_edit, "Edit BAM"),
+                            )
+                            .on_hover_text(
+                                "clicking a block marks it used or free in the BAM \
+                                 (each click is one Undo step)",
+                            )
+                            .on_disabled_hover_text("this disk is read-only");
+                            if self.map_bam_edit && writable {
+                                ui.label(
+                                    egui::RichText::new(
+                                        "Click a block to mark it used or free. Freeing a \
+                                         block a file uses lets a new file overwrite it.",
+                                    )
+                                    .color(c64::TEXT_DIM),
+                                );
+                            }
+                        });
                         ui.separator();
-                        let (clicked, opened) = disk_map_ui(ui, map, sel_now);
-                        if let Some(i) = clicked {
+                        let click = disk_map_ui(ui, map, sel_now, self.map_bam_edit, writable);
+                        if let Some(i) = click.select {
                             acts.push(Act::Select(i));
                         }
-                        if let Some((t, s)) = opened {
+                        if let Some((t, s)) = click.open {
                             acts.push(Act::SectorOpen(t, s));
+                        }
+                        if let Some((t, s, used)) = click.bam {
+                            acts.push(Act::BamSet(t, s, used));
                         }
                     });
             }

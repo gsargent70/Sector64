@@ -15,6 +15,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### DISK-14: BAM editing in the Disk Map (#PR)
+
+- [ ] Tick Edit BAM on a disk of your own, mark a few amber blocks free
+      and a free block used, Save, and check the blocks-free count in VICE
+      (`LOAD"$",8`) matches the map's.
+- [ ] Try the right-click menu on a few blocks, with Edit BAM on and off:
+      it should be clear what each click will do.
+
 ### EDIT-15: hex editor for a whole file (#116)
 
 - [ ] Open a program in Tools > Hex Editor, change a few bytes (a text

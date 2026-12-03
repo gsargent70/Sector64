@@ -968,6 +968,25 @@ disks are understood: VLIR records and info blocks belong to
 their file. The map is rebuilt after every edit, undo and redo.
 Esc or Close hides it.
 
+EDITING THE BAM
+
+The BAM is the disk's record of which blocks are in use. To
+change it by hand, tick Edit BAM above the map (an editable disk:
+D64, D71, D81, D80, D82 or CMD-native D2M). Then a click on a
+block marks it used if it was free, or free if it was used, and
+the block's track count is kept in step. Each click is one step
+of Undo. Right-clicking a block does the same from a menu (Mark
+Used in BAM / Mark Free in BAM), with Open in Sector Editor, with
+or without Edit BAM ticked.
+
+Marking an amber block free gives its space back; marking a free
+block used keeps new files off it (say, for data a loader reads
+from there). The header, BAM and directory blocks always stay
+used, and tracks the BAM doesn't cover (36-40 on a D64) can't be
+changed. Freeing a block a file still uses turns it red: the
+status line warns that a new file could overwrite it. Validate /
+Repair puts the BAM back in step with the files.
+
 THE SECTOR EDITOR
 
 Choose Tools > Sector Editor (or press Ctrl+E), or double-click a

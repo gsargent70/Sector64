@@ -273,6 +273,8 @@ struct App {
     sector: sector::SectorEditor,
     /// The hex editor (EDIT-15): a whole file's bytes, while it's open.
     hex: Option<HexEditor>,
+    /// The Disk Map's clicks mark blocks used or free in the BAM.
+    map_bam_edit: bool,
     show_hex: bool,
     /// Whether the Find window is open, and its search.
     show_find: bool,
@@ -457,6 +459,8 @@ enum Act {
     HexEdit,
     /// Write the hex editor's bytes back to the file.
     HexWrite,
+    /// Mark a block used (`true`) or free in the BAM, from the Disk Map.
+    BamSet(u8, u8, bool),
     /// Find window: search the listing's files.
     Find,
     /// Mark every file the listing shows (the filter decides which).

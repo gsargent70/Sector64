@@ -1007,6 +1007,17 @@ impl Disk {
         }
     }
 
+    /// Mark one block used (`true`) or free (`false`) in the BAM, as the
+    /// Disk Map's BAM editing does (DISK-14), keeping the track's free
+    /// count in step. Nothing else changes: freeing a block a file uses
+    /// leaves the file as it is (Validate then reports it). Errors for a
+    /// block that doesn't exist or a track the BAM doesn't cover.
+    pub fn set_allocated(&mut self, track: u8, sector: u8, allocated: bool) -> Result<()> {
+        self.bam_is_allocated(track, sector)?;
+        self.bam_set(track, sector, allocated);
+        Ok(())
+    }
+
     /// The free-count byte the BAM records for a track.
     fn free_count(&self, track: u8) -> Option<u8> {
         self.bam_cell(track).map(|(count, _, _)| self.data[count])
@@ -1400,6 +1411,28 @@ mod tests {
             b[30] = 10;
         });
         img
+    }
+
+    #[test]
+    fn set_allocated_marks_one_block_and_keeps_the_count() {
+        for mut d in [
+            Disk::format("A", "01"),
+            Disk::format_d81("A", "01"),
+            Disk::format_d80("A", "01"),
+        ] {
+            let free = d.blocks_free().unwrap();
+            d.set_allocated(1, 3, true).unwrap();
+            assert_eq!(d.blocks_free().unwrap(), free - 1);
+            assert!(d.bam_is_allocated(1, 3).unwrap());
+            assert!(!d.track_miscounted(1));
+            // Again changes nothing.
+            d.set_allocated(1, 3, true).unwrap();
+            assert_eq!(d.blocks_free().unwrap(), free - 1);
+            d.set_allocated(1, 3, false).unwrap();
+            assert_eq!(d.blocks_free().unwrap(), free);
+            assert!(d.set_allocated(1, 200, true).is_err());
+            assert!(d.set_allocated(0, 0, true).is_err());
+        }
     }
 
     #[test]

@@ -3573,3 +3573,46 @@ fn the_hex_editor_refuses_a_locked_file_and_edits_a_new_archive() {
     app.apply(Act::Undo);
     assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [1, 8, 1]);
 }
+
+#[test]
+fn the_disk_map_marks_blocks_used_or_free_as_undo_steps() {
+    let mut app = app_with_disk();
+    app.add("FILE".into(), &[1, 8, 1]);
+    let blocks_free = |app: &App| app.pane.disk.as_ref().unwrap().disk.blocks_free().unwrap();
+    let before = blocks_free(&app);
+    app.apply(Act::BamSet(1, 0, true));
+    assert_eq!(app.status, "Marked track 1, sector 0 used in the BAM");
+    assert_eq!(blocks_free(&app), before - 1);
+    assert_eq!(app.pane.undo.len(), 2);
+    app.apply(Act::Undo);
+    assert_eq!(blocks_free(&app), before);
+
+    // Freeing a file's block says who still uses it.
+    let map = app.pane.disk.as_ref().unwrap().disk.block_map();
+    let (t, s) = map.chains[0][0];
+    app.apply(Act::BamSet(t, s, false));
+    assert!(
+        app.status
+            .ends_with("\"FILE\" still uses it, so a new file could overwrite it"),
+        "{}",
+        app.status
+    );
+    assert_eq!(blocks_free(&app), before + 1);
+
+    // The DOS's blocks stay used.
+    app.apply(Act::BamSet(18, 0, false));
+    assert!(app.status.contains("the DOS's own"), "{}", app.status);
+    assert_eq!(blocks_free(&app), before + 1);
+
+    // Drawn with Edit BAM on, the map says what a click does.
+    app.show_map = true;
+    app.map_bam_edit = true;
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let texts = drawn_texts(&frames(&mut app, &ctx));
+    assert!(texts.iter().any(|(t, _)| t == "Edit BAM"), "{texts:?}");
+    assert!(texts
+        .iter()
+        .any(|(t, _)| t.starts_with("Click a block to mark it used or free")));
+}
