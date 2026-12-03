@@ -13,6 +13,7 @@
 mod actions;
 mod basic_ui;
 mod dialogs;
+mod dirpng;
 mod files;
 mod frame;
 mod listing;
@@ -220,6 +221,14 @@ struct Pane {
     pic_cache: Option<PicView>,
 }
 
+/// What File > Export Directory saves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirExport {
+    Png,
+    Petscii,
+    Text,
+}
+
 #[derive(Default)]
 struct App {
     /// The open disk or archive: in dual-pane view, the focused pane, the one
@@ -362,6 +371,8 @@ enum Act {
     CancelLoading,
     /// Save the selected file(s) into the Output folder as readable text.
     ExtractText,
+    /// File > Export Directory ▸: the listing as a C64 shows it.
+    ExportDirectory(DirExport),
     /// Bring back scratched file `n` (an index into `Disk::scratched`).
     Undelete(usize),
     /// Enter or a double-click on a row: open it if it's a disk image or

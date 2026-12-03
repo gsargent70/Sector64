@@ -79,8 +79,14 @@ s64conv -d d81s --to d81 old/*.d64   # convert many
 ### `s64ls` — list disks and archives
 
 ```
-s64ls [--json] [-r] <disk, archive, zip or folder>...
+s64ls [--json | --petscii] [-r] <disk, archive, zip or folder>...
 ```
+
+With `--petscii`, a disk's directory is written to stdout as the bytes a
+C64 prints after `LOAD"$",8` and `LIST`: each line as the drive sends it
+(RVS ON before the header's name, the DOS's own padding), after its block
+count and a space, ending in RETURN. It's a PETSCII file for a PETSCII
+editor; a C64 in VICE lists exactly these bytes.
 
 Prints the directory of a disk image in the classic Commodore layout
 (the header line, each file with its block count and type, and the

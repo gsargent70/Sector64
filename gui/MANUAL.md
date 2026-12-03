@@ -544,6 +544,20 @@ GEOS users move files around in, with every record and the
 file's icon and description. Tools such as VICE's c1541
 (geoswrite) and GEOS's own Convert put a CVT back on a disk.
 
+EXPORTING THE DIRECTORY
+
+File > Export Directory ▸ saves the open disk's directory as a
+C64 lists it after LOAD"$",8 and LIST: the header in reverse,
+each file's blocks, name and type, and the blocks free.
+  - Picture (PNG)…: a picture of the C64 screen, light blue on
+    blue in the C64 font, ending with READY., ready to share. It
+    needs the C64 Pro Mono font (see "The PETSCII font" in 19).
+  - PETSCII File…: the bytes the drive sends and the C64 prints,
+    reverse-video codes included, for a PETSCII editor (or to
+    put on a disk as a SEQ).
+  - Text…: the same as plain text, graphics as {$xx}.
+On a CMD disk it's the open subdirectory's listing.
+
 
 ----------------------------------------------------------------
  8. EDITING A DISK IMAGE

@@ -363,6 +363,39 @@ impl App {
                     ) {
                         acts.push(Act::ExtractAll);
                     }
+                    // Export Directory ▸ (the listing as a C64 shows it)
+                    let has_disk = self.pane.disk.is_some();
+                    ui.add_enabled_ui(has_disk, |ui| {
+                        egui::menu::menu_custom_button(
+                            ui,
+                            icon_button(&ic.down, "Export Directory ▸"),
+                            |ui| {
+                                ui.set_min_width(200.0);
+                                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                                for (label, kind, tip) in [
+                                    (
+                                        "Picture (PNG)…",
+                                        DirExport::Png,
+                                        "the listing as a C64 screen shows it, in the C64 font",
+                                    ),
+                                    (
+                                        "PETSCII File…",
+                                        DirExport::Petscii,
+                                        "the bytes a C64 prints the listing with, for a PETSCII editor",
+                                    ),
+                                    (
+                                        "Text…",
+                                        DirExport::Text,
+                                        "the listing as plain text",
+                                    ),
+                                ] {
+                                    if menu_entry(ui, true, entry(&ic.blank, label, ""), tip, "") {
+                                        acts.push(Act::ExportDirectory(kind));
+                                    }
+                                }
+                            },
+                        );
+                    });
                     // A Mac has Quit in its application menu already.
                     if !cfg!(target_os = "macos") {
                         ui.separator();

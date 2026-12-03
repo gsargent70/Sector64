@@ -18,6 +18,10 @@ eframe = { version = "0.29", default-features = false, features = [
     "x11",
 ] }
 rfd = "0.15"
+# Already in the build through eframe: a picture of a directory in the C64
+# font (VIEW-17), drawn and saved as a PNG.
+ab_glyph = "0.2"
+png = "0.18"
 
 # Linux: the same winit eframe already uses (no new crates), named directly
 # only to select the X11 back-end when SECTOR64_X11 is set. winit 0.30 has

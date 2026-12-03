@@ -567,7 +567,7 @@ fn synopses_parse_into_options_and_subcommands() {
             .map(|o| o.name)
             .collect()
     };
-    assert_eq!(names("s64ls"), ["--json", "-r"]);
+    assert_eq!(names("s64ls"), ["--json", "--petscii", "-r"]);
     assert_eq!(names("s64find"), ["--hex", "-l", "--max", "--json", "-r"]);
     let find = options(&get("s64find").synopsis);
     assert_eq!(find[2].value, Value::Word);

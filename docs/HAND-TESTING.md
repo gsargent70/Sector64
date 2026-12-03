@@ -15,6 +15,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### VIEW-17: export the directory (#114)
+
+- [ ] File > Export Directory ▸ Picture (PNG) on a few disks, including one
+      with PETSCII directory art: it should look like the C64 screen.
+- [ ] Open the PETSCII export (or `s64ls --petscii`) in a PETSCII editor
+      or viewer you use, and print it on a C64 (as a SEQ): it should show
+      the listing as LIST does.
+
 ### CLI-11: the tools on many files at once (#112)
 
 - [ ] On Windows, in `cmd.exe` (which doesn't expand `*`), run

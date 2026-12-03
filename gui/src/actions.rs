@@ -244,6 +244,60 @@ impl App {
         }
     }
 
+    /// Save the open disk's directory, as a C64 lists it, to `path`: a
+    /// picture in the C64 font, the PETSCII bytes, or text.
+    pub(crate) fn export_directory(&mut self, kind: DirExport, path: &Path) {
+        let Some(ed) = &self.pane.disk else {
+            self.status = "Open a disk image to export its directory".into();
+            return;
+        };
+        let lines = match sector64::dirlisting::c64_listing(&ed.disk) {
+            Ok(l) => l,
+            Err(e) => {
+                self.status = format!("Can't list the directory: {e}");
+                return;
+            }
+        };
+        let bytes = match kind {
+            DirExport::Petscii => sector64::dirlisting::to_petscii(&lines),
+            DirExport::Text => {
+                // As the screen shows it, in capitals; reverse video has no
+                // text form, and anything else comes out as petscii_to_text
+                // gives it ({$xx} for graphics).
+                let mut text = String::new();
+                for l in &lines {
+                    for &b in &l.chars {
+                        match b {
+                            0x20..=0x5B | 0x5D => text.push(char::from(b)),
+                            _ => text.push_str(&sector64::petscii::petscii_to_text(&[b])),
+                        }
+                    }
+                    text.push('\n');
+                }
+                text.into_bytes()
+            }
+            DirExport::Png => {
+                let Some(font) = find_c64_font() else {
+                    self.status = "A picture needs the C64 Pro Mono font installed \
+                                   (see \"The PETSCII font\" in the manual, section 19)"
+                        .into();
+                    return;
+                };
+                match crate::dirpng::directory_png(&font, &lines, 2) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        self.status = format!("Can't draw the directory: {e}");
+                        return;
+                    }
+                }
+            }
+        };
+        match std::fs::write(path, bytes) {
+            Ok(()) => self.status = format!("Exported the directory to {}", path.display()),
+            Err(e) => self.status = format!("Export failed: {e}"),
+        }
+    }
+
     /// Stop waiting for a background load; the pane stays as it was.
     pub(crate) fn cancel_loading(&mut self) {
         if let Some(l) = self.loading.take() {
@@ -482,6 +536,26 @@ impl App {
             Act::AddBootMenu => self.add_boot_menu(),
             Act::CancelLoading => self.cancel_loading(),
             Act::ExtractText => self.extract_text(),
+            Act::ExportDirectory(kind) => {
+                let ext = match kind {
+                    DirExport::Png => "png",
+                    DirExport::Petscii => "seq",
+                    DirExport::Text => "txt",
+                };
+                let name = self
+                    .pane
+                    .disk
+                    .as_ref()
+                    .and_then(|ed| ed.disk.header().ok())
+                    .map_or_else(|| "disk".to_string(), |h| sanitize(&h.name.to_lowercase()));
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter(ext, &[ext])
+                    .set_file_name(format!("{name}-directory.{ext}"))
+                    .save_file()
+                {
+                    self.export_directory(kind, &path);
+                }
+            }
             Act::Undelete(n) => {
                 let ft = match self.undelete_type {
                     1 => FileType::Seq,

@@ -34,6 +34,7 @@ pub mod crt;
 pub mod cvt;
 pub mod directory;
 pub mod diredit;
+pub mod dirlisting;
 pub mod disasm;
 pub mod error;
 pub mod g64;

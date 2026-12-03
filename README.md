@@ -141,6 +141,11 @@ job with those failure modes designed out:
   interleave, the DOS type and directory block counts, and the signs of copy
   protection among them.
 
+- **The directory as a C64 lists it** (`dirlisting::c64_listing`,
+  `to_petscii`; `s64ls --petscii`; GUI File > Export Directory as a PNG in
+  the C64 font, PETSCII or text): byte for byte what a C64 in VICE gets
+  from `LOAD"$",8`.
+
 - **Making a disk from host files** (`build::parse_manifest`,
   `folder_manifest`, `build`, `host_file`; `s64write build`; GUI File > New >
   Disk from Folder and folder drops): a folder's files in name order, or a

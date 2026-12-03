@@ -1,13 +1,15 @@
 //! `s64ls` — list disk images and archives.
 //!
-//! Usage: `s64ls [--json] [-r] <disk, archive, zip or folder>...`
+//! Usage: `s64ls [--json | --petscii] [-r] <disk, archive, zip or folder>...`
 //!
 //! A disk lists in the classic CBM layout (header, entries, blocks free);
 //! an archive (T64, LNX, ARC, LHA, ZIP, …) lists each file with its size
 //! and type, and for a compressed one its packed size and method. A folder
 //! lists every disk image and archive in it (`-r`: in its folders too).
 //! With more than one, each listing follows a `==> path <==` line, and
-//! `--json` gives an array of listings, each with its `path`.
+//! `--json` gives an array of listings, each with its `path`. `--petscii`
+//! writes a disk's listing as the bytes a C64 prints it with (`LOAD"$",8`,
+//! then `LIST`), reverse-video codes and RETURNs included.
 
 #[macro_use]
 mod common;
@@ -20,15 +22,16 @@ use sector64::Disk;
 
 const ABOUT: &str = "list disks and archives";
 
-const USAGE: &str = "usage: s64ls [--json] [-r] <disk, archive, zip or folder>...";
+const USAGE: &str = "usage: s64ls [--json | --petscii] [-r] <disk, archive, zip or folder>...";
 
 fn main() -> ExitCode {
     common::help_and_version("s64ls", ABOUT, USAGE);
-    let (mut json, mut recursive) = (false, false);
+    let (mut json, mut recursive, mut petscii) = (false, false, false);
     let mut inputs = Vec::new();
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--json") => json = true,
+            Some("--petscii") => petscii = true,
             Some("-r" | "--recursive") => recursive = true,
             Some(a) if a.starts_with('-') && a.len() > 1 => {
                 eprintln!("s64ls: unknown option {a}\n{USAGE}");
@@ -37,7 +40,7 @@ fn main() -> ExitCode {
             _ => inputs.push(arg),
         }
     }
-    if inputs.is_empty() {
+    if inputs.is_empty() || (json && petscii) {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -52,11 +55,31 @@ fn main() -> ExitCode {
     let mut failed = false;
     let mut listings = Vec::new();
     for (i, path) in paths.iter().enumerate() {
-        if many && !json {
+        if many && !json && !petscii {
             if i > 0 {
                 outln!();
             }
             outln!("==> {} <==", path.display());
+        }
+        if petscii {
+            match common::load_any(path) {
+                Ok(common::Loaded::Disk(d)) => match sector64::dirlisting::c64_listing(&d) {
+                    Ok(lines) => common::write_stdout(&sector64::dirlisting::to_petscii(&lines)),
+                    Err(e) => {
+                        eprintln!("s64ls: {}: {e}", path.display());
+                        failed = true;
+                    }
+                },
+                Ok(common::Loaded::Archive(..)) => {
+                    eprintln!("s64ls: {}: --petscii lists disks only", path.display());
+                    failed = true;
+                }
+                Err(e) => {
+                    eprintln!("s64ls: {e}");
+                    failed = true;
+                }
+            }
+            continue;
         }
         match list(path, json) {
             Ok(Some(mut j)) => {
