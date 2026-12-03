@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### VIEW-12: text-screen dumps in the PIC preview (#PR)
+### VIEW-12: text-screen dumps in the PIC preview (#118)
 
 - [ ] Preview a few PETSCII art files from your collection that are
       plain screen dumps (1000, 2000 or 2002 bytes): they should look as
