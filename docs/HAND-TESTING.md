@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### EDIT-15: hex editor for a whole file (#PR)
+### EDIT-15: hex editor for a whole file (#116)
 
 - [ ] Open a program in Tools > Hex Editor, change a few bytes (a text
       message, say), Write, Save, and run it in VICE: the change should
