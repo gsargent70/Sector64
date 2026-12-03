@@ -6,3 +6,4 @@ complete -c s64find -l hex
 complete -c s64find -s l
 complete -c s64find -l max -x
 complete -c s64find -l json
+complete -c s64find -s r

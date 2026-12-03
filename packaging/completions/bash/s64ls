@@ -3,7 +3,7 @@
 _s64ls() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--json -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--json -r -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))

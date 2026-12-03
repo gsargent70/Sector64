@@ -3,3 +3,4 @@
 complete -c s64ls -s h -l help -d 'Show what it is for and its usage'
 complete -c s64ls -s V -l version -d 'Show its version'
 complete -c s64ls -l json
+complete -c s64ls -s r

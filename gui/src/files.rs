@@ -33,36 +33,15 @@ pub(crate) fn host_import(
     sector64::build::host_file(name, bytes, fallback)
 }
 
-/// The host file name a listed file is extracted to: its name made safe,
-/// plus `.cvt` when it comes out as a GEOS CVT (a VLIR file read whole),
-/// so other tools know what it is.
+/// The host file name a listed file is extracted to; see
+/// [`sector64::listing::host_name`].
 pub(crate) fn extract_name(name: &str, data: &[u8]) -> String {
-    let base = sanitize(name);
-    if sector64::vlir::is_cvt(data) && !base.to_ascii_lowercase().ends_with(".cvt") {
-        format!("{base}.cvt")
-    } else {
-        base
-    }
+    sector64::listing::host_name(name, data)
 }
 
 /// Replace characters unsafe in a host file name.
 pub(crate) fn sanitize(name: &str) -> String {
-    let n: String = name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || " .-_".contains(c) {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let n = n.trim();
-    if n.is_empty() {
-        "file".into()
-    } else {
-        n.to_string()
-    }
+    sector64::listing::host_safe(name)
 }
 
 pub(crate) enum Opened {

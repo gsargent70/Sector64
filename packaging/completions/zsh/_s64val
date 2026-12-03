@@ -4,6 +4,7 @@
 _arguments -s \
   '--map' \
   '--json' \
+  '-r' \
   '--health' \
   '--repair' \
   '--all' \

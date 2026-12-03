@@ -259,3 +259,100 @@ fn write_json_str(out: &mut String, s: &str) {
 pub fn hex_string(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02X}")).collect()
 }
+
+/// The inputs a tool was given, expanded (CLI-11): a folder stands for the
+/// disk images and archives in it (by their names), in name order, and with
+/// `recursive` those in its folders too; a name with `*` or `?` in its last
+/// part (as a Windows shell leaves it) stands for the files it matches.
+/// Anything else is taken as given. A folder or pattern with nothing in it
+/// is an error, named.
+#[allow(dead_code)]
+pub fn expand_inputs(
+    args: &[std::ffi::OsString],
+    recursive: bool,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    use std::path::{Path, PathBuf};
+    fn walk(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) -> Result<(), String> {
+        let mut entries: Vec<_> = std::fs::read_dir(dir)
+            .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
+            .flatten()
+            .collect();
+        entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
+        for e in entries {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            let p = e.path();
+            if p.is_dir() {
+                if recursive {
+                    walk(&p, recursive, out)?;
+                }
+            } else if sector64::listing::opens(&name) {
+                out.push(p);
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    for arg in args {
+        let p = PathBuf::from(arg);
+        let last = p.file_name().map(|n| n.to_string_lossy().into_owned());
+        if p.is_dir() {
+            let before = out.len();
+            walk(&p, recursive, &mut out)?;
+            if out.len() == before {
+                return Err(format!("{}: no disk images or archives in it", p.display()));
+            }
+        } else if let Some(pat) =
+            last.filter(|n| !p.exists() && (n.contains('*') || n.contains('?')))
+        {
+            let dir = match p.parent() {
+                Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+                _ => PathBuf::from("."),
+            };
+            let mut found: Vec<PathBuf> = std::fs::read_dir(&dir)
+                .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
+                .flatten()
+                .filter(|e| wildcard(&pat, &e.file_name().to_string_lossy()))
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .collect();
+            if found.is_empty() {
+                return Err(format!("{}: no files match", p.display()));
+            }
+            found.sort_by_key(|p| p.to_string_lossy().to_lowercase());
+            out.extend(found);
+        } else {
+            out.push(p);
+        }
+    }
+    Ok(out)
+}
+
+/// Whether `name` matches `pattern`, where `*` is any run of characters and
+/// `?` any one, letters in either case (as Windows matches).
+fn wildcard(pattern: &str, name: &str) -> bool {
+    let (p, n): (Vec<char>, Vec<char>) = (
+        pattern.to_lowercase().chars().collect(),
+        name.to_lowercase().chars().collect(),
+    );
+    let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
+    while ni < n.len() {
+        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
+            pi += 1;
+            ni += 1;
+        } else if pi < p.len() && p[pi] == '*' {
+            star = Some(pi);
+            mark = ni;
+            pi += 1;
+        } else if let Some(s) = star {
+            pi = s + 1;
+            mark += 1;
+            ni = mark;
+        } else {
+            return false;
+        }
+    }
+    p[pi..].iter().all(|&c| c == '*')
+}

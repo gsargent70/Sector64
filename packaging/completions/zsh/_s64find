@@ -6,6 +6,7 @@ _arguments -s \
   '-l' \
   '--max:value: ' \
   '--json' \
+  '-r' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
   '*:file:_files'

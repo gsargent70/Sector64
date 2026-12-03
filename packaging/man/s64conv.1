@@ -5,8 +5,11 @@ s64conv \- convert a disk or archive to another format
 .SH SYNOPSIS
 .nf
 s64conv [\-\-force] [\-\-names path|name] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+s64conv [\-\-force] [\-\-names path|name] [\-r] \-d <outdir> \-\-to <format> <input or folder>...
 .fi
 .SH DESCRIPTION
+.PP
+The second form converts many at once: each input (folders expanded) to \fB<outdir>/<its name>.<format>\fR, one \fBwrote\fR line each. An output already there is left alone unless given \fB\-\-force\fR, and two inputs with the same name don't overwrite each other.
 .PP
 Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, D2M, or a Zip\-Code set) or archive (any Sector64 reads) to a new disk or archive, whose format the output's extension picks.
 .IP \(bu 2
@@ -55,11 +58,15 @@ The exit status is \fB0\fR when every file went across, \fB1\fR when some were l
 \fBZIP files\fR: \fBs64cmp\fR, \fBs64conv\fR and \fBs64find\fR take a \fB.zip\fR wherever they take a disk or archive. A ZIP holding one disk image or archive is that file; any other ZIP is a listing of its members.
 .IP \(bu 2
 \fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
+.IP \(bu 2
+\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it, in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
 .PP
 .RS 4
 .nf
 s64ls \-\-json games.d64 | jq \-r '.files[] | select(.type == "prg") | .name'
 s64val \-\-json suspect.d64 | jq '.used_but_free | length'
+s64val \-r ~/c64                      # check every disk in a collection
+s64conv \-d d81s \-\-to d81 old/*.d64   # convert many
 .fi
 .RE
 .SH SEE ALSO

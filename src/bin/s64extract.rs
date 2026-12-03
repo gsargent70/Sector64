@@ -1,6 +1,11 @@
 //! `s64extract` — extract one file from a D64 image to stdout.
 //!
 //! Usage: `s64extract [--list[=v2|7.0|simons] | --text] <image> <name>`
+//!        `s64extract [-r] -d <outdir> <disk, archive or folder>...`
+//!
+//! The second form writes every file of each input to
+//! `<outdir>/<the input's name>/`, named as the window's Extract names them
+//! (a GEOS VLIR file as `NAME.cvt`).
 //!
 //! `<name>` is matched case-insensitively against the displayed directory
 //! name. The raw file bytes (including the two-byte PRG load address, if any)
@@ -25,7 +30,8 @@ use sector64::{BasicDialect, Disk};
 
 const ABOUT: &str = "extract one file to stdout";
 
-const USAGE: &str = "usage: s64extract [--list[=v2|7.0|simons] | --text] <image> <name>";
+const USAGE: &str = "usage: s64extract [--list[=v2|7.0|simons] | --text] <image> <name>\n       \
+                     s64extract [-r] -d <outdir> <disk, archive or folder>...";
 
 /// What to write: the raw bytes, or a BASIC listing (in a given dialect, or
 /// detected when `None`).
@@ -39,10 +45,20 @@ enum Output {
 fn main() -> ExitCode {
     common::help_and_version("s64extract", ABOUT, USAGE);
     let mut output = Output::Raw;
+    let (mut outdir, mut recursive) = (None, false);
     let mut positional = Vec::new();
-    for arg in std::env::args_os().skip(1) {
-        let opt = arg.to_str().filter(|a| a.starts_with("--"));
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
+        let opt = arg.to_str().filter(|a| a.starts_with('-') && a.len() > 1);
         match opt {
+            Some("-r" | "--recursive") => recursive = true,
+            Some("-d") => match args.next() {
+                Some(d) => outdir = Some(d),
+                None => {
+                    eprintln!("s64extract: -d needs a folder\n{USAGE}");
+                    return ExitCode::from(2);
+                }
+            },
             Some("--list") => output = Output::List(None),
             Some("--text") => output = Output::Text,
             Some(o) if o.starts_with("--list=") => {
@@ -65,6 +81,17 @@ fn main() -> ExitCode {
             }
             None => positional.push(arg),
         }
+    }
+    if outdir.is_some() || recursive {
+        let Some(outdir) = outdir else {
+            eprintln!("s64extract: -r goes with -d <outdir>\n{USAGE}");
+            return ExitCode::from(2);
+        };
+        if !matches!(output, Output::Raw) || positional.is_empty() {
+            eprintln!("{USAGE}");
+            return ExitCode::from(2);
+        }
+        return extract_all(&positional, std::path::Path::new(&outdir), recursive);
     }
     let [path, name] = &positional[..] else {
         eprintln!("{USAGE}");
@@ -160,4 +187,73 @@ fn main() -> ExitCode {
         entry.name
     );
     ExitCode::SUCCESS
+}
+
+/// `-d OUTDIR`: every file of each input (folders expanded) to
+/// `OUTDIR/<input name>/`, a name already taken there getting ` (2)`, ` (3)`
+/// and so on.
+fn extract_all(inputs: &[std::ffi::OsString], outdir: &std::path::Path, recursive: bool) -> ExitCode {
+    let paths = match common::expand_inputs(inputs, recursive) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("s64extract: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let mut trouble = false;
+    for input in &paths {
+        let files = match common::load_any(input) {
+            Ok(common::Loaded::Disk(d)) => match sector64::listing::disk_files(&d) {
+                Ok(f) => f,
+                Err(e) => {
+                    eprintln!("s64extract: {}: {e}", input.display());
+                    trouble = true;
+                    continue;
+                }
+            },
+            Ok(common::Loaded::Archive(_, _, files)) => files,
+            Err(e) => {
+                eprintln!("s64extract: {e}");
+                trouble = true;
+                continue;
+            }
+        };
+        let name = input.file_name().unwrap_or(input.as_os_str()).to_string_lossy();
+        let dir = outdir.join(sector64::listing::host_safe(&name));
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            eprintln!("s64extract: cannot make {}: {e}", dir.display());
+            return ExitCode::from(2);
+        }
+        let mut taken: Vec<String> = Vec::new();
+        let mut n = 0;
+        for f in files {
+            let data = match &f.data {
+                Ok(d) => d,
+                Err(e) => {
+                    eprintln!("s64extract: {}: \"{}\": {e}", input.display(), f.name);
+                    trouble = true;
+                    continue;
+                }
+            };
+            let base = sector64::listing::host_name(&f.name, data);
+            let mut host = base.clone();
+            let mut k = 2;
+            while taken.iter().any(|t| t.eq_ignore_ascii_case(&host)) {
+                host = format!("{base} ({k})");
+                k += 1;
+            }
+            if let Err(e) = std::fs::write(dir.join(&host), data) {
+                eprintln!("s64extract: cannot write {}: {e}", dir.join(&host).display());
+                return ExitCode::from(2);
+            }
+            taken.push(host);
+            n += 1;
+        }
+        outln!("{}: {n} file{} to {}", input.display(), if n == 1 { "" } else { "s" }, dir.display());
+    }
+    if trouble {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
 }

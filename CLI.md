@@ -56,20 +56,30 @@ what it says.
   print their results as one JSON document (indented, UTF-8) instead of
   text, for scripts. The exit status is the same as without it. Keys are
   listed with each tool; a value that isn't known is `null`.
+- **Many files at once**: `s64ls`, `s64val`, `s64find`, `s64conv -d` and
+  `s64extract -d` take several inputs, and a folder stands for the disk
+  images and archives in it, in name order (`-r` takes in its folders
+  too; names starting with a dot are left out). A name with `*` or `?` in
+  it, as a Windows shell passes it on, stands for the files it matches.
+  Each input's output follows a `==> path <==` line; with `--json` it's
+  one array, each report with its `path`. The exit status is the worst
+  any input gave.
 
 ```sh
 s64ls --json games.d64 | jq -r '.files[] | select(.type == "prg") | .name'
 s64val --json suspect.d64 | jq '.used_but_free | length'
+s64val -r ~/c64                      # check every disk in a collection
+s64conv -d d81s --to d81 old/*.d64   # convert many
 ```
 
 ---
 
 ## Disk images
 
-### `s64ls` — list a disk or archive
+### `s64ls` — list disks and archives
 
 ```
-s64ls [--json] <disk, archive or zip>
+s64ls [--json] [-r] <disk, archive, zip or folder>...
 ```
 
 Prints the directory of a disk image in the classic Commodore layout
@@ -113,7 +123,14 @@ archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
 
 ```
 s64extract [--list[=v2|7.0|simons] | --text] <image> <name>
+s64extract [-r] -d <outdir> <disk, archive or folder>...
 ```
+
+With `-d`, it writes every file of each disk or archive given (folders
+expanded) to `<outdir>/<the input's name>/`, each named as the window's
+Extract names it (unsafe characters made `_`, a GEOS VLIR file as
+`NAME.cvt`; a name already taken gets ` (2)`), and says how many each
+gave.
 
 With `--text`, a text file (a SEQ, say) is written as readable text
 instead of raw bytes, converted from PETSCII the way `petcat -text` does
@@ -147,11 +164,15 @@ s64extract --list games.d64 menu
 ### `s64val` — validate, repair and re-lay a disk
 
 ```
-s64val [--map | --json] <image>
-s64val --health [--json] <image>
-s64val --repair [--all] [--dry-run] [--json] [-o <out>] <image>
-s64val --relay [--dry-run] [-o <out>] <image>
+s64val [--map | --json] [-r] <image or folder>...
+s64val --health [--json] [-r] <image or folder>...
+s64val --repair [--all] [--dry-run] [--json] [-o <out>] [-r] <image or folder>...
+s64val --relay [--dry-run] [-o <out>] [-r] <image or folder>...
 ```
+
+Given several images (or folders), it does the same to each in turn;
+`--repair` and `--relay` then write each back in place, so `-o` takes one
+image only.
 
 Walks every file's block chain and compares it to the Block Availability
 Map, reporting cross-linked blocks and blocks that are in use but marked
@@ -355,7 +376,7 @@ With `--json`, every file is listed (the same ones too): `identical`,
 ### `s64find` — search disks and archives for text or bytes
 
 ```
-s64find [--hex] [-l] [--max N] [--json] <pattern> <disk or archive>...
+s64find [--hex] [-l] [--max N] [--json] [-r] <pattern> <disk, archive or folder>...
 ```
 
 Looks inside every file of each disk image or archive given. Text
@@ -391,7 +412,13 @@ no difference to it.
 
 ```
 s64conv [--force] [--names path|name] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 ```
+
+The second form converts many at once: each input (folders expanded) to
+`<outdir>/<its name>.<format>`, one `wrote` line each. An output already
+there is left alone unless given `--force`, and two inputs with the same
+name don't overwrite each other.
 
 Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, D2M, or a Zip-Code
 set) or archive (any Sector64 reads) to a new disk or archive, whose

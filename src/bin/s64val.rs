@@ -1,6 +1,11 @@
 //! `s64val` — validate a D64 image against its BAM.
 //!
-//! Usage: `s64val [--map] <image>`
+//! Usage: `s64val [--map] [-r] <image or folder>...`
+//!
+//! Several images (or folders of them, `-r` into their folders too) are
+//! checked one after another, each after a `==> path <==` line; with
+//! `--json`, as an array of reports, each with its `path`. The exit status
+//! is the worst any image gave.
 //!
 //! Walks every file's block chain and compares it to the Block Availability
 //! Map, reporting cross-linked blocks and blocks used but marked free. Exits
@@ -38,14 +43,52 @@ use sector64::Disk;
 const ABOUT: &str = "validate, repair and re-lay a disk";
 
 const USAGE: &str =
-    "usage: s64val [--map | --json] <image>\n       s64val --health [--json] <image>\n       s64val --repair [--all] [--dry-run] [--json] [-o out] <image>\n       s64val --relay [--dry-run] [-o out] <image>";
+    "usage: s64val [--map | --json] [-r] <image>...\n       s64val --health [--json] [-r] <image>...\n       s64val --repair [--all] [--dry-run] [--json] [-o out] [-r] <image>...\n       s64val --relay [--dry-run] [-o out] [-r] <image>...";
+
+/// What to do with each image.
+struct Opts {
+    map: bool,
+    json: bool,
+    health: bool,
+    repair: bool,
+    all: bool,
+    dry_run: bool,
+    relay: bool,
+    out: Option<std::ffi::OsString>,
+}
+
+thread_local! {
+    /// With several images and `--json`: the reports so far, each with its
+    /// path, printed as one array at the end.
+    static BATCH: std::cell::RefCell<Option<(String, Vec<common::Json>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Print a JSON report, or keep it for the batch's array.
+fn emit(mut j: common::Json) {
+    let kept = BATCH.with(|b| {
+        let mut b = b.borrow_mut();
+        let Some((path, all)) = b.as_mut() else {
+            return Some(j);
+        };
+        if let common::Json::Obj(items) = &mut j {
+            items.insert(0, ("path", common::Json::str(path.clone())));
+        }
+        all.push(j);
+        None
+    });
+    if let Some(j) = kept {
+        outln!("{}", j.render());
+    }
+}
 
 fn main() -> ExitCode {
     common::help_and_version("s64val", ABOUT, USAGE);
     let (mut map, mut json, mut health) = (false, false, false);
     let (mut repair, mut all, mut dry_run, mut relay) = (false, false, false, false);
     let mut out: Option<std::ffi::OsString> = None;
-    let mut path = None;
+    let mut inputs = Vec::new();
+    let mut recursive = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
@@ -56,6 +99,7 @@ fn main() -> ExitCode {
             Some("--relay") => relay = true,
             Some("--all") => all = true,
             Some("--dry-run") => dry_run = true,
+            Some("-r" | "--recursive") => recursive = true,
             Some("-o" | "--output") => match args.next() {
                 Some(o) => out = Some(o),
                 None => {
@@ -67,17 +111,13 @@ fn main() -> ExitCode {
                 eprintln!("s64val: unknown option {a}\n{USAGE}");
                 return ExitCode::from(2);
             }
-            _ if path.is_none() => path = Some(arg),
-            _ => {
-                eprintln!("{USAGE}");
-                return ExitCode::from(2);
-            }
+            _ => inputs.push(arg),
         }
     }
-    let Some(path) = path else {
+    if inputs.is_empty() {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
-    };
+    }
     if map && json {
         eprintln!("s64val: --map draws a picture; it has no JSON form\n{USAGE}");
         return ExitCode::from(2);
@@ -95,11 +135,69 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
-    let bytes = match std::fs::read(&path) {
+    let paths = match common::expand_inputs(&inputs, recursive) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("s64val: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let many = paths.len() > 1;
+    if many && out.is_some() {
+        eprintln!("s64val: -o writes one image; give one image with it\n{USAGE}");
+        return ExitCode::from(2);
+    }
+    let o = Opts {
+        map,
+        json,
+        health,
+        repair,
+        all,
+        dry_run,
+        relay,
+        out,
+    };
+    let mut worst = 0u8;
+    for (i, path) in paths.iter().enumerate() {
+        if many {
+            if json {
+                BATCH.with(|b| {
+                    let mut b = b.borrow_mut();
+                    let all = b.take().map(|(_, all)| all).unwrap_or_default();
+                    *b = Some((path.display().to_string(), all));
+                });
+            } else {
+                if i > 0 {
+                    outln!();
+                }
+                outln!("==> {} <==", path.display());
+            }
+        }
+        worst = worst.max(run_one(path.as_os_str(), &o));
+    }
+    if let Some((_, all)) = BATCH.with(|b| b.borrow_mut().take()) {
+        outln!("{}", common::Json::Arr(all).render());
+    }
+    ExitCode::from(worst)
+}
+
+/// Check (or repair, map, re-lay) one image; its exit status.
+fn run_one(path: &std::ffi::OsStr, o: &Opts) -> u8 {
+    let Opts {
+        map,
+        json,
+        health,
+        repair,
+        all,
+        dry_run,
+        relay,
+        ref out,
+    } = *o;
+    let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("s64val: cannot read {}: {e}", path.to_string_lossy());
-            return ExitCode::FAILURE;
+            return 1;
         }
     };
     // A G64 loads as its decoded sectors; writing those back would turn the
@@ -109,7 +207,7 @@ fn main() -> ExitCode {
         Ok(d) => d,
         Err(e) => {
             eprintln!("s64val: {e}");
-            return ExitCode::FAILURE;
+            return 1;
         }
     };
 
@@ -127,9 +225,9 @@ fn main() -> ExitCode {
                     "s64val: a G64 can't be written back as it was read; \
                      give a .d64 to write to with -o"
                 );
-                return ExitCode::from(2);
+                return 2;
             }
-            (None, false) => path.clone(),
+            (None, false) => path.to_os_string(),
         };
         if relay {
             return run_relay(&disk, dry_run, &target);
@@ -142,7 +240,7 @@ fn main() -> ExitCode {
         Err(e) => {
             // A structural fault (bad link, cycle) stops the walk.
             eprintln!("s64val: structural error: {e}");
-            return ExitCode::FAILURE;
+            return 1;
         }
     };
 
@@ -164,11 +262,11 @@ fn main() -> ExitCode {
             ("cross_linked", blocks(&report.cross_linked)),
             ("used_but_free", blocks(&report.used_but_free)),
         ]);
-        outln!("{}", out.render());
+        emit(out);
         return if report.is_clean() {
-            ExitCode::SUCCESS
+            0
         } else {
-            ExitCode::FAILURE
+            1
         };
     }
 
@@ -186,19 +284,19 @@ fn main() -> ExitCode {
 
     if report.is_clean() {
         outln!("OK: no inconsistencies found.");
-        ExitCode::SUCCESS
+        0
     } else {
         outln!(
             "FAIL: {} cross-linked, {} used-but-free.",
             report.cross_linked.len(),
             report.used_but_free.len()
         );
-        ExitCode::FAILURE
+        1
     }
 }
 
 /// `--health`: the health report, as text or JSON.
-fn print_health(disk: &Disk, json: bool) -> ExitCode {
+fn print_health(disk: &Disk, json: bool) -> u8 {
     use sector64::health::Level;
     let report = disk.health();
     let level = |l: Level| match l {
@@ -226,7 +324,7 @@ fn print_health(disk: &Disk, json: bool) -> ExitCode {
             ("checks", Json::Arr(checks)),
             ("copy_protection", strs(&report.protection)),
         ]);
-        outln!("{}", out.render());
+        emit(out);
     } else {
         if let Ok(h) = disk.header() {
             outln!("\"{}\" {}", h.name, h.id);
@@ -234,14 +332,14 @@ fn print_health(disk: &Disk, json: bool) -> ExitCode {
         outln!("{}", report.to_text().trim_end());
     }
     if report.worst() == Level::Warning {
-        ExitCode::FAILURE
+        1
     } else {
-        ExitCode::SUCCESS
+        0
     }
 }
 
 /// `--map`: the header line, then the text map and its legend.
-fn print_map(disk: &Disk) -> ExitCode {
+fn print_map(disk: &Disk) -> u8 {
     match disk.header() {
         Ok(h) => outln!("0 \"{}\" {} {}", h.name, h.id, h.dos_type),
         Err(e) => outln!("(header unreadable: {e})"),
@@ -250,9 +348,9 @@ fn print_map(disk: &Disk) -> ExitCode {
     outln!("{}", map.to_text().trim_end());
     let (.., conflict) = map.counts();
     if conflict == 0 && map.problems.is_empty() {
-        ExitCode::SUCCESS
+        0
     } else {
-        ExitCode::FAILURE
+        1
     }
 }
 
@@ -266,7 +364,7 @@ fn run_repair(
     dry_run: bool,
     json: bool,
     target: &std::ffi::OsStr,
-) -> ExitCode {
+) -> u8 {
     // Every fix offered, whether it was on by default (the safe ones), and
     // whether it was applied; and the notes.
     let mut fixes: Vec<(String, bool, bool)> = Vec::new();
@@ -289,7 +387,7 @@ fn run_repair(
                 Ok(n) => applied += n,
                 Err(e) => {
                     eprintln!("s64val: repair failed, nothing written: {e}");
-                    return ExitCode::FAILURE;
+                    return 1;
                 }
             }
         }
@@ -308,7 +406,7 @@ fn run_repair(
     if written {
         if let Err(e) = std::fs::write(target, disk.as_bytes()) {
             eprintln!("s64val: cannot write {}: {e}", target.to_string_lossy());
-            return ExitCode::FAILURE;
+            return 1;
         }
     }
     let left = disk.repair_plan();
@@ -343,7 +441,7 @@ fn run_repair(
             ),
             ("clean", Json::Bool(clean)),
         ]);
-        outln!("{}", out.render());
+        emit(out);
     } else {
         if fixes.is_empty() {
             outln!("Nothing to fix.");
@@ -374,21 +472,21 @@ fn run_repair(
         }
     }
     if clean {
-        ExitCode::SUCCESS
+        0
     } else {
-        ExitCode::FAILURE
+        1
     }
 }
 
 /// `--relay`: write every file again, laid out as the drive lays out a new
 /// file, and write the image to `target` (unless it's a dry run or nothing
 /// moves).
-fn run_relay(disk: &Disk, dry_run: bool, target: &std::ffi::OsStr) -> ExitCode {
+fn run_relay(disk: &Disk, dry_run: bool, target: &std::ffi::OsStr) -> u8 {
     let relaid = match disk.relaid() {
         Ok(r) => r,
         Err(e) => {
             eprintln!("s64val: {e}");
-            return ExitCode::FAILURE;
+            return 1;
         }
     };
     for name in &relaid.kept {
@@ -396,7 +494,7 @@ fn run_relay(disk: &Disk, dry_run: bool, target: &std::ffi::OsStr) -> ExitCode {
     }
     if relaid.moved.is_empty() {
         outln!("Every file is already laid out as the drive lays it out; nothing to do.");
-        return ExitCode::SUCCESS;
+        return 0;
     }
     let n = relaid.moved.len();
     let verb = if dry_run { "would move" } else { "moved" };
@@ -406,12 +504,12 @@ fn run_relay(disk: &Disk, dry_run: bool, target: &std::ffi::OsStr) -> ExitCode {
     }
     if dry_run {
         outln!("Dry run: nothing written.");
-        return ExitCode::SUCCESS;
+        return 0;
     }
     if let Err(e) = std::fs::write(target, relaid.disk.as_bytes()) {
         eprintln!("s64val: cannot write {}: {e}", target.to_string_lossy());
-        return ExitCode::FAILURE;
+        return 1;
     }
     outln!("Wrote {}.", target.to_string_lossy());
-    ExitCode::SUCCESS
+    0
 }

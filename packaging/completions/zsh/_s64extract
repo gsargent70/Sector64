@@ -4,6 +4,8 @@
 _arguments -s \
   '--list=-::value:(v2 7.0 simons)' \
   '--text' \
+  '-r' \
+  '-d' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
   '*:file:_files'

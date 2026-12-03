@@ -53,6 +53,39 @@ pub fn disk_files(disk: &Disk) -> Result<Vec<ListedFile>> {
         .collect())
 }
 
+/// The host file name a listed file is extracted to: its name made safe
+/// ([`host_safe`]), plus `.cvt` when it comes out as a GEOS CVT (a VLIR
+/// file read whole), so other tools know what it is.
+pub fn host_name(name: &str, data: &[u8]) -> String {
+    let base = host_safe(name);
+    if crate::vlir::is_cvt(data) && !base.to_ascii_lowercase().ends_with(".cvt") {
+        format!("{base}.cvt")
+    } else {
+        base
+    }
+}
+
+/// `name` with every character but letters, digits, space, `.`, `-` and
+/// `_` made `_`, trimmed; `file` if nothing is left.
+pub fn host_safe(name: &str) -> String {
+    let n: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || " .-_".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let n = n.trim();
+    if n.is_empty() {
+        "file".into()
+    } else {
+        n.to_string()
+    }
+}
+
 /// Read an archive, choosing the format by the file extension (any case, no
 /// dot). Returns `None` when the extension isn't one of an archive's.
 pub fn read_archive(ext: &str, bytes: &[u8]) -> Option<Result<Archive>> {

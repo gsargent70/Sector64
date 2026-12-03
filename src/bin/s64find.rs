@@ -1,7 +1,7 @@
 //! `s64find` — search the files of disks and archives for text or bytes.
 //!
 //! ```text
-//! s64find [--hex] [-l] [--max N] <pattern> <disk or archive>...
+//! s64find [--hex] [-l] [--max N] [--json] [-r] <pattern> <disk, archive or folder>...
 //! ```
 //!
 //! Text matches the way a C64 shows it: letters in either case, whichever
@@ -9,7 +9,8 @@
 //! listed too. `--hex` takes bytes such as `A9 00 8D`, with `??` for any
 //! byte. Each file with a match gets a line with its offsets (and, on a
 //! disk, the track and sector of the first); `-l` prints only the names,
-//! and `--json` prints the matches as JSON instead.
+//! and `--json` prints the matches as JSON instead. A folder stands for the
+//! disks and archives in it (`-r`: in its folders too).
 //!
 //! Exit status, like `grep`: 0 when something matched, 1 when nothing did,
 //! 2 on an error.
@@ -25,7 +26,8 @@ use sector64::search::{block_of_offset, Pattern};
 
 const ABOUT: &str = "search disks and archives for text or bytes";
 
-const USAGE: &str = "usage: s64find [--hex] [-l] [--max N] [--json] <pattern> <disk or archive>...";
+const USAGE: &str =
+    "usage: s64find [--hex] [-l] [--max N] [--json] [-r] <pattern> <disk, archive or folder>...";
 
 const TROUBLE: u8 = 2;
 
@@ -48,12 +50,14 @@ struct Hit {
 fn main() -> ExitCode {
     common::help_and_version("s64find", ABOUT, USAGE);
     let (mut hex, mut names_only, mut json, mut max) = (false, false, false, 8usize);
+    let mut recursive = false;
     let mut positional = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--hex") => hex = true,
             Some("-l") => names_only = true,
+            Some("-r" | "--recursive") if positional.is_empty() => recursive = true,
             Some("--json") => json = true,
             Some("--max") => match args.next().and_then(|n| n.to_str()?.parse().ok()) {
                 Some(n) if n > 0 => max = n,
@@ -89,8 +93,15 @@ fn main() -> ExitCode {
             return ExitCode::from(TROUBLE);
         }
     };
+    let inputs = match common::expand_inputs(inputs, recursive) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("s64find: {e}");
+            return ExitCode::from(TROUBLE);
+        }
+    };
     let (mut hits, mut trouble) = (Vec::new(), false);
-    for input in inputs {
+    for input in &inputs {
         let path = Path::new(input);
         match common::load_any(path) {
             Ok(loaded) => hits.extend(search(&pattern, hex, max, path, loaded)),

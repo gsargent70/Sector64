@@ -1,72 +1,108 @@
-//! `s64ls` — list a disk image or archive.
+//! `s64ls` — list disk images and archives.
 //!
-//! Usage: `s64ls [--json] <disk, archive or zip>`
+//! Usage: `s64ls [--json] [-r] <disk, archive, zip or folder>...`
 //!
 //! A disk lists in the classic CBM layout (header, entries, blocks free);
 //! an archive (T64, LNX, ARC, LHA, ZIP, …) lists each file with its size
-//! and type, and for a compressed one its packed size and method.
+//! and type, and for a compressed one its packed size and method. A folder
+//! lists every disk image and archive in it (`-r`: in its folders too).
+//! With more than one, each listing follows a `==> path <==` line, and
+//! `--json` gives an array of listings, each with its `path`.
 
 #[macro_use]
 mod common;
 
+use std::path::Path;
 use std::process::ExitCode;
 
+use common::Json;
 use sector64::Disk;
 
-const ABOUT: &str = "list a disk or archive";
+const ABOUT: &str = "list disks and archives";
 
-const USAGE: &str = "usage: s64ls [--json] <disk, archive or zip>";
+const USAGE: &str = "usage: s64ls [--json] [-r] <disk, archive, zip or folder>...";
 
 fn main() -> ExitCode {
     common::help_and_version("s64ls", ABOUT, USAGE);
-    let mut json = false;
-    let mut path = None;
+    let (mut json, mut recursive) = (false, false);
+    let mut inputs = Vec::new();
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--json") => json = true,
-            Some(a) if a.starts_with("--") => {
+            Some("-r" | "--recursive") => recursive = true,
+            Some(a) if a.starts_with('-') && a.len() > 1 => {
                 eprintln!("s64ls: unknown option {a}\n{USAGE}");
                 return ExitCode::from(2);
             }
-            _ if path.is_none() => path = Some(arg),
-            _ => {
-                eprintln!("{USAGE}");
-                return ExitCode::from(2);
+            _ => inputs.push(arg),
+        }
+    }
+    if inputs.is_empty() {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    }
+    let paths = match common::expand_inputs(&inputs, recursive) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("s64ls: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let many = paths.len() > 1;
+    let mut failed = false;
+    let mut listings = Vec::new();
+    for (i, path) in paths.iter().enumerate() {
+        if many && !json {
+            if i > 0 {
+                outln!();
+            }
+            outln!("==> {} <==", path.display());
+        }
+        match list(path, json) {
+            Ok(Some(mut j)) => {
+                if many {
+                    if let Json::Obj(items) = &mut j {
+                        items.insert(0, ("path", Json::str(path.display().to_string())));
+                    }
+                    listings.push(j);
+                } else {
+                    outln!("{}", j.render());
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                eprintln!("s64ls: {e}");
+                failed = true;
             }
         }
     }
-    let Some(path) = path else {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
-    };
-
-    let disk = match common::load_any(std::path::Path::new(&path)) {
-        Ok(common::Loaded::Disk(d)) => d,
-        Ok(common::Loaded::Archive(name, label, files)) => {
-            if json {
-                outln!("{}", archive_json(&name, label, &files).render());
-            } else {
-                print_archive(&name, label, &files);
-            }
-            return ExitCode::SUCCESS;
-        }
-        Err(e) => {
-            eprintln!("s64ls: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    let listed = if json {
-        print_json(&disk)
+    if many && json {
+        outln!("{}", Json::Arr(listings).render());
+    }
+    if failed {
+        ExitCode::FAILURE
     } else {
-        print_listing(&disk)
-    };
-    match listed {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("s64ls: {e}");
-            ExitCode::FAILURE
+        ExitCode::SUCCESS
+    }
+}
+
+/// List one disk or archive: printed, or (`json`) returned.
+fn list(path: &Path, json: bool) -> Result<Option<Json>, String> {
+    let disk = match common::load_any(path)? {
+        common::Loaded::Disk(d) => d,
+        common::Loaded::Archive(name, label, files) => {
+            if json {
+                return Ok(Some(archive_json(&name, label, &files)));
+            }
+            print_archive(&name, label, &files);
+            return Ok(None);
         }
+    };
+    let shown = |e: sector64::Error| format!("{}: {e}", path.display());
+    if json {
+        disk_json(&disk).map(Some).map_err(shown)
+    } else {
+        print_listing(&disk).map(|()| None).map_err(shown)
     }
 }
 
@@ -97,8 +133,8 @@ fn print_listing(disk: &Disk) -> sector64::Result<()> {
 /// The listing as JSON: the header, blocks free (`null` where a format
 /// doesn't keep the count), and each entry with its raw name bytes, its
 /// start block and its size in bytes (`null` if it can't be read).
-fn print_json(disk: &Disk) -> sector64::Result<()> {
-    use common::{hex_string, Json};
+fn disk_json(disk: &Disk) -> sector64::Result<Json> {
+    use common::hex_string;
     let header = disk.header()?;
     let files = disk
         .tree()?
@@ -137,8 +173,7 @@ fn print_json(disk: &Disk) -> sector64::Result<()> {
         ("blocks_free", free),
         ("files", Json::Arr(files)),
     ]);
-    outln!("{}", out.render());
-    Ok(())
+    Ok(out)
 }
 
 /// An archive's listing: its name and kind, then each file's size, name
@@ -168,8 +203,7 @@ fn print_archive(name: &str, label: &str, files: &[sector64::listing::ListedFile
 /// `index`, `name`, `type` (empty where the format keeps none), `size`
 /// (`null` if it can't be read), `packed` (`{size, method}` or `null`) and
 /// `error` (why it can't be read, or `null`).
-fn archive_json(name: &str, label: &str, files: &[sector64::listing::ListedFile]) -> common::Json {
-    use common::Json;
+fn archive_json(name: &str, label: &str, files: &[sector64::listing::ListedFile]) -> Json {
     let files = files
         .iter()
         .enumerate()

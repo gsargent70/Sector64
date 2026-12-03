@@ -87,11 +87,15 @@ s64write build     game.d64 disk.txt
 \fBZIP files\fR: \fBs64cmp\fR, \fBs64conv\fR and \fBs64find\fR take a \fB.zip\fR wherever they take a disk or archive. A ZIP holding one disk image or archive is that file; any other ZIP is a listing of its members.
 .IP \(bu 2
 \fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
+.IP \(bu 2
+\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it, in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
 .PP
 .RS 4
 .nf
 s64ls \-\-json games.d64 | jq \-r '.files[] | select(.type == "prg") | .name'
 s64val \-\-json suspect.d64 | jq '.used_but_free | length'
+s64val \-r ~/c64                      # check every disk in a collection
+s64conv \-d d81s \-\-to d81 old/*.d64   # convert many
 .fi
 .RE
 .SH SEE ALSO

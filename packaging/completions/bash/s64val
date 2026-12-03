@@ -10,7 +10,7 @@ _s64val() {
             ;;
     esac
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--map --json --health --repair --all --dry-run -o --relay -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--map --json -r --health --repair --all --dry-run -o --relay -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))

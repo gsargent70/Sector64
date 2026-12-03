@@ -15,6 +15,14 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### CLI-11: the tools on many files at once (#112)
+
+- [ ] On Windows, in `cmd.exe` (which doesn't expand `*`), run
+      `s64ls games\*.d64` and `s64conv -d out --to d81 games\*.d64`: each
+      file should be listed and converted.
+- [ ] Run `s64val -r` over your whole collection and see that the report
+      is readable and the exit status right (1 if any disk has a problem).
+
 ### EDIT-20: make a disk from a folder or a manifest (#111)
 
 - [ ] Drop a folder of your own files on the window (on X11), and try

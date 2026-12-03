@@ -4,6 +4,7 @@ complete -c s64val -s h -l help -d 'Show what it is for and its usage'
 complete -c s64val -s V -l version -d 'Show its version'
 complete -c s64val -l map
 complete -c s64val -l json
+complete -c s64val -s r
 complete -c s64val -l health
 complete -c s64val -l repair
 complete -c s64val -l all
