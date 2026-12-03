@@ -207,14 +207,18 @@ Checking and inspecting a disk's structure.
 
 ## Suggested order (a design choice; the user decides)
 
-1. _(Done in v1.0.19)_ **Correctness first:** EDIT-18 and DISK-11 (new files and re-laid disks with the drive's own interleave, so they load at a real drive's speed), then FMT-14 (CMD subdirectories, which repair can't see today).
-2. _(Done in v1.0.19)_ **Finish REL and GEOS** (all small, following EDIT-08): EDIT-16 (add `.cvt` and `.R00`), FMT-20 (GEOS disk to GEOS disk), EDIT-17 (REL and GEOS into archives), DISK-12 (duplicated sectors and extra G64 tracks in the health report).
-3. **Real drives:** TOOL-03 (launch OpenCBM's tools), after group 1 so the disks it writes load well. Writing a real disk needs an XUM1541/ZoomFloppy and a drive to test with.
-4. **Inspecting and comparing:** VIEW-13 (hex diff in Compare), then EDIT-15 (whole-file hex editor, reusing that hex view), VIEW-12 (PETSCII screen dumps).
-5. **Larger features:** EDIT-09 (BASIC renumber and find/replace), VIEW-08 (geoPaint pictures, for the gallery too), DISK-07 (repair broken REL and GEOS files).
-6. **Platform and polish:** APP-08 (window fits its content) any time; APP-10 (open from Finder); APP-11 (signing, once there's an Apple Developer account); APP-12 (Mac GUI tests in CI); TOOL-02 when winit can drag out.
+1. **For people making C64 software** (all small): EDIT-20 (make a disk from a folder, or `s64write build` from a manifest), CLI-11 (the tools on folders and globs), VIEW-18 (each file's load time on a 1541, showing what v1.0.19's layout fixed), VIEW-17 (export the directory as a PNG or PETSCII text).
+2. **Finish what's started** (follow-ups to v1.0.19): EDIT-19 (REL members of an LNX onto a disk in the GUI), FMT-21 (browse into CMD subdirectories in the pane), FMT-22 (copy and convert subdirectories), DISK-13 (re-lay CMD native disks).
+3. **Inspecting and comparing:** VIEW-13 (hex diff in Compare), then EDIT-15 (whole-file hex editor, reusing that hex view), DISK-14 (BAM editor in the Disk Map), VIEW-12 (PETSCII screen dumps).
+4. **For collectors and preservation:** FMT-23 (NIB/NBZ, with the G64 health checks), DISK-15 (collection catalog: duplicates and search across many images), DISK-16 (match images against a DAT file), FMT-26 (40- and 42-track D64s).
+5. **More ways out:** FMT-24 (write a G64), FMT-27 (write a TAP), FMT-29 (PRG to cartridge), FMT-25 (D1M/D4M and CMD hard-drive images), TOOL-05 (reuse a running VICE), TOOL-06 (export for SD2IEC, Pi1541 and Kung Fu Flash).
+6. **Previews:** VIEW-14 (BASIC 3.5, 4.0 and VIC-20), VIEW-15 (FLI and other picture formats), VIEW-08 (geoPaint), VIEW-16 (disassembler labels and source export).
+7. **Larger features:** EDIT-09 (BASIC renumber and find/replace), DISK-07 (repair broken REL and GEOS files), CLI-10 (`s64sh` shell), EDIT-21 (unpack crunched programs in a 6502 emulator), FMT-28 (turbo tape loaders).
+8. **Platform, reach and polish:** APP-22 (text size, themes, remembered layout), APP-25 (tabs), APP-08 (window fits its content), APP-23 (browser build for the itch page), APP-24 (Flatpak and AppImage; AUR once the account exists), CLI-12 (the core on crates.io); for macOS APP-10 (open from Finder), APP-11 (signing, once there's an Apple Developer account), APP-12 (Mac GUI tests in CI); TOOL-02 when winit can drag out.
 
-Releases: groups 1 and 2 were v1.0.19; group 3 with group 4 as v1.0.20, then the rest.
+Not in the order until the hardware is here: TOOL-03 (OpenCBM; needs the ZoomFloppy and a real drive working) and TOOL-04 (needs a 1541 Ultimate or Ultimate 64). FMT-24 in group 5 is ready for TOOL-03 when it comes back.
+
+Releases: groups 1 and 2 as v1.0.20, group 3 as v1.0.21, group 4 as v1.0.22, then a release every group or two.
 
 ## Done by release
 
