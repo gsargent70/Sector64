@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### DISK-14: BAM editing in the Disk Map (#PR)
+### DISK-14: BAM editing in the Disk Map (#117)
 
 - [ ] Tick Edit BAM on a disk of your own, mark a few amber blocks free
       and a free block used, Save, and check the blocks-free count in VICE
