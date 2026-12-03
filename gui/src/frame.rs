@@ -629,7 +629,7 @@ impl App {
                         is_disk,
                         entry(&ic.blank, "Re-lay Disk", ""),
                         "write every file again, laid out as the drive lays out a new \
-                         one: together, and quick to load",
+                         one: each file's blocks together, with the drive's spacing",
                         "open a disk image to re-lay it",
                     ) {
                         acts.push(Act::Relay);

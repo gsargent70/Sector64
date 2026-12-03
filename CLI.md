@@ -274,7 +274,8 @@ With `--relay`, it writes every file again, in directory order, laid out
 as the drive lays out a new file, as the window's Tools > Re-lay Disk
 does. Files scattered by years of saving and scratching end up together
 near the directory, and files another tool wrote one block after another
-(which a real drive loads slowly) get the drive's own spacing. Only the
+get the drive's own spacing, as the drive would have written them (a
+stock 1541 loads them about as fast either way; fast loaders notice). Only the
 files and the directory move: the header, blocks no file has (a loader
 or copy protection may use them), tracks 36-40 and the error table stay
 as they were, and so do files on the directory track, where a drive

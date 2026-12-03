@@ -1,12 +1,16 @@
 //! Where new blocks go: laid out as a Commodore drive lays them out, so a
-//! file Sector64 writes loads at the drive's own speed.
+//! disk Sector64 writes is the disk the drive itself would have written.
 //!
-//! A drive reads a block, then needs time to deal with it before it can
-//! read the next one. If the next block of a file sat right after it on the
-//! track, the drive would have to wait a whole turn of the disk for it. So
-//! DOS leaves a gap, the **interleave**: 10 sectors on a 1541, 6 on a 1571
-//! and an 8050, 5 on an 8250, and none (1) on a 1581 or a CMD native
-//! partition, which read a whole track at once.
+//! DOS leaves a gap between one block of a file and the next on a track,
+//! the **interleave**: 10 sectors on a 1541, 6 on a 1571 and an 8050, 5 on
+//! an 8250, and none (1) on a 1581 or a CMD native partition, which read a
+//! whole track at once. How much it matters depends on the loader. With
+//! the stock KERNAL a C64 takes about three turns of the disk to receive
+//! each block, so the drive keeps up whatever the layout: measured in VICE
+//! with true drive emulation, a 40-block file loads within a few percent of
+//! the same time at any interleave from 1 to 20 (about 0.62 s a block on a
+//! PAL C64). Fast loaders and copiers, which move blocks much quicker,
+//! are the ones a layout suits or doesn't.
 //!
 //! - A file's **first block** goes on the track nearest the directory that
 //!   has room (the lower one first, when two are as near), in its first

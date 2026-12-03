@@ -69,10 +69,11 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ### EDIT-18: new files laid out as the drive lays them out (#97)
 
-- [ ] On a real 1541 (or VICE with true drive emulation and no fast
-      loader), load a big program that Sector64 copied onto a fresh disk,
-      and the same program saved by the C64 itself. They should take about
-      as long. A copy made with v1.0.18 or earlier loads noticeably slower.
+- [ ] With a fast loader you use on a real 1541 (JiffyDOS, an Action
+      Replay or similar), load a big program that Sector64 copied onto a
+      fresh disk, and the same program saved by the C64 itself: they should
+      take about as long. (With the stock KERNAL any layout loads at about
+      the same speed, as measured in VICE; fast loaders are where it shows.)
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 

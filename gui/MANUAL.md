@@ -862,10 +862,13 @@ RE-LAYING A DISK
 Tools > Re-lay Disk writes every file on the disk again, in
 directory order, laid out as the drive lays out a new file. Years
 of saving and scratching leave a file's blocks scattered over the
-disk, and some tools write a file's blocks one after another,
-which a real drive loads slowly. Afterwards each file sits
-together near the directory, its blocks the drive's own distance
-apart (10 sectors on a 1541), and loads as fast as it can.
+disk, and some tools write a file's blocks one after another.
+Afterwards each file sits together near the directory, its blocks
+the drive's own distance apart (10 sectors on a 1541), as the
+drive itself would have written them. On a stock 1541 this
+hardly changes how long a file takes to load: the C64's slow
+transfer of each block sets that, about 0.6 seconds a block. It
+matters more to fast loaders and copiers.
 
 Only the files and the directory move. The disk's name and ID,
 blocks no file has (a loader or copy protection may keep data

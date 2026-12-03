@@ -1,8 +1,9 @@
 //! Re-laying a disk: every file written again, in directory order, laid out
 //! as the drive lays out a new file (see [`crate::alloc`]). It undoes years
-//! of saving and scratching that leave a file's blocks scattered, and it
-//! fixes files another tool wrote one block after another, which a real
-//! drive loads slowly.
+//! of saving and scratching that leave a file's blocks scattered, and gives
+//! files another tool wrote one block after another the drive's own
+//! spacing, so the disk is as the drive itself would have written it. (A
+//! stock 1541 loads them about as fast either way; see [`crate::alloc`].)
 //!
 //! Only the files move. Everything else stays exactly where it is: the
 //! header, the BAM's other bytes, a GEOS disk's border block, blocks marked
@@ -37,7 +38,7 @@ pub struct Relaid {
     /// The directory entries written again, separators included.
     pub entries: usize,
     /// Files whose blocks weren't already laid out as the drive lays them
-    /// out, so they load faster now.
+    /// out.
     pub moved: Vec<String>,
     /// Files left where they are, with blocks on the directory track.
     pub kept: Vec<String>,

@@ -150,8 +150,10 @@ job with those failure modes designed out:
 
 - **Re-laying a disk** (`Disk::relaid`, `s64val --relay`, GUI Tools > Re-lay
   Disk): every file written again in directory order, laid out as the drive
-  lays out a new file, so scattered files end up together and slow-loading
-  ones get the drive's interleave. Only files and the directory move; the
+  lays out a new file, so scattered files end up together and ones another
+  tool wrote block after block get the drive's interleave. (On a stock
+  1541 that hardly changes load times, which the KERNAL's slow transfer
+  sets; it matters to fast loaders.) Only files and the directory move; the
   header, blocks no file has, tracks 36-40, the error table and files hidden
   on the directory track stay put. A CMD native disk is re-laid with its
   subdirectories, each made again with its files in it. A
