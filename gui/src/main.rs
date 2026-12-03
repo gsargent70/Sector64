@@ -61,6 +61,9 @@ struct Node {
     /// name has PETSCII graphics, shown with the C64 font's glyphs. Filter,
     /// rename and matching use `name`.
     shown: Option<String>,
+    /// A REL file's record length, where the listing knows it (a disk, an
+    /// LNX, an R00); 0 otherwise.
+    record_len: u8,
 }
 
 /// An open, editable disk and where it came from.
@@ -531,6 +534,7 @@ impl Pane {
                     blocks: 0,
                     data: Ok(f.data.clone()),
                     shown: None,
+                    record_len: f.record_len,
                 })
                 .collect();
         }

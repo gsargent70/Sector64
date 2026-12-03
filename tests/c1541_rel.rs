@@ -234,3 +234,45 @@ fn an_r00_imported_by_s64write_reads_in_c1541() {
         );
     }
 }
+
+/// A REL member of an LNX (EDIT-19), converted onto each kind of disk by
+/// `s64conv`, reads in `c1541` record for record, and its validate changes
+/// nothing.
+#[test]
+fn a_rel_member_of_an_lnx_converts_onto_every_kind_of_disk() {
+    if !c1541_available() {
+        eprintln!("skipping: c1541 not found");
+        return;
+    }
+    let dir = tmp("c1541_rel_from_lnx");
+    let records = pseudo_bytes(19, 48 * 300);
+    let lnx = sector64::write_lnx(&[sector64::ImportFile {
+        name: "LEDGER".into(),
+        file_type: FileType::Rel,
+        data: records.clone(),
+        record_len: 48,
+    }]);
+    let src = dir.join("ledger.lnx");
+    fs::write(&src, lnx).unwrap();
+    for kind in KINDS {
+        let img = dir.join(format!("ledger.{kind}"));
+        let out = Command::new(env!("CARGO_BIN_EXE_s64conv"))
+            .args([&src, &img])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{kind}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let read = c1541_read_rel(&img, "ledger", &dir.join(format!("{kind}.out")));
+        assert_eq!(read, records, "{kind}");
+        let before = fs::read(&img).unwrap();
+        c1541(&[img.as_os_str(), "-validate".as_ref()]);
+        assert_eq!(
+            fs::read(&img).unwrap(),
+            before,
+            "{kind}: validate changed it"
+        );
+    }
+}

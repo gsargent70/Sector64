@@ -215,7 +215,8 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
 
 /// Convert an archive's (or any listing's) files. A disk target is named
 /// `title` (cut to 16 characters) with ID `01`. Files whose format records
-/// no type (LHA, Wraptor) become PRG files.
+/// no type (LHA, Wraptor) become PRG files. A REL file comes along where its
+/// record length is known (from an LNX or R00), onto a disk or into an LNX.
 pub fn convert_files(title: &str, files: &[ListedFile], to: Target) -> Converted {
     let mut skipped = Vec::new();
     let mut members = Vec::new();
@@ -225,8 +226,18 @@ pub fn convert_files(title: &str, files: &[ListedFile], to: Target) -> Converted
             "usr" => FileType::Usr,
             "del" => FileType::Del,
             "rel" => {
-                skipped.push((f.name.clone(), "REL files can't be converted yet".into()));
-                continue;
+                let why = if f.record_len == 0 {
+                    "a REL file whose record length isn't known"
+                } else if !to.is_disk() && to != Target::Lnx {
+                    "a REL file goes into an LNX only, which keeps its record length"
+                } else {
+                    ""
+                };
+                if !why.is_empty() {
+                    skipped.push((f.name.clone(), why.into()));
+                    continue;
+                }
+                FileType::Rel
             }
             _ => FileType::Prg,
         };
@@ -235,7 +246,11 @@ pub fn convert_files(title: &str, files: &[ListedFile], to: Target) -> Converted
                 name: f.name.clone(),
                 file_type,
                 data: data.clone(),
-                record_len: 0,
+                record_len: if file_type == FileType::Rel {
+                    f.record_len
+                } else {
+                    0
+                },
             }),
             Err(e) => skipped.push((f.name.clone(), e.to_string())),
         }
@@ -247,7 +262,12 @@ pub fn convert_files(title: &str, files: &[ListedFile], to: Target) -> Converted
     let mut disk = to.blank(&name, "01");
     let mut copied = Vec::new();
     for f in members {
-        match disk.write_file(&f.name, f.file_type, &f.data) {
+        let written = if f.file_type == FileType::Rel {
+            disk.write_rel(&f.name, f.record_len, &f.data)
+        } else {
+            disk.write_file(&f.name, f.file_type, &f.data)
+        };
+        match written {
             Ok(()) => copied.push(f.name),
             Err(e) => skipped.push((f.name, e.to_string())),
         }
@@ -393,23 +413,66 @@ mod tests {
             kind: "prg",
             data: Ok(vec![0; 200_000]),
             packed: None,
+            record_len: 0,
         };
         let small = ListedFile {
             name: "SMALL".into(),
             kind: "",
             data: Ok(vec![1]),
             packed: None,
+            record_len: 0,
         };
         let rel = ListedFile {
             name: "DATA".into(),
             kind: "rel",
             data: Ok(vec![1]),
             packed: None,
+            record_len: 0,
         };
         let c = convert_files("X", &[big, small, rel], Target::D64);
         assert_eq!(c.copied, ["SMALL"]);
         let why: Vec<_> = c.skipped.iter().map(|s| s.0.as_str()).collect();
         assert_eq!(why, ["DATA", "BIG"]);
+    }
+
+    /// An LNX's REL member (EDIT-19) converts onto a disk with side sectors
+    /// for its record length, and into another LNX, but not a T64.
+    #[test]
+    fn a_rel_member_of_an_lnx_converts_too() {
+        let records: Vec<u8> = (0..25 * 90).map(|i| (i % 253) as u8).collect();
+        let rel = ImportFile {
+            name: "SCORES".into(),
+            file_type: FileType::Rel,
+            data: records.clone(),
+            record_len: 25,
+        };
+        let lnx = crate::write_lnx(&[rel]);
+        let files = crate::listing::read_archive("lnx", &lnx)
+            .unwrap()
+            .unwrap()
+            .files;
+        assert_eq!(files[0].record_len, 25);
+        for to in [
+            Target::D64,
+            Target::D71,
+            Target::D81,
+            Target::D80,
+            Target::D82,
+        ] {
+            let c = convert_files("FROM LNX", &files, to);
+            assert_eq!(c.copied, ["SCORES"], "{to:?}");
+            let d = c.disk.unwrap();
+            let e = d.find_entry("SCORES").unwrap().unwrap();
+            assert_eq!((e.file_type, e.rel_record_len), (FileType::Rel, 25));
+            assert_eq!(d.read_rel(&e).unwrap().records.concat(), records);
+            assert!(d.repair_plan().choices.is_empty(), "{to:?}");
+        }
+        let c = convert_files("X", &files, Target::Lnx);
+        let back = crate::container::parse_lnx(&c.bytes).unwrap();
+        assert_eq!((back[0].record_len, &back[0].data), (25, &records));
+        let c = convert_files("X", &files, Target::T64);
+        assert!(c.copied.is_empty());
+        assert!(c.skipped[0].1.contains("into an LNX only"));
     }
 
     #[test]

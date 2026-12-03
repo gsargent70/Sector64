@@ -18,6 +18,9 @@ pub struct ListedFile {
     pub data: Result<Vec<u8>>,
     /// For a compressed member, its packed size and the method's name.
     pub packed: Option<(usize, String)>,
+    /// A REL file's record length, where the format keeps it (a disk, an
+    /// LNX, an R00); 0 otherwise.
+    pub record_len: u8,
 }
 
 /// An archive's kind and contents.
@@ -42,6 +45,10 @@ pub fn disk_files(disk: &Disk) -> Result<Vec<ListedFile>> {
             kind: t.entry.file_type.mnemonic(),
             name: t.path,
             packed: None,
+            record_len: match t.entry.file_type {
+                crate::FileType::Rel => t.entry.rel_record_len,
+                _ => 0,
+            },
         })
         .collect())
 }
@@ -130,6 +137,7 @@ fn tap_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             kind: if f.kind == 4 { "seq" } else { "prg" },
             data: f.data.map_err(crate::Error::BadMember),
             packed: None,
+            record_len: 0,
         })
         .collect();
     // A few thousand stray pulses are just the gaps between blocks.
@@ -143,6 +151,7 @@ fn tap_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
                     .into(),
             )),
             packed: None,
+            record_len: 0,
         });
     }
     Ok(files)
@@ -163,6 +172,7 @@ fn crt_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
         kind: "crt",
         data: Ok(bytes.to_vec()),
         packed: None,
+        record_len: 0,
     }];
     for c in &crt.chips {
         let end = usize::from(c.load) + c.data.len().max(1) - 1;
@@ -183,6 +193,7 @@ fn crt_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             },
             data: Ok(c.data.clone()),
             packed: None,
+            record_len: 0,
         });
     }
     for n in crt.notes {
@@ -191,6 +202,7 @@ fn crt_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             kind: "",
             data: Err(crate::Error::BadMember(n)),
             packed: None,
+            record_len: 0,
         });
     }
     Ok(files)
@@ -205,6 +217,7 @@ fn zip_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             data: m.data.map_err(crate::Error::BadMember),
             name: m.name,
             packed: None,
+            record_len: 0,
         })
         .collect())
 }
@@ -235,6 +248,7 @@ fn sid_file(bytes: &[u8]) -> Result<Vec<ListedFile>> {
         kind: "sid",
         data: Ok(bytes.to_vec()),
         packed: None,
+        record_len: 0,
     }])
 }
 
@@ -246,6 +260,7 @@ fn stored(files: Vec<ImportFile>) -> Vec<ListedFile> {
             kind: f.file_type.mnemonic(),
             data: Ok(f.data),
             packed: None,
+            record_len: f.record_len,
         })
         .collect()
 }
@@ -263,6 +278,7 @@ fn arc_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             kind: e.file_type.mnemonic(),
             data: e.decode(),
             packed: Some((e.packed.len(), e.method.label().to_string())),
+            record_len: 0,
             name: e.name,
         })
         .collect())
@@ -275,6 +291,7 @@ fn lha_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             kind: "",
             data: e.decode(),
             packed: Some((e.compressed_size as usize, e.method_str().to_string())),
+            record_len: 0,
             name: e.name,
         })
         .collect())
@@ -289,6 +306,7 @@ fn wr3_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
             kind: "",
             data: Ok(f.content),
             packed: None,
+            record_len: 0,
         })
         .collect())
 }

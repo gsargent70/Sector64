@@ -715,7 +715,8 @@ CONVERTING TO ANOTHER FORMAT
     - Separators are left out of an archive. A T64 stores
       every file as PRG; use LNX or LBR to keep SEQ and USR.
     - Disk to disk, REL files come along, with new side
-      sectors.
+      sectors. So do REL files from an LNX (or an .R00), which
+      says how long their records are.
     - A GEOS disk becomes a GEOS disk (D64, D71 or D81), so
       its GEOS files come along whole, with the files on its
       border. GEOS doesn't use an 8050 or 8250, so a D80 or
@@ -999,8 +1000,8 @@ says why:
     file goes as its CVT)
   - a REL file too big for the disk's side sectors: a 1541,
     1571 or 8050 disk allows 720 blocks of records
-  - a REL file in an archive, which doesn't say how long its
-    records are
+  - a REL file in an archive that doesn't say how long its
+    records are (an LNX or an .R00 does, so those copy)
 
 Each pane has its own Undo, so Ctrl+Z in the pane a copy went
 into takes it back off. Save that pane's disk with Ctrl+S or

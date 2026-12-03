@@ -247,6 +247,11 @@ pub(crate) fn disk_nodes(disk: &Disk) -> (String, Vec<Node>) {
                 disk.read_whole(e).map_err(|x| x.to_string())
             },
             shown: glyph_name(&e.name_raw),
+            record_len: if e.file_type == FileType::Rel {
+                e.rel_record_len
+            } else {
+                0
+            },
         });
     }
     (disk_title(disk, header), nodes)
@@ -317,8 +322,8 @@ pub(crate) fn copy_rows(src: &Pane, dest: &mut Pane, rows: &[usize], dest_name: 
 }
 
 /// Write an archive member (or any listed file without a directory entry)
-/// onto `disk` under its listed name, refusing names already there and REL
-/// files.
+/// onto `disk` under its listed name, refusing names already there. A REL
+/// member gets side sectors for its record length.
 pub(crate) fn copy_bytes(disk: &mut Disk, node: &Node) -> Result<(), String> {
     let f = node_file(node)?;
     // A disk keeps 16 characters of the name, so that's what can clash.
@@ -330,16 +335,25 @@ pub(crate) fn copy_bytes(disk: &mut Disk, node: &Node) -> Result<(), String> {
     if disk.is_geos() && sector64::vlir::is_cvt(&f.data) {
         return disk.write_cvt(&f.data).map_err(|e| e.to_string());
     }
+    if f.file_type == FileType::Rel {
+        return disk
+            .write_rel(&f.name, f.record_len, &f.data)
+            .map_err(|e| e.to_string());
+    }
     disk.write_file(&f.name, f.file_type, &f.data)
         .map_err(|e| e.to_string())
 }
 
 /// A listed file as a file to write elsewhere: its name, its type (from the
-/// badge) and its bytes. REL files and files that couldn't be read fail.
+/// badge) and its bytes. Files that couldn't be read fail, and so do REL
+/// files whose record length the listing doesn't know.
 pub(crate) fn node_file(node: &Node) -> Result<ImportFile, String> {
     let data = node.data.as_ref().map_err(|e| e.clone())?;
     let file_type = match node.badge.as_str() {
-        "rel" => return Err(sector64::Error::CannotCopy("REL files").to_string()),
+        "rel" if node.record_len == 0 => {
+            return Err("a REL file whose record length isn't known".to_string())
+        }
+        "rel" => FileType::Rel,
         "seq" => FileType::Seq,
         "usr" => FileType::Usr,
         "del" => FileType::Del,
@@ -349,7 +363,11 @@ pub(crate) fn node_file(node: &Node) -> Result<ImportFile, String> {
         name: node.name.clone(),
         file_type,
         data: data.clone(),
-        record_len: 0,
+        record_len: if file_type == FileType::Rel {
+            node.record_len
+        } else {
+            0
+        },
     })
 }
 
@@ -522,6 +540,7 @@ pub(crate) fn archive_nodes(files: Vec<sector64::listing::ListedFile>) -> Vec<No
             blocks: 0,
             data: f.data.map_err(|e| e.to_string()),
             shown: None,
+            record_len: f.record_len,
         })
         .collect()
 }
@@ -609,6 +628,7 @@ pub(crate) fn listed_files(
             },
             data: Ok(n.data.clone().unwrap_or_default()),
             packed: None,
+            record_len: n.record_len,
         })
         .collect();
     (files, unreadable)

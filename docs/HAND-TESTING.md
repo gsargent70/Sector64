@@ -15,6 +15,12 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### EDIT-19: REL files from an LNX onto a disk (#107)
+
+- [ ] Open a real Lynx archive holding a REL file, copy it (F5) onto a
+      disk, and use it in the program it belongs to (on a C64 or in VICE):
+      its records should read as before.
+
 ### EDIT-18: new files laid out as the drive lays them out (#97)
 
 - [ ] On a real 1541 (or VICE with true drive emulation and no fast

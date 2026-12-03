@@ -484,6 +484,7 @@ fn copying_a_long_archive_name_twice_is_refused() {
         blocks: 0,
         data: Ok(vec![1, 8, 0]),
         shown: None,
+        record_len: 0,
     };
     let mut disk = Disk::format("D", "D1");
     copy_bytes(&mut disk, &node).unwrap();
@@ -798,6 +799,7 @@ fn vice_runs_the_selected_program_or_else_the_first() {
                 blocks: 0,
                 data: Ok(vec![0x01, 0x08, 0x00]),
                 shown: None,
+                record_len: 0,
             }],
             ..Default::default()
         },
@@ -1038,7 +1040,7 @@ fn f5_copies_a_rel_file_between_disks_with_new_side_sectors() {
 }
 
 #[test]
-fn f5_copies_archive_members_with_their_types_and_skips_rel() {
+fn f5_copies_archive_members_with_their_types_and_skips_rel_without_a_record_length() {
     // A read-only listing (as an archive opens) in the left pane.
     let mut app = App {
         pane: Pane {
@@ -1050,6 +1052,7 @@ fn f5_copies_archive_members_with_their_types_and_skips_rel() {
                     blocks: 0,
                     data: Ok(b"TEXT".to_vec()),
                     shown: None,
+                    record_len: 0,
                 },
                 Node {
                     name: "DATA".into(),
@@ -1058,6 +1061,7 @@ fn f5_copies_archive_members_with_their_types_and_skips_rel() {
                     blocks: 0,
                     data: Ok(vec![1; 10]),
                     shown: None,
+                    record_len: 0,
                 },
             ],
             ..Default::default()
@@ -1073,7 +1077,7 @@ fn f5_copies_archive_members_with_their_types_and_skips_rel() {
     app.apply(Act::CopyToPane);
     assert!(app
         .status
-        .ends_with("skipped \"DATA\": can't copy REL files"));
+        .ends_with("skipped \"DATA\": a REL file whose record length isn't known"));
     let disk = &app.back.disk.as_ref().unwrap().disk;
     let e = &disk.directory().unwrap()[0];
     assert_eq!((e.name.as_str(), e.file_type), ("DOC", FileType::Seq));
@@ -2247,6 +2251,7 @@ fn run_in_vice_plays_a_sid_tune_in_vsid_wherever_it_is_listed() {
                 blocks: 0,
                 data: Ok(b"PSID".to_vec()),
                 shown: None,
+                record_len: 0,
             }],
             selected: Some(0),
             ..Default::default()
@@ -2963,21 +2968,22 @@ fn rel_and_geos_files_go_into_a_new_archive_whole() {
     assert_eq!(stage[0].data, records);
     assert!(sector64::vlir::is_cvt(&stage[1].data));
 
-    // From an LNX, back onto a GEOS disk: both whole again.
-    let lnx = sector64::parse_lnx(&write_lnx(stage)).unwrap();
+    // From an LNX, opened as the window opens one, back onto a GEOS disk:
+    // both whole again.
+    let lnx = sector64::listing::read_archive("lnx", &write_lnx(stage))
+        .unwrap()
+        .unwrap();
+    let nodes = archive_nodes(lnx.files);
+    assert_eq!((nodes[0].badge.as_str(), nodes[0].record_len), ("rel", 20));
     let mut back = Disk::format("BACK", "B1");
     back.make_geos(false).unwrap();
-    back.write_rel(&lnx[0].name, lnx[0].record_len, &lnx[0].data)
-        .unwrap();
-    let node = Node {
-        name: lnx[1].name.clone(),
-        badge: "usr".into(),
-        detail: String::new(),
-        blocks: 0,
-        data: Ok(lnx[1].data.clone()),
-        shown: None,
-    };
-    copy_bytes(&mut back, &node).unwrap();
+    for node in &nodes {
+        copy_bytes(&mut back, node).unwrap();
+    }
+    let e = back.find_entry("DATA").unwrap().unwrap();
+    assert_eq!((e.file_type, e.rel_record_len), (FileType::Rel, 20));
+    assert_eq!(back.read_rel(&e).unwrap().records.concat(), records);
+    assert!(back.repair_plan().choices.is_empty());
     let e = back.find_entry("GEODOC").unwrap().unwrap();
     assert!(back.is_geos_file(&e));
     assert_eq!(back.read_entry(&e).unwrap(), vec![5; 300]);
