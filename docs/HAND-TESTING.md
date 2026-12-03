@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### VIEW-13: hex diff in Compare (#PR)
+### VIEW-13: hex diff in Compare (#115)
 
 - [ ] Compare two versions of one of your programs (say a cracked and an
       original release) and click Bytes on a file that differs: the red
