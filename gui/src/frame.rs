@@ -144,6 +144,7 @@ impl App {
         let can_compare = !self.pane.nodes.is_empty() && !self.back.nodes.is_empty();
         let mut show_compare = self.show_compare && can_compare;
         let mut compare_all = self.compare_all;
+        let mut compare_bytes = self.compare_bytes;
         let can_run = self.vice_plan().is_ok();
         let mut show_basic = self.show_basic;
         let mut show_new_disk = self.show_new_disk;
@@ -1565,10 +1566,17 @@ impl App {
             };
             let rows = sector64::compare::compare(&compare_items(left), &compare_items(right));
             let screen = ctx.screen_rect();
+            // The byte view wants room for two hex columns side by side.
+            let min_width = if compare_bytes.is_some() {
+                1100.0_f32.min(screen.width() - 40.0)
+            } else {
+                0.0
+            };
             egui::Window::new(egui::RichText::new("COMPARE").color(c64::ACCENT).strong())
                 .collapsible(false)
                 .resizable(true)
                 .default_width(680.0_f32.min(screen.width() - 40.0))
+                .min_width(min_width)
                 .max_height(screen.height() - 60.0)
                 .pivot(egui::Align2::CENTER_CENTER)
                 .default_pos(screen.center())
@@ -1578,6 +1586,7 @@ impl App {
                         [left, right],
                         &rows,
                         &mut compare_all,
+                        &mut compare_bytes,
                         &mut show_compare,
                         &mut acts,
                     );
@@ -1922,6 +1931,7 @@ impl App {
         self.show_find = show_find;
         self.show_compare = show_compare;
         self.compare_all = compare_all;
+        self.compare_bytes = compare_bytes.filter(|_| show_compare);
         self.show_basic = show_basic;
         self.show_new_disk = show_new_disk;
         self.basic = basic;

@@ -1024,14 +1024,78 @@ pub(crate) fn compare_colour(status: CompareStatus) -> Color32 {
     }
 }
 
+/// The fill behind the bytes that differ in the Compare byte view.
+const DIFF_MARK: Color32 = Color32::from_rgb(0x8a, 0x3c, 0x48);
+
+/// How many rows of a hex diff the Compare window draws at most.
+pub(crate) const HEX_DIFF_ROWS: usize = 4096;
+
+/// Rows of the Compare byte view as one text: each 16-byte row as
+/// `OFFSET  left hex | right hex`, the bytes that differ on a red fill
+/// (a byte one file lacks shows as blanks on the fill), and each run of
+/// matching rows left out as a dim `… N matching bytes` line.
+pub(crate) fn hex_diff_layout(
+    pieces: &[sector64::compare::HexPiece],
+    font: egui::FontId,
+) -> egui::text::LayoutJob {
+    use sector64::compare::HexPiece;
+    let mut job = egui::text::LayoutJob::default();
+    let plain = egui::TextFormat::simple(font.clone(), c64::TEXT);
+    let dim = egui::TextFormat::simple(font.clone(), c64::TEXT_DIM);
+    let marked = egui::TextFormat {
+        background: DIFF_MARK,
+        ..egui::TextFormat::simple(font, c64::BRIGHT)
+    };
+    for p in pieces.iter().take(HEX_DIFF_ROWS) {
+        match p {
+            HexPiece::Same { offset, rows } => {
+                job.append(
+                    &format!("        … {} matching bytes from {offset:06X}\n", rows * 16),
+                    0.0,
+                    dim.clone(),
+                );
+            }
+            HexPiece::Row(row) => {
+                job.append(&format!("{:06X}  ", row.offset), 0.0, dim.clone());
+                for (n, side) in [&row.left, &row.right].into_iter().enumerate() {
+                    if n == 1 {
+                        job.append("| ", 0.0, dim.clone());
+                    }
+                    for (i, b) in side.iter().enumerate() {
+                        if i == 8 {
+                            job.append(" ", 0.0, plain.clone());
+                        }
+                        let text = b.map_or("  ".to_string(), |b| format!("{b:02X}"));
+                        let fmt = if row.differs(i) { &marked } else { &plain };
+                        job.append(&text, 0.0, fmt.clone());
+                        job.append(" ", 0.0, plain.clone());
+                    }
+                }
+                job.append("\n", 0.0, plain.clone());
+            }
+        }
+    }
+    if pieces.len() > HEX_DIFF_ROWS {
+        job.append(
+            &format!("… and {} more rows", pieces.len() - HEX_DIFF_ROWS),
+            0.0,
+            dim,
+        );
+    }
+    job
+}
+
 /// The Compare window's contents: what each pane holds, a summary, and a
 /// row per file saying how it compares. Clicking a row selects that file
-/// in both panes.
+/// in both panes; a differing file's Bytes button shows the two side by
+/// side in hex below the list.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn compare_ui(
     ui: &mut egui::Ui,
     panes: [&Pane; 2],
     rows: &[CompareRow],
     all: &mut bool,
+    bytes: &mut Option<(usize, usize)>,
     open: &mut bool,
     acts: &mut Vec<Act>,
 ) {
@@ -1097,6 +1161,22 @@ pub(crate) fn compare_ui(
     });
     ui.separator();
     let node = |side: usize, i: Option<usize>| i.and_then(|i| panes[side].nodes.get(i));
+    let data = |side: usize, i: Option<usize>| node(side, i).and_then(|n| n.data.as_deref().ok());
+    // The rows whose bytes can be shown: both files there and readable,
+    // and their bytes differ.
+    let has_bytes = |row: &CompareRow| {
+        matches!(row.status, CompareStatus::Differs(d) if d.first.is_some())
+            && data(0, row.left).is_some()
+            && data(1, row.right).is_some()
+    };
+    // Forget a byte view whose files are gone or now match.
+    let viewed = bytes.and_then(|(l, r)| {
+        rows.iter()
+            .find(|row| row.left == Some(l) && row.right == Some(r) && has_bytes(row))
+    });
+    if viewed.is_none() {
+        *bytes = None;
+    }
     let shown: Vec<&CompareRow> = rows
         .iter()
         .filter(|r| *all || r.status != CompareStatus::Same)
@@ -1105,16 +1185,22 @@ pub(crate) fn compare_ui(
         ui.label(egui::RichText::new("No differences.").color(c64::TEXT_DIM));
         return;
     }
+    let list_height = if viewed.is_some() {
+        (ui.available_height() * 0.3).max(80.0)
+    } else {
+        f32::INFINITY
+    };
     egui::ScrollArea::vertical()
         .id_salt("compare_scroll")
         .auto_shrink([false, true])
+        .max_height(list_height)
         .show(ui, |ui| {
             egui::Grid::new("compare_grid")
                 .striped(true)
-                .num_columns(5)
+                .num_columns(6)
                 .spacing([16.0, 4.0])
                 .show(ui, |ui| {
-                    for head in ["", "NAME", "LEFT", "RIGHT", ""] {
+                    for head in ["", "NAME", "LEFT", "RIGHT", "", ""] {
                         ui.label(egui::RichText::new(head).color(c64::TEXT_DIM));
                     }
                     ui.end_row();
@@ -1145,9 +1231,68 @@ pub(crate) fn compare_ui(
                             );
                         }
                         ui.label(egui::RichText::new(note).color(colour));
+                        if has_bytes(row) {
+                            let pair = row.left.zip(row.right);
+                            let on = *bytes == pair;
+                            if ui
+                                .selectable_label(on, "Bytes")
+                                .on_hover_text("show the two files side by side in hex")
+                                .clicked()
+                            {
+                                *bytes = if on { None } else { pair };
+                            }
+                        } else {
+                            ui.label("");
+                        }
                         ui.end_row();
                     }
                 });
+        });
+    let Some(row) = viewed else {
+        return;
+    };
+    let (Some(a), Some(b)) = (data(0, row.left), data(1, row.right)) else {
+        return;
+    };
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .button("Hide Bytes")
+                .on_hover_text("close the byte view")
+                .clicked()
+            {
+                *bytes = None;
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.label(egui::RichText::new(format!("\"{}\"", row.name)).color(c64::BRIGHT));
+                let n = sector64::compare::bytes_differing(a, b);
+                let what = if n == 1 {
+                    "byte differs"
+                } else {
+                    "bytes differ"
+                };
+                ui.label(
+                    egui::RichText::new(format!("{n} {what}; left | right")).color(c64::TEXT_DIM),
+                );
+            });
+        });
+    });
+    // The rows' font: the usual monospace, smaller to fit the window's
+    // width (the C64 font is wide), scrolling sideways below 7 px.
+    const COLS: f32 = 8.0 + 2.0 * 50.0 + 2.0;
+    let mut font = egui::TextStyle::Monospace.resolve(ui.style());
+    let cw = ui.fonts(|f| f.glyph_width(&font, '0'));
+    let fit = ui.available_width() / (COLS * cw);
+    if fit < 1.0 {
+        font.size = (font.size * fit).floor().max(7.0);
+    }
+    let pieces = sector64::compare::hex_diff(a, b, 1);
+    egui::ScrollArea::both()
+        .id_salt("compare_bytes")
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(egui::Label::new(hex_diff_layout(&pieces, font)).extend());
         });
 }
 

@@ -130,3 +130,40 @@ fn trouble_exits_with_2() {
     }
     assert_eq!(run(&[&ok, &ok]).0, Some(0));
 }
+
+#[test]
+fn bytes_shows_the_differing_bytes_side_by_side() {
+    use FileType::Prg;
+    let d = dir("bytes");
+    let a: Vec<u8> = (0..=255).collect();
+    let mut b = a.clone();
+    b[0x52] = 0xEA;
+    let left = disk(&[("CODE", Prg, &a), ("RETYPED", Prg, b"xy")]);
+    let right = disk(&[("CODE", Prg, &b), ("RETYPED", FileType::Seq, b"xy")]);
+    let l = save(&d, "left.d64", left.as_bytes());
+    let r = save(&d, "right.d64", right.as_bytes());
+    let (code, out, _) = run(&["--bytes", &l, &r]);
+    assert_eq!(code, Some(1));
+    let lines: Vec<&str> = out.lines().collect();
+    assert!(lines[0].starts_with("* \"CODE\""), "{out}");
+    assert_eq!(lines[1], "  1 byte(s) differ:");
+    assert_eq!(lines[2], "            … 64 matching bytes from 000000");
+    let row = lines
+        .iter()
+        .position(|l| l.starts_with("    000050"))
+        .unwrap();
+    assert!(lines[row].contains("| 50 51 EA 53"), "{out}");
+    let at = lines[row].find("EA").unwrap();
+    assert_eq!(&lines[row + 1][at..at + 2], "^^");
+    // Only the type differs: no bytes to show.
+    let retyped = lines.iter().position(|l| l.contains("RETYPED")).unwrap();
+    assert!(!lines[retyped + 1].contains("byte(s) differ"), "{out}");
+
+    let (code, out, _) = run(&["--json", &l, &r]);
+    assert_eq!(code, Some(1));
+    assert!(out.contains("\"bytes_differing\": 1,"), "{out}");
+    assert!(out.contains("\"bytes_differing\": null,"), "{out}");
+    let (code, _, err) = run(&["--json", "--bytes", &l, &r]);
+    assert_eq!(code, Some(2));
+    assert!(err.contains("--bytes"), "{err}");
+}

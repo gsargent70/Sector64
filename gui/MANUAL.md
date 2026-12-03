@@ -1135,6 +1135,16 @@ copy it across with F5. The window follows your edits as you
 make them. Esc or Close hides it. If Preview has hidden a pane,
 opening Compare brings it back.
 
+A file whose bytes differ has a Bytes button. It shows the two
+files side by side below the list, 16 bytes a row in hex: the
+left file, then the right, with each byte that differs on a red
+fill (a byte only one file has shows as a red gap on the other
+side). Matching rows next to a difference are kept for context;
+longer matching stretches are left out as a "… matching bytes"
+line. Offsets count from the file's first byte, so a PRG's load
+address is bytes 0 and 1. Click Bytes again, or Hide Bytes, to
+close it. `s64cmp --bytes` prints the same view.
+
 Copy Missing to Right copies every file that's only on the left
 into the right pane, and Copy Missing to Left does the reverse.
 The number in brackets is how many files are missing. They copy

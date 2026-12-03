@@ -3,4 +3,5 @@
 complete -c s64cmp -s h -l help -d 'Show what it is for and its usage'
 complete -c s64cmp -s V -l version -d 'Show its version'
 complete -c s64cmp -l all
+complete -c s64cmp -l bytes
 complete -c s64cmp -l json

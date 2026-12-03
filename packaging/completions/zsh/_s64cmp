@@ -3,6 +3,7 @@
 
 _arguments -s \
   '--all' \
+  '--bytes' \
   '--json' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \

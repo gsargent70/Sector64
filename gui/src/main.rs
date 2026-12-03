@@ -244,6 +244,9 @@ struct App {
     /// that are the same on both sides as well as the differences.
     show_compare: bool,
     compare_all: bool,
+    /// The Compare window's byte view: the left and right file (by index
+    /// in each pane) shown side by side in hex.
+    compare_bytes: Option<(usize, usize)>,
     // new-image controls
     new_fmt: usize, // 0=d64, 1=d71, 2=d81, 3=d80, 4=d82
     new_name: String,

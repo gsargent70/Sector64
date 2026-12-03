@@ -433,6 +433,57 @@ fn compare_rows_select_the_file_in_both_panes() {
 }
 
 #[test]
+fn compare_shows_a_differing_files_bytes_side_by_side() {
+    let mut app = app_with_disk();
+    app.dual = true;
+    let a: Vec<u8> = (0..=255).collect();
+    let mut b = a.clone();
+    b[0x52] = 0xEA;
+    app.add("CODE".into(), &a);
+    app.add("SAME".into(), &[1, 8, 1]);
+    app.apply(Act::FocusOther);
+    app.apply(Act::Create);
+    app.add("CODE".into(), &b);
+    app.add("SAME".into(), &[1, 8, 1]);
+    app.show_compare = true;
+    app.compare_bytes = Some((0, 0));
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let input = || egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1280.0, 800.0),
+        )),
+        ..Default::default()
+    };
+    let mut out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+    for _ in 0..3 {
+        out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+    }
+    let texts = drawn_texts(&out);
+    let has = |want: &str| texts.iter().any(|(t, _)| t.contains(want));
+    assert!(has("1 byte differs"), "{texts:?}");
+    assert!(has("… 64 matching bytes from 000000"));
+    assert!(has("000050  50 51 52 53"));
+    assert!(has("| 50 51 EA 53"));
+    // The view fits the screen.
+    let (_, rect) = texts.iter().find(|(t, _)| t.contains("000050")).unwrap();
+    assert!(rect.right() <= 1280.0, "{rect:?}");
+    assert_eq!(app.compare_bytes, Some((0, 0)));
+
+    // Once the files match, the byte view closes by itself.
+    app.pane.nodes[0].data = Ok(a.clone());
+    let _ = ctx.run(input(), |ctx| app.frame_ui(ctx));
+    assert_eq!(app.compare_bytes, None);
+    // Closing Compare forgets it too.
+    app.compare_bytes = Some((0, 0));
+    app.show_compare = false;
+    let _ = ctx.run(input(), |ctx| app.frame_ui(ctx));
+    assert_eq!(app.compare_bytes, None);
+}
+
+#[test]
 fn compare_copies_the_missing_files_either_way() {
     let names = |p: &Pane| p.nodes.iter().map(|n| n.name.clone()).collect::<Vec<_>>();
     let mut app = app_with_disk();

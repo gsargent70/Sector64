@@ -341,7 +341,7 @@ program isn't in its listing, so it's lost on the way round.
 ### `s64cmp` — compare two disks or archives
 
 ```
-s64cmp [--all] [--json] <left> <right>
+s64cmp [--all] [--bytes] [--json] <left> <right>
 ```
 
 Compares the files in two disk images or archives, in any combination (a
@@ -364,6 +364,28 @@ record file types, so only the bytes are compared. Any part of a Zip-Code
 set (`1!NAME` to `4!NAME`) stands for the whole set. Disk names, IDs and
 lock flags aren't compared.
 
+`--bytes` shows, under each file whose bytes differ, how many differ and
+the two files side by side in hex, 16 bytes a row: the left file's bytes,
+`|`, the right's, with `^^` under each byte that differs. One matching
+row is kept around each difference; longer matching stretches are left
+out as a `…` line. Offsets count from the file's first byte (a PRG's load
+address is bytes 0 and 1).
+
+```
+* "EDITED"                258      260  differs from byte 82
+  4 byte(s) differ:
+            … 64 matching bytes from 000000
+    000040  3E 3F 00 01 02 03 04 05  06 07 08 09 0A 0B 0C 0D | 3E 3F 00 01 02 03 04 05  06 07 08 09 0A 0B 0C 0D
+    000050  0E 0F 10 11 12 13 14 15  16 17 18 19 1A 1B 1C 1D | 0E 0F EA EA 12 13 14 15  16 17 18 19 1A 1B 1C 1D
+                  ^^ ^^                                      |       ^^ ^^
+    000060  1E 1F 20 21 22 23 24 25  26 27 28 29 2A 2B 2C 2D | 1E 1F 20 21 22 23 24 25  26 27 28 29 2A 2B 2C 2D
+            … 128 matching bytes from 000070
+    0000F0  2E 2F 30 31 32 33 34 35  36 37 38 39 3A 3B 3C 3D | 2E 2F 30 31 32 33 34 35  36 37 38 39 3A 3B 3C 3D
+    000100  3E 3F                                            | 3E 3F 00 00
+                  ^^ ^^                                      |       ^^ ^^
+1 differ
+```
+
 The exit status is like `cmp` and `diff`: `0` when the files are all the
 same, `1` when they aren't, `2` when the two couldn't be compared (wrong
 arguments, a missing file, or a format it doesn't know).
@@ -377,8 +399,9 @@ With `--json`, every file is listed (the same ones too): `identical`,
 `summary` (the text line), and `files`, each with `name`, `status`
 (`same`, `differs`, `unreadable`, `only_left` or `only_right`), `left` and
 `right` (`{type, size}`, or `null` when it's on one side only),
-`type_differs`, `first_difference` (a byte offset, or `null`) and
-`description`.
+`type_differs`, `first_difference` (a byte offset, or `null`),
+`bytes_differing` (how many byte positions differ, counting the bytes one
+file has past the other's end, or `null`) and `description`.
 
 ### `s64find` — search disks and archives for text or bytes
 

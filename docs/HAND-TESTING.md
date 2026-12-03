@@ -15,6 +15,15 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### VIEW-13: hex diff in Compare (#PR)
+
+- [ ] Compare two versions of one of your programs (say a cracked and an
+      original release) and click Bytes on a file that differs: the red
+      bytes should be the ones that changed, and the view should be easy
+      to read at your usual window size.
+- [ ] Try it on a large file (a D81 file of 100 KB or more) and check the
+      window stays responsive while scrolling.
+
 ### VIEW-17: export the directory (#114)
 
 - [ ] File > Export Directory ▸ Picture (PNG) on a few disks, including one

@@ -4,7 +4,7 @@
 s64cmp \- compare two disks or archives
 .SH SYNOPSIS
 .nf
-s64cmp [\-\-all] [\-\-json] <left> <right>
+s64cmp [\-\-all] [\-\-bytes] [\-\-json] <left> <right>
 .fi
 .SH DESCRIPTION
 .PP
@@ -22,6 +22,25 @@ Compares the files in two disk images or archives, in any combination (a disk wi
 .PP
 The mark is \fB=\fR same, \fB*\fR different, \fB<\fR only on the left, \fB>\fR only on the right, or \fB?\fR unreadable on one side. LHA and Wraptor archives don't record file types, so only the bytes are compared. Any part of a Zip\-Code set (\fB1!NAME\fR to \fB4!NAME\fR) stands for the whole set. Disk names, IDs and lock flags aren't compared.
 .PP
+\fB\-\-bytes\fR shows, under each file whose bytes differ, how many differ and the two files side by side in hex, 16 bytes a row: the left file's bytes, \fB|\fR, the right's, with \fB^^\fR under each byte that differs. One matching row is kept around each difference; longer matching stretches are left out as a \fB\[u2026]\fR line. Offsets count from the file's first byte (a PRG's load address is bytes 0 and 1).
+.PP
+.RS 4
+.nf
+* "EDITED"                258      260  differs from byte 82
+  4 byte(s) differ:
+            \[u2026] 64 matching bytes from 000000
+    000040  3E 3F 00 01 02 03 04 05  06 07 08 09 0A 0B 0C 0D | 3E 3F 00 01 02 03 04 05  06 07 08 09 0A 0B 0C 0D
+    000050  0E 0F 10 11 12 13 14 15  16 17 18 19 1A 1B 1C 1D | 0E 0F EA EA 12 13 14 15  16 17 18 19 1A 1B 1C 1D
+                  ^^ ^^                                      |       ^^ ^^
+    000060  1E 1F 20 21 22 23 24 25  26 27 28 29 2A 2B 2C 2D | 1E 1F 20 21 22 23 24 25  26 27 28 29 2A 2B 2C 2D
+            \[u2026] 128 matching bytes from 000070
+    0000F0  2E 2F 30 31 32 33 34 35  36 37 38 39 3A 3B 3C 3D | 2E 2F 30 31 32 33 34 35  36 37 38 39 3A 3B 3C 3D
+    000100  3E 3F                                            | 3E 3F 00 00
+                  ^^ ^^                                      |       ^^ ^^
+1 differ
+.fi
+.RE
+.PP
 The exit status is like \fBcmp\fR and \fBdiff\fR: \fB0\fR when the files are all the same, \fB1\fR when they aren't, \fB2\fR when the two couldn't be compared (wrong arguments, a missing file, or a format it doesn't know).
 .PP
 .RS 4
@@ -30,7 +49,7 @@ s64cmp original.d64 copy.d64 && echo "good copy"
 .fi
 .RE
 .PP
-With \fB\-\-json\fR, every file is listed (the same ones too): \fBidentical\fR, \fBcounts\fR (\fBsame\fR, \fBdiffer\fR, \fBunreadable\fR, \fBonly_left\fR, \fBonly_right\fR), \fBsummary\fR (the text line), and \fBfiles\fR, each with \fBname\fR, \fBstatus\fR (\fBsame\fR, \fBdiffers\fR, \fBunreadable\fR, \fBonly_left\fR or \fBonly_right\fR), \fBleft\fR and \fBright\fR (\fB{type, size}\fR, or \fBnull\fR when it's on one side only), \fBtype_differs\fR, \fBfirst_difference\fR (a byte offset, or \fBnull\fR) and \fBdescription\fR.
+With \fB\-\-json\fR, every file is listed (the same ones too): \fBidentical\fR, \fBcounts\fR (\fBsame\fR, \fBdiffer\fR, \fBunreadable\fR, \fBonly_left\fR, \fBonly_right\fR), \fBsummary\fR (the text line), and \fBfiles\fR, each with \fBname\fR, \fBstatus\fR (\fBsame\fR, \fBdiffers\fR, \fBunreadable\fR, \fBonly_left\fR or \fBonly_right\fR), \fBleft\fR and \fBright\fR (\fB{type, size}\fR, or \fBnull\fR when it's on one side only), \fBtype_differs\fR, \fBfirst_difference\fR (a byte offset, or \fBnull\fR), \fBbytes_differing\fR (how many byte positions differ, counting the bytes one file has past the other's end, or \fBnull\fR) and \fBdescription\fR.
 .SH CONVENTIONS
 .IP \(bu 2
 \fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.

@@ -3,7 +3,7 @@
 _s64cmp() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--all --json -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--all --bytes --json -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))

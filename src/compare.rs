@@ -208,6 +208,145 @@ pub fn summarize(rows: &[Row]) -> Summary {
     s
 }
 
+/// One 16-byte row of a hex diff: each side's bytes at `offset`, `None`
+/// past the end of that side's file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HexRow {
+    pub offset: usize,
+    pub left: [Option<u8>; 16],
+    pub right: [Option<u8>; 16],
+}
+
+impl HexRow {
+    /// Whether byte `i` of the row differs between the sides (one side
+    /// having it and the other not counts).
+    pub fn differs(&self, i: usize) -> bool {
+        self.left[i] != self.right[i]
+    }
+
+    /// Whether any byte of the row differs.
+    pub fn changed(&self) -> bool {
+        (0..16).any(|i| self.differs(i))
+    }
+}
+
+/// A piece of a hex diff: a row to show, or rows left out because they
+/// match and are far from any difference.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HexPiece {
+    Row(HexRow),
+    /// `rows` matching rows starting at `offset`.
+    Same {
+        offset: usize,
+        rows: usize,
+    },
+}
+
+/// Two files side by side, 16 bytes a row: every row that differs, with
+/// `context` matching rows around it, and each run of matching rows
+/// further away as one [`HexPiece::Same`]. Two identical files give one
+/// `Same` piece (none if both are empty).
+pub fn hex_diff(left: &[u8], right: &[u8], context: usize) -> Vec<HexPiece> {
+    let rows = left.len().max(right.len()).div_ceil(16);
+    let row = |r: usize| {
+        let at = |d: &[u8], i: usize| d.get(r * 16 + i).copied();
+        HexRow {
+            offset: r * 16,
+            left: std::array::from_fn(|i| at(left, i)),
+            right: std::array::from_fn(|i| at(right, i)),
+        }
+    };
+    let changed: Vec<bool> = (0..rows).map(|r| row(r).changed()).collect();
+    // A row is shown when a changed row is within `context` of it.
+    let mut shown = vec![false; rows];
+    for (r, _) in changed.iter().enumerate().filter(|(_, &c)| c) {
+        let lo = r.saturating_sub(context);
+        let hi = (r + context).min(rows - 1);
+        shown[lo..=hi].iter_mut().for_each(|s| *s = true);
+    }
+    let mut out = Vec::new();
+    let mut r = 0;
+    while r < rows {
+        if shown[r] {
+            out.push(HexPiece::Row(row(r)));
+            r += 1;
+        } else {
+            let start = r;
+            while r < rows && !shown[r] {
+                r += 1;
+            }
+            out.push(HexPiece::Same {
+                offset: start * 16,
+                rows: r - start,
+            });
+        }
+    }
+    out
+}
+
+/// How many byte positions differ between two files, counting each byte
+/// one has past the other's end.
+pub fn bytes_differing(left: &[u8], right: &[u8]) -> usize {
+    let common = left.iter().zip(right).filter(|(a, b)| a != b).count();
+    common + left.len().abs_diff(right.len())
+}
+
+/// A hex diff as text, for a terminal: each row as `OFFSET  left hex |
+/// right hex`, a line of `^^` under the bytes that differ, and each run
+/// of matching rows left out as `… N matching bytes from OFFSET`.
+pub fn hex_diff_text(pieces: &[HexPiece]) -> String {
+    let side = |bytes: &[Option<u8>; 16]| {
+        let mut s = String::new();
+        for (i, b) in bytes.iter().enumerate() {
+            if i == 8 {
+                s.push(' ');
+            }
+            match b {
+                Some(b) => s.push_str(&format!("{b:02X} ")),
+                None => s.push_str("   "),
+            }
+        }
+        s
+    };
+    let marks = |row: &HexRow| {
+        let mut s = String::new();
+        for i in 0..16 {
+            if i == 8 {
+                s.push(' ');
+            }
+            s.push_str(if row.differs(i) { "^^ " } else { "   " });
+        }
+        s
+    };
+    let mut out = String::new();
+    for p in pieces {
+        match p {
+            HexPiece::Row(row) => {
+                let line = format!(
+                    "{:06X}  {}| {}",
+                    row.offset,
+                    side(&row.left),
+                    side(&row.right)
+                );
+                out.push_str(line.trim_end());
+                out.push('\n');
+                let m = format!("        {}| {}", marks(row), marks(row));
+                if row.changed() {
+                    out.push_str(m.trim_end());
+                    out.push('\n');
+                }
+            }
+            HexPiece::Same { rows, offset } => {
+                out.push_str(&format!(
+                    "        … {} matching bytes from {offset:06X}\n",
+                    rows * 16
+                ));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,6 +428,62 @@ mod tests {
         assert_eq!(status("", "seq"), Status::Same);
         assert_eq!(status("prg", ""), Status::Same);
         assert_ne!(status("prg", "seq"), Status::Same);
+    }
+
+    fn rows(pieces: &[HexPiece]) -> Vec<String> {
+        pieces
+            .iter()
+            .map(|p| match p {
+                HexPiece::Row(r) => format!("{:X}{}", r.offset, if r.changed() { "*" } else { "" }),
+                HexPiece::Same { offset, rows } => format!("{offset:X}+{rows}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_hex_diff_shows_the_changed_rows_with_context() {
+        let a: Vec<u8> = (0..=255).collect();
+        let mut b = a.clone();
+        b[0x45] = 0;
+        b[0x46] = 0;
+        b[0xF0] ^= 1;
+        let d = hex_diff(&a, &b, 1);
+        assert_eq!(rows(&d), ["0+3", "30", "40*", "50", "60+8", "E0", "F0*"]);
+        let HexPiece::Row(r) = &d[2] else { panic!() };
+        let changed: Vec<usize> = (0..16).filter(|&i| r.differs(i)).collect();
+        assert_eq!(changed, [5, 6]);
+        assert_eq!(bytes_differing(&a, &b), 3);
+    }
+
+    #[test]
+    fn a_hex_diff_of_files_of_different_lengths_marks_the_extra_bytes() {
+        let a = [1u8; 20];
+        let b = [1u8; 40];
+        let d = hex_diff(&a, &b, 0);
+        assert_eq!(rows(&d), ["0+1", "10*", "20*"]);
+        let HexPiece::Row(r) = &d[1] else { panic!() };
+        assert_eq!(r.left[3], Some(1));
+        assert_eq!(r.left[4], None);
+        assert!(!r.differs(3) && r.differs(4));
+        assert_eq!(bytes_differing(&a, &b), 20);
+        // The same files: one matching run; empty files: nothing.
+        assert_eq!(rows(&hex_diff(&a, &a, 2)), ["0+2"]);
+        assert!(hex_diff(&[], &[], 2).is_empty());
+    }
+
+    #[test]
+    fn a_hex_diff_as_text_marks_the_changed_bytes() {
+        let a = [0u8; 48];
+        let mut b = a;
+        b[0x29] = 0xAB;
+        let text = hex_diff_text(&hex_diff(&a, &b, 0));
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "        … 32 matching bytes from 000000");
+        assert!(lines[1].starts_with("000020  00 00 00 00 00 00 00 00  00 00 00"));
+        assert!(lines[1].contains("| 00 00 00 00 00 00 00 00  00 AB"));
+        let at = lines[1].find("AB").unwrap();
+        assert_eq!(&lines[2][at..at + 2], "^^");
+        assert_eq!(lines.len(), 3);
     }
 
     #[test]
