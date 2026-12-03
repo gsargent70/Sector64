@@ -292,6 +292,31 @@ pub(crate) fn copy_rows(src: &Pane, dest: &mut Pane, rows: &[usize], dest_name: 
         let Some(node) = src.nodes.get(i) else {
             continue;
         };
+        // A CMD subdirectory: whole onto a CMD disk, its files named by
+        // their paths anywhere else.
+        let dir = src_disk.zip(entries.as_ref().and_then(|e| e.get(i)));
+        if let Some((d, entry)) = dir.filter(|(d, e)| d.is_subdirectory(e)) {
+            let names = sector64::cmddir::FlatNames::Path;
+            if let Some(ed) = &mut dest.disk {
+                match ed.disk.copy_subdirectory_from(d, entry, names) {
+                    Ok(c) => {
+                        done.extend(c.copied);
+                        failed.extend(
+                            c.skipped
+                                .into_iter()
+                                .map(|(n, why)| format!("\"{n}\": {why}")),
+                        );
+                    }
+                    Err(e) => failed.push(format!("\"{}\": {e}", node.name)),
+                }
+            } else if let Some(stage) = &mut dest.archive {
+                let (members, left) = d.subdirectory_members(entry, names);
+                done.extend(members.iter().map(|f| f.name.clone()));
+                stage.extend(members);
+                failed.extend(left.into_iter().map(|(n, why)| format!("\"{n}\": {why}")));
+            }
+            continue;
+        }
         let r = if let Some(ed) = &mut dest.disk {
             match (src_disk, entries.as_ref().and_then(|e| e.get(i))) {
                 (Some(d), Some(entry)) => {

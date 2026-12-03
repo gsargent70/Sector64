@@ -187,7 +187,12 @@ job with those failure modes designed out:
   subdirectory's files after it as `DIR/NAME`, `s64extract` takes such a
   path, and the block map, validate and repair see every file, so repair
   frees lost blocks on such disks too. A subdirectory with files in it can't
-  be scratched, as CMD DOS's `RD` won't remove one.
+  be scratched, as CMD DOS's `RD` won't remove one. `enter_subdirectory`
+  makes one the current directory, as CMD DOS's `CD` does, so adding,
+  renaming and scratching act there; `make_subdirectory` is `MD`.
+  `copy_subdirectory_from` copies one whole onto another CMD disk, or its
+  files named by their paths (or names) onto any other disk, and
+  `convert_disk` brings them along that way.
 
 - **CRT** (`crt::parse_crt` → `Crt`, `crt::describe`): cartridge images as
   emulators keep them. The header (machine, version, hardware type with its

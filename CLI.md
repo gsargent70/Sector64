@@ -388,7 +388,7 @@ no difference to it.
 ### `s64conv` — convert a disk or archive to another format
 
 ```
-s64conv [--force] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+s64conv [--force] [--names path|name] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
 ```
 
 Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, D2M, or a Zip-Code
@@ -405,11 +405,15 @@ format the output's extension picks.
   LBR keep the types.
 - Disk to disk, a REL file comes along with side sectors built for the new
   disk. So does a REL file from an LNX or `.R00`, which records its record
-  length; from an archive that doesn't, it's left out with the reason. A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS
-  files come along whole, and so do the files on its border. GEOS doesn't
-  use an 8050 or 8250, so going to a D80 or D82 its GEOS files are listed
-  with the reason and left out, as are CMD subdirectories and anything
-  that doesn't fit on the new disk.
+  length; from an archive that doesn't, it's left out with the reason.
+- A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS files
+  come along whole, and so do the files on its border. GEOS doesn't use an
+  8050 or 8250, so going to a D80 or D82 its GEOS files are listed with the
+  reason and left out, as is anything that doesn't fit on the new disk.
+- None of the outputs has subdirectories, so the files in a CMD disk's
+  subdirectories come along named by their paths, `TOOLS/EDIT` (cut to 16
+  characters), or with `--names name` by their own names, `EDIT`. A name
+  that's already there is left out with the reason.
 - Into an archive, a GEOS file goes as its CVT (its icon, description and
   every record; `s64conv` notes it), which goes back onto a GEOS disk
   whole. A REL file goes into an LNX, which keeps its record length (its

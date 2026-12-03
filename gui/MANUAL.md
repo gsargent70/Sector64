@@ -281,6 +281,13 @@ in either direction. Each change is one Undo step, and Undo goes
 back to the directory the change was made in. A boot menu goes
 in the top directory only, where the drive loads from.
 
+F5 copies a subdirectory row too. Onto another CMD disk it stays a
+subdirectory, with everything in it (in the other pane's open
+directory). Onto any other disk, or into a new archive, its files
+go named by their paths (TOOLS/EDIT, cut to 16 characters), and
+so they do with Convert To. s64conv --names name names them by
+their own names instead.
+
 The Disk Map, Validate / Repair, Disk Health and Convert To always
 cover the whole disk, every subdirectory included; Find and Compare
 Panes work on the files listed, so the open directory's. On the
@@ -734,6 +741,9 @@ CONVERTING TO ANOTHER FORMAT
       D82 leaves them out.
     - Into an archive, GEOS files go as their CVTs, and REL
       files into an LNX, which keeps their record length.
+    - The files in a CMD disk's subdirectories come along named
+      by their paths (TOOLS/EDIT), the whole disk's wherever
+      the pane is.
     - Left out, with the toast naming them and saying why:
       GEOS files on a disk that isn't GEOS, REL files going
       into a T64 or LBR, and anything that doesn't fit.

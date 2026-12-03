@@ -15,6 +15,16 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### FMT-22: copy and convert CMD subdirectories (#109)
+
+- [ ] F5 a subdirectory from a real CMD disk image onto another CMD disk,
+      save, and read it on the real drive (or a CMD emulation): the
+      subdirectory and everything in it should be there, and the drive's
+      validate should change nothing.
+- [ ] Convert a real CMD disk with subdirectories to a D81 and load a
+      program from it by its path name (`LOAD"TOOLS/EDIT",8`) on a C128
+      or in VICE.
+
 ### FMT-21: open CMD subdirectories in the window (#108)
 
 - [ ] On a real CMD disk image with subdirectories (from an FD-2000/4000

@@ -1288,7 +1288,13 @@ impl Disk {
     /// ([`Error::FileExists`]) a name already on this disk, and
     /// ([`Error::DiskFull`]) a file that doesn't fit; either way this disk is
     /// left unchanged.
+    ///
+    /// A CMD subdirectory isn't a file: [`Disk::copy_subdirectory_from`]
+    /// copies one.
     pub fn copy_file_from(&mut self, src: &Disk, entry: &Entry) -> Result<()> {
+        if src.is_subdirectory(entry) {
+            return Err(Error::CannotCopy("a CMD subdirectory as a file"));
+        }
         // Directory art copies as directory art, at the end; its name can
         // repeat, as separators' names do.
         if src.is_placeholder(entry) {

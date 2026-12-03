@@ -178,22 +178,73 @@ fn s64val_sees_every_file_and_frees_only_lost_blocks() {
     assert!(map.contains("\"TOOLS/DEEP/INNER\""), "{map}");
 }
 
+/// FMT-22: a subdirectory's files come along, named by their paths or
+/// (`--names name`) their own names; `c1541` reads the flattened disk and
+/// its validate changes nothing.
 #[test]
-fn s64conv_says_why_it_leaves_a_subdirectory_out() {
+fn s64conv_flattens_subdirectories() {
     let at = tmp("conv");
     let img = nested_image(&at);
-    let out = at.join("flat.d64");
-    let (code, _, err) = run(
-        env!("CARGO_BIN_EXE_s64conv"),
-        &[img.to_str().unwrap(), out.to_str().unwrap()],
+    let conv = |names: Option<&str>, out: &Path| {
+        let mut args = vec![];
+        if let Some(n) = names {
+            args.extend(["--names", n]);
+        }
+        args.extend([img.to_str().unwrap(), out.to_str().unwrap()]);
+        run(env!("CARGO_BIN_EXE_s64conv"), &args)
+    };
+    let names_on = |p: &Path| -> Vec<String> {
+        let d = Disk::load(std::fs::read(p).unwrap()).unwrap();
+        d.directory().unwrap().into_iter().map(|e| e.name).collect()
+    };
+    let by_path = at.join("flat.d64");
+    let (code, _, err) = conv(None, &by_path);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(
+        names_on(&by_path),
+        ["TOP", "TOOLS/EDIT", "TOOLS/DEEP/INNER"]
     );
-    // It wrote the rest, but says it left something out.
-    assert_eq!(code, Some(1), "{err}");
-    assert!(
-        err.contains("TOOLS") && err.contains("CMD subdirectory"),
-        "{err}"
+    let by_name = at.join("short.d81");
+    let (code, _, err) = conv(Some("name"), &by_name);
+    assert_eq!(code, Some(0), "{err}");
+    assert_eq!(names_on(&by_name), ["TOP", "EDIT", "INNER"]);
+    let (code, _, err) = conv(Some("nope"), &at.join("x.d64"));
+    assert_eq!(code, Some(2), "{err}");
+
+    // Into an LNX, by path.
+    let lnx = at.join("flat.lnx");
+    let (code, _, err) = conv(None, &lnx);
+    assert_eq!(code, Some(0), "{err}");
+    let members = sector64::parse_lnx(&std::fs::read(&lnx).unwrap()).unwrap();
+    let names: Vec<&str> = members.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["TOP", "TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
+    assert_eq!(members[2].data, b"\x01\x08deep");
+
+    if Command::new("c1541").arg("-help").output().is_err() {
+        eprintln!("skipping the c1541 check: c1541 not found");
+        return;
+    }
+    let before = std::fs::read(&by_path).unwrap();
+    let o = Command::new("c1541")
+        .args([by_path.as_os_str(), "-validate".as_ref()])
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    assert_eq!(
+        std::fs::read(&by_path).unwrap(),
+        before,
+        "validate changed it"
     );
-    let d = Disk::load(std::fs::read(&out).unwrap()).unwrap();
-    let names: Vec<String> = d.directory().unwrap().into_iter().map(|e| e.name).collect();
-    assert_eq!(names, ["TOP"]);
+    let read = at.join("inner.prg");
+    let o = Command::new("c1541")
+        .args([
+            by_path.as_os_str(),
+            "-read".as_ref(),
+            "tools/deep/inner".as_ref(),
+            read.as_os_str(),
+        ])
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(std::fs::read(&read).unwrap(), b"\x01\x08deep");
 }

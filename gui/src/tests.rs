@@ -3243,3 +3243,56 @@ fn f5_copies_out_of_and_into_an_open_cmd_subdirectory() {
 fn names_of(pane: &Pane) -> Vec<String> {
     pane.nodes.iter().map(|n| n.name.clone()).collect()
 }
+
+#[test]
+fn f5_copies_a_cmd_subdirectory_whole_or_flattened() {
+    let pane_of = |disk: Disk| {
+        let mut p = Pane {
+            disk: Some(EditDisk {
+                disk,
+                path: None,
+                dirty: false,
+            }),
+            ..Default::default()
+        };
+        p.refresh();
+        p
+    };
+    let src = pane_of(cmd_disk_with_subdirectories());
+    assert_eq!(names_of(&src), ["TOP", "TOOLS"]);
+
+    // Onto another CMD disk, into its open TOOLS: TOOLS/TOOLS, whole.
+    let mut other = cmd_disk_with_subdirectories();
+    let tools = other.find_entry("TOOLS").unwrap().unwrap();
+    other.enter_subdirectory(&tools).unwrap();
+    let mut cmd = pane_of(other);
+    let status = copy_rows(&src, &mut cmd, &[1], "the other pane");
+    assert_eq!(status, "Copied 4 files to the other pane");
+    assert_eq!(names_of(&cmd), ["EDIT", "DEEP", "TOOLS"]);
+    let disk = &cmd.disk.as_ref().unwrap().disk;
+    let paths: Vec<String> = disk.tree().unwrap().into_iter().map(|t| t.path).collect();
+    assert!(
+        paths.contains(&"TOOLS/TOOLS/DEEP/INNER".to_string()),
+        "{paths:?}"
+    );
+    assert!(disk.validate().unwrap().is_clean());
+    // One undo step takes the lot back off.
+    assert_eq!(cmd.undo.len(), 1);
+    let step = cmd.undo.pop().unwrap();
+    cmd.restore(step.snapshot);
+    assert_eq!(names_of(&cmd), ["EDIT", "DEEP"]);
+
+    // Onto a D64: its files, named by their paths.
+    let mut d64 = pane_of(Disk::format("FLAT", "F1"));
+    copy_rows(&src, &mut d64, &[0, 1], "the D64");
+    assert_eq!(names_of(&d64), ["TOP", "TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
+
+    // Into a new archive: the same.
+    let mut archive = Pane {
+        archive: Some(Vec::new()),
+        ..Default::default()
+    };
+    copy_rows(&src, &mut archive, &[1], "the archive");
+    archive.refresh();
+    assert_eq!(names_of(&archive), ["TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
+}

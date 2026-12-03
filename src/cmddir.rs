@@ -33,6 +33,34 @@ const MAX_DEPTH: usize = 32;
 /// A directory slot: track, sector and slot number (0 to 7).
 pub(crate) type Slot = (u8, u8, usize);
 
+/// How a CMD subdirectory's files are named when they go somewhere without
+/// subdirectories (another kind of disk, or an archive).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FlatNames {
+    /// By their paths, `DIR/NAME` (cut to the 16 characters a name holds).
+    #[default]
+    Path,
+    /// By their own names alone; one that's already there is left out.
+    Name,
+}
+
+impl FlatNames {
+    fn pick(self, path: &str, name: &str) -> String {
+        match self {
+            FlatNames::Path => path.chars().take(16).collect(),
+            FlatNames::Name => name.to_string(),
+        }
+    }
+}
+
+/// What a subdirectory copy did: the files (and subdirectories) copied,
+/// under the names they got, and those left out, with the reason.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TreeCopy {
+    pub copied: Vec<String>,
+    pub skipped: Vec<(String, String)>,
+}
+
 /// One entry of the whole tree, from [`Disk::tree`].
 #[derive(Debug, Clone)]
 pub struct TreeEntry {
@@ -185,6 +213,162 @@ impl Disk {
             let n = u16::from_le_bytes([b[at], b[at + 1]]).saturating_add(1);
             b[at..at + 2].copy_from_slice(&n.to_le_bytes());
         }
+    }
+
+    /// Make subdirectory `name` in the current directory, as CMD DOS's
+    /// `MD`: a header (laid out like the partition's own, with this
+    /// subdirectory's name, where it is and where its parent is) and one
+    /// empty directory block. CMD native disks only.
+    pub fn make_subdirectory(&mut self, name: &str) -> Result<()> {
+        if !matches!(self.geometry(), Geometry::CmdNative { .. }) {
+            return Err(Error::CannotCopy(
+                "a CMD subdirectory onto a disk that isn't CMD native",
+            ));
+        }
+        if self.entry_location(name)?.is_some() {
+            return Err(Error::FileExists);
+        }
+        if self.count_free_data_blocks() < 2 {
+            return Err(Error::DiskFull);
+        }
+        let top = (self.dir_track(), self.geometry().header_sector());
+        let parent = self.cwd.unwrap_or(top);
+        let slot = self.find_dir_slot()?;
+        let header = self.allocate_data_block(None)?;
+        let first = self.allocate_data_block(Some(header))?;
+        let mut h = [0u8; 256];
+        // The ID and DOS type as the partition's header has them.
+        h[0x14..0x1D].copy_from_slice(&self.block(top.0, top.1)?[0x14..0x1D]);
+        (h[0], h[1], h[2]) = (first.0, first.1, b'H');
+        h[4..20].copy_from_slice(&crate::petscii::encode_field(name, 16));
+        (h[0x20], h[0x21]) = header;
+        (h[0x22], h[0x23]) = parent;
+        (h[0x24], h[0x25], h[0x26]) = (slot.0, slot.1, (slot.2 * SLOT_SIZE) as u8);
+        self.block_mut(header.0, header.1)?.copy_from_slice(&h);
+        let b = self.block_mut(first.0, first.1)?;
+        b.fill(0);
+        b[1] = 0xFF;
+        let mut entry = [0u8; SLOT_SIZE - 2];
+        entry[0] = 0x86; // DIR, closed
+        (entry[1], entry[2]) = header;
+        entry[3..19].copy_from_slice(&crate::petscii::encode_field(name, 16));
+        entry[28..30].copy_from_slice(&2u16.to_le_bytes());
+        self.write_slot(slot, &entry)
+    }
+
+    /// Copy subdirectory `dir` of `src` (an entry of its current directory)
+    /// and everything in it into this disk's current directory. Onto a CMD
+    /// native disk it stays a subdirectory, nested ones too; onto any other
+    /// disk its files come along named as `names` says. A file that can't
+    /// come (a name already there, a full disk) is listed with the reason,
+    /// and the rest still come.
+    pub fn copy_subdirectory_from(
+        &mut self,
+        src: &Disk,
+        dir: &Entry,
+        names: FlatNames,
+    ) -> Result<TreeCopy> {
+        if !src.is_subdirectory(dir) {
+            return Err(Error::FileNotFound);
+        }
+        let mut out = TreeCopy::default();
+        if matches!(self.geometry(), Geometry::CmdNative { .. }) {
+            let cwd = self.cwd;
+            let r = self.copy_tree_into(src, dir, &dir.name, 0, &mut out);
+            self.cwd = cwd;
+            r?;
+        } else {
+            for (path, e) in src.files_under(dir) {
+                let name = names.pick(&path, &e.name);
+                let mut renamed = e.clone();
+                if name != e.name {
+                    renamed.name_raw = crate::petscii::encode_field(&name, 16)
+                        .try_into()
+                        .expect("16 bytes");
+                    renamed.name = name.clone();
+                }
+                match self.copy_file_from(src, &renamed) {
+                    Ok(()) => out.copied.push(name),
+                    Err(err) => out.skipped.push((path, format!("as \"{name}\": {err}"))),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Make subdirectory `dir` (at `path`) here, enter it and copy what's
+    /// in it there.
+    fn copy_tree_into(
+        &mut self,
+        src: &Disk,
+        dir: &Entry,
+        path: &str,
+        depth: usize,
+        out: &mut TreeCopy,
+    ) -> Result<()> {
+        if depth > MAX_DEPTH {
+            out.skipped
+                .push((path.to_string(), "nested too deep (a loop?)".into()));
+            return Ok(());
+        }
+        self.make_subdirectory(&dir.name)?;
+        let made = self.find_entry(&dir.name)?.ok_or(Error::FileNotFound)?;
+        self.enter_subdirectory(&made)?;
+        out.copied.push(path.to_string());
+        for e in src.subdirectory(dir) {
+            let at = format!("{path}/{}", e.name);
+            let r = if src.is_subdirectory(&e) {
+                let cwd = self.cwd;
+                let r = self.copy_tree_into(src, &e, &at, depth + 1, out);
+                self.cwd = cwd;
+                r.map(|()| false)
+            } else {
+                self.copy_file_from(src, &e).map(|()| true)
+            };
+            match r {
+                Ok(true) => out.copied.push(at),
+                Ok(false) => {}
+                Err(err) => out.skipped.push((at, err.to_string())),
+            }
+        }
+        Ok(())
+    }
+
+    /// The files (not subdirectories) in subdirectory `dir` and below, each
+    /// with its path from `dir`'s own name (`DIR/NAME`), in tree order.
+    pub fn files_under(&self, dir: &Entry) -> Vec<(String, Entry)> {
+        let mut out = Vec::new();
+        let mut seen = Vec::new();
+        self.descend(dir.clone(), String::new(), 0, &mut seen, &mut |t| {
+            out.push(t)
+        });
+        out.into_iter()
+            .filter(|t| !self.is_subdirectory(&t.entry))
+            .map(|t| (t.path, t.entry))
+            .collect()
+    }
+
+    /// Subdirectory `dir`'s files as archive members, named as `names`
+    /// says, with those that can't be read listed with the reason.
+    pub fn subdirectory_members(
+        &self,
+        dir: &Entry,
+        names: FlatNames,
+    ) -> (Vec<crate::ImportFile>, Vec<(String, String)>) {
+        let (mut files, mut skipped) = (Vec::new(), Vec::new());
+        for (path, e) in self.files_under(dir) {
+            if self.is_placeholder(&e) {
+                continue;
+            }
+            match self.archive_member(&e) {
+                Ok(mut f) => {
+                    f.name = names.pick(&path, &e.name);
+                    files.push(f);
+                }
+                Err(err) => skipped.push((path, err.to_string())),
+            }
+        }
+        (files, skipped)
     }
 
     /// Every entry on the disk: the top directory's, each subdirectory
@@ -571,5 +755,102 @@ pub(crate) mod tests {
         d.enter_subdirectory(&tools).unwrap();
         d.leave_to_top();
         assert!(d.current_path().is_empty());
+    }
+
+    #[test]
+    fn a_made_subdirectory_reads_as_one_and_takes_files() {
+        let mut d = blank();
+        let free = d.blocks_free().unwrap();
+        d.make_subdirectory("GAMES").unwrap();
+        assert_eq!(d.blocks_free().unwrap(), free - 2);
+        assert!(matches!(
+            d.make_subdirectory("GAMES"),
+            Err(crate::Error::FileExists)
+        ));
+        let games = d.find_entry("GAMES").unwrap().unwrap();
+        assert!(d.is_subdirectory(&games));
+        assert_eq!(games.blocks, 2);
+        d.enter_subdirectory(&games).unwrap();
+        assert_eq!(d.current_path(), ["GAMES"]);
+        d.make_subdirectory("OLD").unwrap();
+        let old = d.find_entry("OLD").unwrap().unwrap();
+        d.enter_subdirectory(&old).unwrap();
+        d.write_file("PONG", FileType::Prg, &[7; 700]).unwrap();
+        assert_eq!(d.current_path(), ["GAMES", "OLD"]);
+        assert!(d.leave_subdirectory() && d.leave_subdirectory());
+        let paths: Vec<String> = d.tree().unwrap().into_iter().map(|t| t.path).collect();
+        assert_eq!(paths, ["GAMES", "GAMES/OLD", "GAMES/OLD/PONG"]);
+        assert!(d.validate().unwrap().is_clean());
+        assert!(d.repair_plan().choices.is_empty());
+        // Not on other disks.
+        let mut d64 = Disk::format("X", "01");
+        assert!(d64.make_subdirectory("GAMES").is_err());
+    }
+
+    #[test]
+    fn a_subdirectory_copies_whole_onto_another_cmd_disk() {
+        let src = nested();
+        let tools = src.find_entry("TOOLS").unwrap().unwrap();
+        let mut dest = blank();
+        let c = dest
+            .copy_subdirectory_from(&src, &tools, FlatNames::Path)
+            .unwrap();
+        assert_eq!(
+            c.copied,
+            ["TOOLS", "TOOLS/EDIT", "TOOLS/DEEP", "TOOLS/DEEP/INNER"]
+        );
+        assert!(c.skipped.is_empty());
+        let tree = dest.tree().unwrap();
+        let paths: Vec<&str> = tree.iter().map(|t| t.path.as_str()).collect();
+        assert_eq!(paths, c.copied);
+        let inner = &tree[3].entry;
+        assert_eq!(dest.read_entry(inner).unwrap(), vec![3; 100]);
+        assert!(dest.current_path().is_empty(), "back where it was");
+        assert!(dest.validate().unwrap().is_clean());
+        assert!(dest.repair_plan().choices.is_empty());
+        // Copying it again clashes, and changes nothing.
+        let before = dest.as_bytes().to_vec();
+        assert!(matches!(
+            dest.copy_subdirectory_from(&src, &tools, FlatNames::Path),
+            Err(crate::Error::FileExists)
+        ));
+        assert!(dest.as_bytes() == before);
+        // A plain file can't be copied as a subdirectory, nor a
+        // subdirectory as a file.
+        let top = src.find_entry("TOP").unwrap().unwrap();
+        assert!(dest
+            .copy_subdirectory_from(&src, &top, FlatNames::Path)
+            .is_err());
+        assert!(dest.copy_file_from(&src, &tools).is_err());
+    }
+
+    #[test]
+    fn a_subdirectory_flattens_onto_other_disks_by_path_or_name() {
+        let src = nested();
+        let tools = src.find_entry("TOOLS").unwrap().unwrap();
+        let mut d64 = Disk::format("FLAT", "01");
+        let c = d64
+            .copy_subdirectory_from(&src, &tools, FlatNames::Path)
+            .unwrap();
+        assert_eq!(c.copied, ["TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
+        let e = d64.find_entry("TOOLS/DEEP/INNER").unwrap().unwrap();
+        assert_eq!(d64.read_entry(&e).unwrap(), vec![3; 100]);
+        assert!(d64.validate().unwrap().is_clean());
+
+        // By name, a name already there is left out with the reason.
+        let mut d81 = Disk::format_d81("FLAT", "01");
+        d81.write_file("EDIT", FileType::Prg, &[9]).unwrap();
+        let c = d81
+            .copy_subdirectory_from(&src, &tools, FlatNames::Name)
+            .unwrap();
+        assert_eq!(c.copied, ["INNER"]);
+        assert_eq!(c.skipped.len(), 1);
+        assert_eq!(c.skipped[0].0, "TOOLS/EDIT");
+        assert!(c.skipped[0].1.contains("as \"EDIT\""), "{:?}", c.skipped);
+
+        let (members, left) = src.subdirectory_members(&tools, FlatNames::Path);
+        let names: Vec<&str> = members.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
+        assert!(left.is_empty());
     }
 }

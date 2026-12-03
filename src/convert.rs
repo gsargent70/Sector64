@@ -11,6 +11,7 @@
 //! that isn't GEOS; REL files into a T64 or LBR; a full disk; an unreadable
 //! member) are listed with the reason rather than stopping the conversion.
 
+use crate::cmddir::FlatNames;
 use crate::container::{write_lbr, write_lnx, write_t64, ImportFile};
 use crate::directory::FileType;
 use crate::disk::Disk;
@@ -147,11 +148,18 @@ impl Converted {
     }
 }
 
-/// Convert a disk. A disk target gets the source's name and ID.
+/// Convert a disk. A disk target gets the source's name and ID. The files
+/// in CMD subdirectories come along named by their paths (`DIR/NAME`); see
+/// [`convert_disk_with`].
 pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
+    convert_disk_with(src, to, FlatNames::Path)
+}
+
+/// [`convert_disk`], with the files in CMD subdirectories named as `names`
+/// says (none of the targets has subdirectories).
+pub fn convert_disk_with(src: &Disk, to: Target, names: FlatNames) -> Result<Converted> {
     let entries = src.top_directory()?;
     let (mut copied, mut skipped) = (Vec::new(), Vec::new());
-    let subdirectory = "a CMD subdirectory: its files aren't copied yet";
     if to.is_disk() {
         let header = src.header()?;
         let mut disk = to.blank(&header.name, &header.id);
@@ -167,7 +175,9 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
         }
         for e in &entries {
             if src.is_subdirectory(e) {
-                skipped.push((e.name.clone(), subdirectory.to_string()));
+                let c = disk.copy_subdirectory_from(src, e, names)?;
+                copied.extend(c.copied);
+                skipped.extend(c.skipped);
                 continue;
             }
             match disk.copy_file_from(src, e) {
@@ -190,9 +200,20 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
             notes.push((e.name.clone(), "a separator line, left out".to_string()));
             continue;
         }
-        let why = if src.is_subdirectory(e) {
-            Some(subdirectory.to_string())
-        } else if e.file_type == FileType::Rel && to != Target::Lnx {
+        if src.is_subdirectory(e) {
+            let (members, left) = src.subdirectory_members(e, names);
+            skipped.extend(left);
+            for f in members {
+                if f.file_type == FileType::Rel && to != Target::Lnx {
+                    let why = "a REL file goes into an LNX only, which keeps its record length";
+                    skipped.push((f.name, why.to_string()));
+                } else {
+                    files.push(f);
+                }
+            }
+            continue;
+        }
+        let why = if e.file_type == FileType::Rel && to != Target::Lnx {
             Some("a REL file goes into an LNX only, which keeps its record length".to_string())
         } else {
             None

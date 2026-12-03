@@ -2,8 +2,14 @@
 
 _s64conv() {
     local cur=${COMP_WORDS[COMP_CWORD]}
+    local prev=${COMP_WORDS[COMP_CWORD-1]}
+    case $prev in
+        --names)
+            return
+            ;;
+    esac
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--force -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--force --names -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))
