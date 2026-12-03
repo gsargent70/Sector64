@@ -1861,7 +1861,11 @@ impl App {
                 // Arrow keys move through the current display order.
                 // The filter can hide rows, so clamp to what's shown.
                 // With Alt they move the selected file through the directory.
-                if i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp) {
+                // With Ctrl (Cmd on a Mac) they're something else: Cmd+Up
+                // goes up out of a CMD subdirectory.
+                let arrow =
+                    i.key_pressed(egui::Key::ArrowDown) || i.key_pressed(egui::Key::ArrowUp);
+                if arrow && !i.modifiers.command {
                     let down = i.key_pressed(egui::Key::ArrowDown);
                     if i.modifiers.alt {
                         if editable && has_sel && in_dir_order {

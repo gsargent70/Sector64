@@ -3385,3 +3385,32 @@ fn the_directory_exports_as_petscii_text_and_a_picture() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Ctrl+Up (Cmd+Up on a Mac, where it leaves a CMD subdirectory) doesn't
+/// also move the selection, as a plain Up does.
+#[test]
+fn a_command_arrow_leaves_the_selection_alone() {
+    let mut app = app_with_disk();
+    app.add("ONE".into(), b"\x01\x08");
+    app.add("TWO".into(), b"\x01\x08");
+    app.apply(Act::Select(1));
+    let ctx = egui::Context::default();
+    let press = |app: &mut App, modifiers| {
+        let input = egui::RawInput {
+            modifiers,
+            events: vec![egui::Event::Key {
+                key: egui::Key::ArrowUp,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| app.frame_ui(ctx));
+    };
+    press(&mut app, egui::Modifiers::COMMAND);
+    assert_eq!(app.pane.selected, Some(1));
+    press(&mut app, egui::Modifiers::NONE);
+    assert_eq!(app.pane.selected, Some(0));
+}
