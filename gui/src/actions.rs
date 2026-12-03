@@ -117,9 +117,24 @@ impl App {
         false
     }
 
-    /// Enter or a double-click: in a ZIP's listing, open a disk image or
-    /// archive member in this pane; anything else is extracted.
+    /// Enter or a double-click: a CMD subdirectory opens in the pane; in a
+    /// ZIP's listing, a disk image or archive member opens in this pane;
+    /// anything else is extracted.
     pub(crate) fn activate(&mut self) {
+        if let (Some(i), Some(ed)) = (self.pane.selected, &mut self.pane.disk) {
+            let entry = ed.disk.directory().ok().and_then(|d| d.into_iter().nth(i));
+            if let Some(e) = entry.filter(|e| ed.disk.is_subdirectory(e)) {
+                match ed.disk.enter_subdirectory(&e) {
+                    Ok(()) => {
+                        let path = ed.disk.current_path().join("/");
+                        self.show_directory_change();
+                        self.status = format!("In /{path}");
+                    }
+                    Err(err) => self.status = format!("Cannot open \"{}\": {err}", e.name),
+                }
+                return;
+            }
+        }
         let member = self
             .pane
             .selected
@@ -143,6 +158,35 @@ impl App {
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let opened = open_member(&node.name.clone(), data, &zip_name);
         self.finish_open(&zip, opened);
+    }
+
+    /// Up out of the CMD subdirectory the pane shows, selecting the one it
+    /// came out of.
+    pub(crate) fn up_directory(&mut self) {
+        let Some(ed) = &mut self.pane.disk else {
+            return;
+        };
+        let left = ed.disk.current_path().pop();
+        if !ed.disk.leave_subdirectory() {
+            return;
+        }
+        let path = ed.disk.current_path().join("/");
+        self.show_directory_change();
+        self.pane.selected = left.and_then(|name| {
+            self.pane
+                .nodes
+                .iter()
+                .position(|n| n.badge == "dir" && n.name == name)
+        });
+        self.status = format!("In /{path}");
+    }
+
+    /// The pane's disk shows another directory: list it afresh.
+    fn show_directory_change(&mut self) {
+        self.pane.selected = None;
+        self.pane.marked.clear();
+        self.pane.renaming = None;
+        self.pane.refresh();
     }
 
     /// Stop waiting for a background load; the pane stays as it was.
@@ -390,6 +434,7 @@ impl App {
                 self.edit_disk(|d| d.undelete(n, ft).map(|()| ((), done)));
             }
             Act::Activate => self.activate(),
+            Act::UpDirectory => self.up_directory(),
             Act::OpenDiskName => {
                 if let Some(h) = self.pane.disk.as_ref().and_then(|e| e.disk.header().ok()) {
                     self.disk_name = h.name;
@@ -1594,6 +1639,13 @@ impl App {
     /// Add a boot menu, called MENU, first on the disk.
     pub(crate) fn add_boot_menu(&mut self) {
         let Some(ed) = &self.pane.disk else { return };
+        // A drive loads the first file of the top directory.
+        if !ed.disk.current_path().is_empty() {
+            self.status = "Cannot add a boot menu in a subdirectory: go up to the top \
+                           directory first"
+                .into();
+            return;
+        }
         let has_programs = ed.disk.directory().is_ok_and(|d| {
             d.iter()
                 .any(|e| e.file_type == FileType::Prg && e.blocks > 0)

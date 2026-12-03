@@ -2988,3 +2988,258 @@ fn rel_and_geos_files_go_into_a_new_archive_whole() {
     assert!(back.is_geos_file(&e));
     assert_eq!(back.read_entry(&e).unwrap(), vec![5; 300]);
 }
+
+/// A CMD native disk (as tests/cmd_subdirs.rs builds one): TOP, then
+/// subdirectory TOOLS holding EDIT and subdirectory DEEP.
+fn cmd_disk_with_subdirectories() -> Disk {
+    let mut d = vec![0u8; 1_658_880];
+    let at = |t: usize, s: usize| ((t - 1) * 256 + s) * 256;
+    d[at(1, 1)..at(1, 1) + 3].copy_from_slice(&[1, 34, b'H']);
+    d[at(1, 1) + 4..at(1, 1) + 10].copy_from_slice(b"NESTED");
+    d[at(1, 1) + 10..at(1, 1) + 20].fill(0xA0);
+    d[at(1, 2) + 8] = 25; // last track
+    d[at(1, 34) + 1] = 0xFF;
+    for t in 1..=25usize {
+        let bitmap = if t <= 7 {
+            at(1, 2) + 0x20 + (t - 1) * 32
+        } else {
+            at(1, 3 + (t - 8) / 8) + ((t - 8) % 8) * 32
+        };
+        d[bitmap..bitmap + 32].fill(0xFF);
+    }
+    let t1 = at(1, 2) + 0x20;
+    d[t1..t1 + 4].fill(0);
+    d[t1 + 4] = 0x1F;
+    let mut d = Disk::load(d).unwrap();
+    // Where `name` is listed in the directory starting at `first`.
+    let slot_of = |d: &Disk, first: (u8, u8), name: &str| {
+        let (mut t, mut s) = first;
+        while t != 0 {
+            let b = d.block(t, s).unwrap();
+            for o in (0..256).step_by(32) {
+                let n: Vec<u8> = b[o + 5..o + 21]
+                    .iter()
+                    .copied()
+                    .take_while(|&c| c != 0xA0)
+                    .collect();
+                if b[o + 2] != 0 && n == name.as_bytes() {
+                    return (t, s, o);
+                }
+            }
+            (t, s) = (b[0], b[1]);
+        }
+        panic!("{name} not found");
+    };
+    // Write `name` at the top, then move its entry to `dir`'s directory.
+    let put = |d: &mut Disk, dir: (u8, u8), name: &str, data: &[u8]| {
+        d.write_file(name, FileType::Prg, data).unwrap();
+        if dir == (1, 34) {
+            return (1, 34, slot_of(d, (1, 34), name).2);
+        }
+        let (t, s, o) = slot_of(d, (1, 34), name);
+        let raw = d.block(t, s).unwrap()[o + 2..o + 32].to_vec();
+        d.block_mut(t, s).unwrap()[o + 2..o + 32].fill(0);
+        let b = d.block_mut(dir.0, dir.1).unwrap();
+        let o = (0..256).step_by(32).find(|&o| b[o + 2] == 0).unwrap();
+        b[o + 2..o + 32].copy_from_slice(&raw);
+        (dir.0, dir.1, o)
+    };
+    // Make subdirectory `name` in the directory starting at `dir`, whose
+    // header is `parent`; returns its own first directory block.
+    let make_dir = |d: &mut Disk, dir: (u8, u8), parent: (u8, u8), name: &str| {
+        let (t, s, o) = put(d, dir, name, &[0; 300]);
+        let b = d.block_mut(t, s).unwrap();
+        b[o + 2] = 0x86; // DIR, closed
+        let header = (b[o + 3], b[o + 4]);
+        let first = {
+            let h = d.block(header.0, header.1).unwrap();
+            (h[0], h[1])
+        };
+        let b = d.block_mut(first.0, first.1).unwrap();
+        b.fill(0);
+        b[1] = 0xFF;
+        let h = d.block_mut(header.0, header.1).unwrap();
+        h[2..].fill(0);
+        h[2] = b'H';
+        h[4..4 + name.len()].copy_from_slice(name.as_bytes());
+        h[4 + name.len()..20].fill(0xA0);
+        h[0x20..0x22].copy_from_slice(&[header.0, header.1]);
+        h[0x22..0x24].copy_from_slice(&[parent.0, parent.1]);
+        h[0x24..0x27].copy_from_slice(&[t, s, o as u8]);
+        (first, header)
+    };
+    put(&mut d, (1, 34), "TOP", &[1, 8, 9]);
+    let (tools, tools_header) = make_dir(&mut d, (1, 34), (1, 1), "TOOLS");
+    put(&mut d, tools, "EDIT", &[2; 1000]);
+    let (deep, _) = make_dir(&mut d, tools, tools_header, "DEEP");
+    put(&mut d, deep, "INNER", b"\x01\x08deep");
+    d
+}
+
+#[test]
+fn a_cmd_subdirectory_opens_in_the_pane_and_files_are_edited_there() {
+    let mut app = App {
+        pane: Pane {
+            disk: Some(EditDisk {
+                disk: cmd_disk_with_subdirectories(),
+                path: None,
+                dirty: false,
+            }),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    app.pane.refresh();
+    assert_eq!(names(&app), ["TOP", "TOOLS"]);
+    assert!(app.pane.nodes[1]
+        .data
+        .as_ref()
+        .unwrap_err()
+        .contains("Enter"));
+
+    // Enter on TOOLS opens it.
+    app.apply(Act::Select(1));
+    app.apply(Act::Activate);
+    assert_eq!(names(&app), ["EDIT", "DEEP"]);
+    assert!(app.pane.title.contains("   /TOOLS"), "{}", app.pane.title);
+    assert_eq!(app.status, "In /TOOLS");
+
+    // Files added, renamed and deleted go there, each one undo step.
+    app.add("NOTES".into(), b"\x01\x08hello");
+    assert_eq!(names(&app), ["EDIT", "DEEP", "NOTES"]);
+    app.apply(Act::Select(0));
+    app.pane.rename_to = "EDITOR".into();
+    app.rename();
+    app.apply(Act::Select(2));
+    app.delete();
+    assert_eq!(names(&app), ["EDITOR", "DEEP"]);
+    app.apply(Act::Undo);
+    assert_eq!(names(&app), ["EDITOR", "DEEP", "NOTES"]);
+    let disk = &app.pane.disk.as_ref().unwrap().disk;
+    let tree = disk.tree().unwrap();
+    let paths: Vec<&str> = tree.iter().map(|t| t.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "TOP",
+            "TOOLS",
+            "TOOLS/EDITOR",
+            "TOOLS/DEEP",
+            "TOOLS/DEEP/INNER",
+            "TOOLS/NOTES"
+        ]
+    );
+    assert!(disk.validate().unwrap().is_clean());
+
+    // Extract works on the rows shown: the node holds the file's bytes.
+    assert_eq!(app.pane.nodes[2].data.as_ref().unwrap(), b"\x01\x08hello");
+
+    // Down into DEEP, then Backspace (Cmd+Up on a Mac) back up twice.
+    app.apply(Act::Select(1));
+    app.apply(Act::Activate);
+    assert_eq!(names(&app), ["INNER"]);
+    assert!(
+        app.pane.title.contains("   /TOOLS/DEEP"),
+        "{}",
+        app.pane.title
+    );
+    let ctx = egui::Context::default();
+    let up = egui::Event::Key {
+        key: if cfg!(target_os = "macos") {
+            egui::Key::ArrowUp
+        } else {
+            egui::Key::Backspace
+        },
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: if cfg!(target_os = "macos") {
+            egui::Modifiers::COMMAND
+        } else {
+            egui::Modifiers::NONE
+        },
+    };
+    let press_up = |app: &mut App| {
+        let input = egui::RawInput {
+            modifiers: match &up {
+                egui::Event::Key { modifiers, .. } => *modifiers,
+                _ => egui::Modifiers::NONE,
+            },
+            events: vec![up.clone()],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| app.frame_ui(ctx));
+    };
+    press_up(&mut app);
+    assert_eq!(names(&app), ["EDITOR", "DEEP", "NOTES"]);
+    assert_eq!(
+        app.pane.selected,
+        Some(1),
+        "the subdirectory it came out of"
+    );
+    press_up(&mut app);
+    assert_eq!(names(&app), ["TOP", "TOOLS"]);
+    assert_eq!(app.pane.selected, Some(1));
+    assert!(!app.pane.title.contains('/'), "{}", app.pane.title);
+    // At the top it stays put, and the row is still there to open.
+    press_up(&mut app);
+    assert_eq!(names(&app), ["TOP", "TOOLS"]);
+
+    // No boot menu inside a subdirectory.
+    app.apply(Act::Activate);
+    app.add_boot_menu();
+    assert!(app.status.contains("go up to the top"), "{}", app.status);
+}
+
+#[test]
+fn f5_copies_out_of_and_into_an_open_cmd_subdirectory() {
+    let mut cmd = cmd_disk_with_subdirectories();
+    let tools = cmd.find_entry("TOOLS").unwrap().unwrap();
+    cmd.enter_subdirectory(&tools).unwrap();
+    let mut src = Pane {
+        disk: Some(EditDisk {
+            disk: cmd,
+            path: None,
+            dirty: false,
+        }),
+        ..Default::default()
+    };
+    src.refresh();
+    let mut d64 = Pane {
+        disk: Some(EditDisk {
+            disk: Disk::format("FLAT", "F1"),
+            path: None,
+            dirty: false,
+        }),
+        ..Default::default()
+    };
+    d64.refresh();
+    // EDIT (row 0) out to the D64.
+    assert_eq!(
+        copy_rows(&src, &mut d64, &[0], "the D64"),
+        "Copied \"EDIT\" to the D64"
+    );
+    let flat = &d64.disk.as_ref().unwrap().disk;
+    let e = flat.find_entry("EDIT").unwrap().unwrap();
+    assert_eq!(flat.read_entry(&e).unwrap(), vec![2; 1000]);
+    // And back into TOOLS under another name.
+    d64.disk
+        .as_mut()
+        .unwrap()
+        .disk
+        .rename_entry(0, "EDIT2")
+        .unwrap();
+    d64.refresh();
+    assert_eq!(
+        copy_rows(&d64, &mut src, &[0], "TOOLS"),
+        "Copied \"EDIT2\" to TOOLS"
+    );
+    assert_eq!(names_of(&src), ["EDIT", "DEEP", "EDIT2"]);
+    let disk = &src.disk.as_ref().unwrap().disk;
+    assert!(disk.tree().unwrap().iter().any(|t| t.path == "TOOLS/EDIT2"));
+    assert!(disk.validate().unwrap().is_clean());
+}
+
+fn names_of(pane: &Pane) -> Vec<String> {
+    pane.nodes.iter().map(|n| n.name.clone()).collect()
+}

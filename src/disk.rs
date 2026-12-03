@@ -27,6 +27,10 @@ pub struct Disk {
     /// For a disk read from a G64: what the G64 held that the disk can't
     /// (sectors held twice, tracks past 35, half tracks).
     g64: Option<crate::g64::G64Extras>,
+    /// The CMD subdirectory file operations act in, as CMD DOS's `CD`
+    /// sets it: its header block. `None` for the top directory. See
+    /// [`Disk::enter_subdirectory`].
+    pub(crate) cwd: Option<(u8, u8)>,
 }
 
 /// The signature an X64 file (an old VICE disk image: a 64-byte header, then
@@ -139,6 +143,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base,
             g64,
+            cwd: None,
         };
         // For 1541 40-track images, guess the extended-BAM format from the sector.
         if matches!(geom, Geometry::Cbm1541 { tracks } if tracks > bam::BAM_TRACKS) {
@@ -162,6 +167,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            cwd: None,
         };
 
         let bam_off = geometry::ts_to_offset(DIRECTORY_TRACK, 0, track_count).unwrap();
@@ -283,6 +289,15 @@ impl Disk {
         self.geom.directory_first_sector()
     }
 
+    /// The first block of the directory file operations act in: the top
+    /// directory's, or the current CMD subdirectory's (from its header).
+    pub(crate) fn dir_start(&self) -> (u8, u8) {
+        match self.cwd.and_then(|(t, s)| self.block(t, s).ok()) {
+            Some(h) => (h[0], h[1]),
+            None => (self.dir_track(), self.dir_first()),
+        }
+    }
+
     /// Create a blank, freshly formatted 1581 (D81, 80-track) disk.
     pub fn format_d81(name: &str, id: &str) -> Disk {
         let geom = Geometry::Cbm1581;
@@ -295,6 +310,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            cwd: None,
         };
         let id_bytes = petscii::encode_field(id, 2);
 
@@ -372,6 +388,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            cwd: None,
         };
         {
             let b = disk.block_mut(39, 0).unwrap();
@@ -433,6 +450,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            cwd: None,
         };
 
         // Header / side-0 BAM sector (18/0).
@@ -553,13 +571,26 @@ impl Disk {
     /// the original did not guard: it bounds-checks each link through
     /// [`Disk::block`], and it rejects a chain that revisits a sector (a cycle)
     /// or runs longer than the disk could possibly hold.
+    ///
+    /// On a CMD disk with a subdirectory entered
+    /// ([`Disk::enter_subdirectory`]), it's that subdirectory's entries.
     pub fn directory(&self) -> Result<Vec<Entry>> {
+        self.directory_from(self.dir_start())
+    }
+
+    /// The top directory's entries, whichever directory is current.
+    pub(crate) fn top_directory(&self) -> Result<Vec<Entry>> {
+        self.directory_from((self.dir_track(), self.dir_first()))
+    }
+
+    pub(crate) fn directory_from_start(&self, start: (u8, u8)) -> Result<Vec<Entry>> {
+        self.directory_from(start)
+    }
+
+    fn directory_from(&self, (mut track, mut sector): (u8, u8)) -> Result<Vec<Entry>> {
         let mut entries = Vec::new();
         let mut visited: Vec<(u8, u8)> = Vec::new();
         let max_sectors = self.geom.total_blocks() as usize;
-
-        let mut track = self.dir_track();
-        let mut sector = self.dir_first();
 
         loop {
             if visited.contains(&(track, sector)) {
@@ -696,7 +727,7 @@ impl Disk {
         };
 
         let nested = self.nested_slots().into_iter().map(|(_, e)| e);
-        for entry in self.directory()?.into_iter().chain(nested) {
+        for entry in self.top_directory()?.into_iter().chain(nested) {
             if self.is_placeholder(&entry) {
                 continue;
             }
@@ -1052,7 +1083,7 @@ impl Disk {
     /// Find a free directory slot, extending the directory chain with a new
     /// sector if every existing one is full. Returns (track, sector, slot).
     pub(crate) fn find_dir_slot(&mut self) -> Result<(u8, u8, usize)> {
-        let (mut track, mut sector) = (self.dir_track(), self.dir_first());
+        let (mut track, mut sector) = self.dir_start();
         let mut visited: Vec<(u8, u8)> = Vec::new();
         loop {
             if visited.contains(&(track, sector)) {
@@ -1070,7 +1101,14 @@ impl Disk {
             }
             if next_track == 0 {
                 // Extend: allocate a new directory sector and link to it.
-                let (nt, ns) = self.allocate_dir_block(sector)?;
+                // A subdirectory's can be anywhere, and its entry counts it.
+                let (nt, ns) = if self.cwd.is_some() {
+                    let at = self.allocate_data_block(Some((track, sector)))?;
+                    self.count_subdirectory_block();
+                    at
+                } else {
+                    self.allocate_dir_block(sector)?
+                };
                 {
                     let b = self.block_mut(track, sector)?;
                     b[0] = nt;
@@ -1158,7 +1196,7 @@ impl Disk {
     /// (case-insensitive), as (track, sector, slot).
     pub(crate) fn entry_location(&self, name: &str) -> Result<Option<(u8, u8, usize)>> {
         let target = name.to_ascii_uppercase();
-        let (mut track, mut sector) = (self.dir_track(), self.dir_first());
+        let (mut track, mut sector) = self.dir_start();
         let mut visited: Vec<(u8, u8)> = Vec::new();
         loop {
             if visited.contains(&(track, sector)) {

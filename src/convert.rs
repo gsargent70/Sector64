@@ -149,7 +149,7 @@ impl Converted {
 
 /// Convert a disk. A disk target gets the source's name and ID.
 pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
-    let entries = src.directory()?;
+    let entries = src.top_directory()?;
     let (mut copied, mut skipped) = (Vec::new(), Vec::new());
     let subdirectory = "a CMD subdirectory: its files aren't copied yet";
     if to.is_disk() {

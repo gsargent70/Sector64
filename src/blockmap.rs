@@ -292,7 +292,7 @@ impl Disk {
 
         // The top directory's entries, then those in CMD subdirectories,
         // named by their paths.
-        map.files = self.directory().unwrap_or_default();
+        map.files = self.top_directory().unwrap_or_default();
         map.files
             .extend(self.nested_slots().into_iter().map(|(_, e)| e));
         map.chains = vec![Vec::new(); map.files.len()];

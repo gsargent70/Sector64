@@ -270,12 +270,23 @@ COLUMNS AND TYPE BADGES
 Columns are padded to line up, so sizes and units sit in neat
 columns however long the names are.
 
-A CMD disk (D2M or DNP) can have subdirectories. The window lists
-the top directory, each subdirectory as a DIR row; it can't open
-one yet. The Disk Map, Validate / Repair and Disk Health see every
-file in every subdirectory, and on the command line s64ls lists
-them as DIR/NAME and s64extract takes that path. A subdirectory
-with files in it can't be deleted, as CMD DOS won't remove one.
+A CMD disk (D2M or DNP) can have subdirectories, listed as DIR
+rows. Enter or a double-click on one opens it in the pane, and the
+title line ends with where you are (/TOOLS/DEEP). Backspace, or
+View > Up a Directory, goes back up. While a subdirectory is open,
+what you do to files happens there, as after CMD DOS's CD: adding
+files (and dropping them on the window), renaming, deleting,
+locking, moving, changing type, undeleting and copying with F5
+in either direction. Each change is one Undo step, and Undo goes
+back to the directory the change was made in. A boot menu goes
+in the top directory only, where the drive loads from.
+
+The Disk Map, Validate / Repair, Disk Health and Convert To always
+cover the whole disk, every subdirectory included; Find and Compare
+Panes work on the files listed, so the open directory's. On the
+command line s64ls lists files in subdirectories as DIR/NAME, and
+s64extract takes that path. A subdirectory with files in it can't
+be deleted, as CMD DOS won't remove one.
 
 SORTING
 
@@ -1237,7 +1248,9 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 19).
     Tab         Dual view: move the focus to the other pane
     F5          Dual view: copy the selected file(s) to the
                 other pane
-    Enter       Extract the selected file
+    Enter       Extract the selected file (or open the selected
+                CMD subdirectory)
+    Backspace   Up out of a CMD subdirectory
     Delete      Delete / scratch the selected file(s)
     F2          Rename the selected file (in place)
     Up / Down   Move the selection
@@ -1312,7 +1325,8 @@ ON A MAC
 
   - Wherever this manual says Ctrl, use Cmd.
   - The "delete" key deletes the selected file. F2 and F5 need fn
-    held down on most Mac keyboards.
+    held down on most Mac keyboards. Cmd+Up goes up out of a CMD
+    subdirectory.
   - Open dialogs show every file instead of listing the known
     types first.
   - The app isn't signed, so macOS blocks it until you allow it:

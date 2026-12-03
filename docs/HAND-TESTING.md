@@ -15,6 +15,16 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### FMT-21: open CMD subdirectories in the window (#108)
+
+- [ ] On a real CMD disk image with subdirectories (from an FD-2000/4000
+      or a CMD HD), open a subdirectory, add a file there, rename and
+      delete one, save, then read the disk on the real drive (or a CMD
+      emulation): the files should be in that subdirectory, and the
+      drive's validate should change nothing.
+- [ ] Check the title line, Backspace and View > Up a Directory look and
+      feel right, and that a long path fits in a narrow window.
+
 ### EDIT-19: REL files from an LNX onto a disk (#107)
 
 - [ ] Open a real Lynx archive holding a REL file, copy it (F5) onto a

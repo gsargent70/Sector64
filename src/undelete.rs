@@ -44,8 +44,8 @@ impl Disk {
     pub fn scratched(&self) -> Result<Vec<Scratched>> {
         self.directory()?; // the chain is sound
         let map = self.block_map();
-        let dir = self.geometry().directory_track();
-        let (chain, _) = self.walk(dir, self.geometry().directory_first_sector());
+        let (t, s) = self.dir_start();
+        let (chain, _) = self.walk(t, s);
         let mut out = Vec::new();
         for (t, s) in chain {
             let block = self.block(t, s)?;

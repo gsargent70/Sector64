@@ -367,6 +367,8 @@ enum Act {
     /// Enter or a double-click on a row: open it if it's a disk image or
     /// archive in a ZIP's listing, else extract it.
     Activate,
+    /// Up out of the CMD subdirectory the pane shows.
+    UpDirectory,
     /// Give the disk the name and ID typed in the Disk Name dialog.
     SetHeader,
     /// Open the Name Characters dialog on the selected entry.

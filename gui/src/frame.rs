@@ -97,6 +97,18 @@ impl App {
             .map(|n| n.data.is_ok())
             .unwrap_or(false);
         let any_extractable = self.pane.nodes.iter().any(|n| n.data.is_ok());
+        // A CMD subdirectory row opens with Enter or a double-click.
+        let sel_dir = self.pane.disk.is_some()
+            && self
+                .pane
+                .selected
+                .and_then(|i| self.pane.nodes.get(i))
+                .is_some_and(|n| n.badge == "dir");
+        let in_subdir = self
+            .pane
+            .disk
+            .as_ref()
+            .is_some_and(|ed| !ed.disk.current_path().is_empty());
 
         // Local copies of edited strings (write back after the frame).
         let mut out_dir = std::mem::take(&mut self.out_dir);
@@ -557,6 +569,15 @@ impl App {
                         "open a disk or archive to see its pictures",
                     ) {
                         acts.push(Act::ToggleGallery);
+                    }
+                    if menu_entry(
+                        ui,
+                        in_subdir,
+                        entry(&ic.blank, "Up a Directory", up_key()),
+                        "back to the directory this CMD subdirectory is in",
+                        "open a CMD subdirectory first (Enter on a DIR row)",
+                    ) {
+                        acts.push(Act::UpDirectory);
                     }
                     ui.separator();
                     if menu_entry(
@@ -1769,8 +1790,18 @@ impl App {
                 if i.modifiers.command && i.key_pressed(egui::Key::A) && n > 0 {
                     acts.push(Act::SelectAll);
                 }
-                if i.key_pressed(egui::Key::Enter) && sel_extractable {
+                if i.key_pressed(egui::Key::Enter) && (sel_extractable || sel_dir) {
                     acts.push(Act::Activate);
+                }
+                // Up out of a CMD subdirectory: Backspace (on a Mac, whose
+                // Backspace deletes, Cmd+Up).
+                let up = if cfg!(target_os = "macos") {
+                    i.modifiers.command && i.key_pressed(egui::Key::ArrowUp)
+                } else {
+                    !i.modifiers.any() && i.key_pressed(egui::Key::Backspace)
+                };
+                if up && in_subdir {
+                    acts.push(Act::UpDirectory);
                 }
                 // A Mac's "delete" key is Backspace.
                 let delete = i.key_pressed(egui::Key::Delete)
@@ -1856,5 +1887,14 @@ impl App {
         let now = ctx.input(|i| i.time);
         self.pump_toasts(now);
         self.show_toasts(ctx);
+    }
+}
+
+/// The key that goes up out of a CMD subdirectory, as the View menu shows it.
+fn up_key() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Cmd+Up"
+    } else {
+        "Backspace"
     }
 }

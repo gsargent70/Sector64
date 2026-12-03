@@ -510,15 +510,21 @@ impl Disk {
     /// [`Disk::entry_slots`], then the slots in CMD subdirectories, in the
     /// order of [`BlockMap::files`].
     pub(crate) fn all_slots(&self) -> Result<Vec<(Slot, Entry)>> {
-        let mut slots = self.entry_slots()?;
+        let mut slots = self.slots_of((self.dir_track(), self.dir_first()))?;
         slots.extend(self.nested_slots());
         Ok(slots)
     }
 
+    /// The current directory's used slots (the top directory's, or the
+    /// current CMD subdirectory's).
     pub(crate) fn entry_slots(&self) -> Result<Vec<(Slot, Entry)>> {
-        self.directory()?; // the chain is sound
-        let dir = self.geometry().directory_track();
-        let (chain, _) = self.walk(dir, self.geometry().directory_first_sector());
+        self.slots_of(self.dir_start())
+    }
+
+    /// The used slots of the directory starting at (`t`, `s`).
+    fn slots_of(&self, (t, s): (u8, u8)) -> Result<Vec<(Slot, Entry)>> {
+        self.directory_from_start((t, s))?; // the chain is sound
+        let (chain, _) = self.walk(t, s);
         let mut out = Vec::new();
         for (t, s) in chain {
             for i in 0..SLOTS_PER_SECTOR {

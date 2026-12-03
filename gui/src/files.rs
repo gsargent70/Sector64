@@ -239,8 +239,7 @@ pub(crate) fn disk_nodes(disk: &Disk) -> (String, Vec<Node>) {
             // file: say what's in it.
             data: if disk.is_subdirectory(e) {
                 Err(format!(
-                    "a CMD subdirectory of {} entries: the window can't open \
-                     subdirectories yet (s64ls lists them, s64extract takes DIR/NAME)",
+                    "a CMD subdirectory of {} entries: Enter or a double-click opens it",
                     disk.subdirectory(e).len()
                 ))
             } else {
@@ -263,8 +262,18 @@ pub(crate) fn disk_title(disk: &Disk, header: sector64::Result<sector64::Header>
         .blocks_free()
         .map(|f| format!("{f} free"))
         .unwrap_or_default();
+    // In a CMD subdirectory, where.
+    let path = disk.current_path();
+    let place = if path.is_empty() {
+        String::new()
+    } else {
+        format!("   /{}", path.join("/"))
+    };
     match header {
-        Ok(h) => format!("Disk  0 \"{}\" {} {}   {}", h.name, h.id, h.dos_type, free),
+        Ok(h) => format!(
+            "Disk  0 \"{}\" {} {}   {free}{place}",
+            h.name, h.id, h.dos_type
+        ),
         Err(e) => format!("Disk (header error: {e})"),
     }
 }

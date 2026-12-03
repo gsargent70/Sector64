@@ -15,13 +15,16 @@
 //! the `DIR` entry's own chain is the header and then the directory blocks.
 //! Its files' blocks can be anywhere in the partition.
 //!
-//! [`Disk::directory`] lists the top directory only. [`Disk::tree`] lists
-//! everything, each subdirectory's files after its entry, with their paths;
-//! the block map, validate and repair see every file.
+//! [`Disk::directory`] lists the current directory: the top one, unless a
+//! subdirectory has been entered with [`Disk::enter_subdirectory`] (as
+//! CMD DOS's `CD`), when adding, renaming, scratching and the other file
+//! operations act there too. [`Disk::tree`] lists everything from the top,
+//! each subdirectory's files after its entry, with their paths; the block
+//! map, validate and repair always see every file.
 
 use crate::directory::{Entry, FileType, SLOTS_PER_SECTOR, SLOT_SIZE};
 use crate::disk::Disk;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::geometry::Geometry;
 
 /// How deep subdirectories may nest before they're taken to be a loop.
@@ -86,13 +89,111 @@ impl Disk {
         }
     }
 
+    /// Make subdirectory `dir`, an entry of the current directory, the
+    /// current directory, as CMD DOS's `CD` does.
+    pub fn enter_subdirectory(&mut self, dir: &Entry) -> Result<()> {
+        let listed = self.directory()?.iter().any(|e| {
+            (e.first_track, e.first_sector, &e.name_raw)
+                == (dir.first_track, dir.first_sector, &dir.name_raw)
+        });
+        if !self.is_subdirectory(dir) || !listed {
+            return Err(Error::FileNotFound);
+        }
+        let header = (dir.first_track, dir.first_sector);
+        let h = self.block(header.0, header.1)?;
+        // Its directory must be readable, and not lead back up a level.
+        let start = (h[0], h[1]);
+        if start.0 == 0 || self.ancestors().contains(&header) {
+            return Err(Error::FileNotFound);
+        }
+        self.directory_from_start(start)?;
+        self.cwd = Some(header);
+        Ok(())
+    }
+
+    /// Go up to the parent of the current subdirectory (or stay at the
+    /// top). Returns whether it moved.
+    pub fn leave_subdirectory(&mut self) -> bool {
+        let Some(at) = self.cwd else {
+            return false;
+        };
+        self.cwd = self
+            .block(at.0, at.1)
+            .ok()
+            .map(|h| (h[0x22], h[0x23]))
+            .filter(|&p| self.is_subdirectory_header(p));
+        true
+    }
+
+    /// Go back to the top directory.
+    pub fn leave_to_top(&mut self) {
+        self.cwd = None;
+    }
+
+    /// The current subdirectory's path from the top (its names, outermost
+    /// first); empty at the top.
+    pub fn current_path(&self) -> Vec<String> {
+        self.ancestors()
+            .into_iter()
+            .rev()
+            .filter_map(|(t, s)| self.block(t, s).ok())
+            .map(|h| crate::petscii::field_to_string(&h[4..20]))
+            .collect()
+    }
+
+    /// The headers from the current subdirectory up to (not including) the
+    /// top, innermost first.
+    fn ancestors(&self) -> Vec<(u8, u8)> {
+        let mut out = Vec::new();
+        let mut at = self.cwd;
+        while let Some(h) = at {
+            if out.contains(&h) || out.len() > MAX_DEPTH {
+                break;
+            }
+            out.push(h);
+            at = self
+                .block(h.0, h.1)
+                .ok()
+                .map(|b| (b[0x22], b[0x23]))
+                .filter(|&p| self.is_subdirectory_header(p));
+        }
+        out
+    }
+
+    /// Whether (`t`, `s`) is a subdirectory's header: one that says where
+    /// it is itself, as a subdirectory's does (the top's at 1/1 isn't one).
+    fn is_subdirectory_header(&self, (t, s): (u8, u8)) -> bool {
+        matches!(self.geometry(), Geometry::CmdNative { .. })
+            && (t, s) != (self.dir_track(), self.geometry().header_sector())
+            && self
+                .block(t, s)
+                .is_ok_and(|h| h[2] == b'H' && (h[0x20], h[0x21]) == (t, s))
+    }
+
+    /// Count one more block in the current subdirectory's entry, after its
+    /// directory grew. The header says where the entry is: its parent's
+    /// directory block (bytes 36-37) and the entry's offset there (38).
+    pub(crate) fn count_subdirectory_block(&mut self) {
+        let Some((t, s)) = self.cwd else { return };
+        let Ok(h) = self.block(t, s) else { return };
+        let (pt, ps, o) = (h[0x24], h[0x25], h[0x26] as usize & !(SLOT_SIZE - 1));
+        if pt == 0 {
+            return;
+        }
+        if let Ok(b) = self.block_mut(pt, ps) {
+            let at = o + 0x1E;
+            let n = u16::from_le_bytes([b[at], b[at + 1]]).saturating_add(1);
+            b[at..at + 2].copy_from_slice(&n.to_le_bytes());
+        }
+    }
+
     /// Every entry on the disk: the top directory's, each subdirectory
     /// followed by what's in it, with their paths. On a disk without
     /// subdirectories, it's [`Disk::directory`].
     pub fn tree(&self) -> Result<Vec<TreeEntry>> {
         let mut out = Vec::new();
         let mut seen = Vec::new();
-        for e in self.directory()? {
+        for e in self.top_directory()? {
             self.descend(e, String::new(), 0, &mut seen, &mut |t| out.push(t));
         }
         Ok(out)
@@ -147,7 +248,7 @@ impl Disk {
         }
         let mut seen = Vec::new();
         let mut todo: Vec<(Entry, String, usize)> = self
-            .directory()
+            .top_directory()
             .unwrap_or_default()
             .into_iter()
             .filter(|e| self.is_subdirectory(e))
@@ -399,5 +500,76 @@ pub(crate) mod tests {
         let free = d.blocks_free().unwrap();
         d.scratch("EMPTY").unwrap();
         assert_eq!(d.blocks_free().unwrap(), free + 2);
+    }
+
+    fn names(d: &Disk) -> Vec<String> {
+        d.directory().unwrap().into_iter().map(|e| e.name).collect()
+    }
+
+    #[test]
+    fn file_operations_act_in_the_entered_subdirectory() {
+        let mut d = nested();
+        let tools = d.find_entry("TOOLS").unwrap().unwrap();
+        d.enter_subdirectory(&tools).unwrap();
+        assert_eq!(names(&d), ["EDIT", "DEEP"]);
+        assert_eq!(d.current_path(), ["TOOLS"]);
+        // Files the top has aren't here, and the other way round.
+        assert!(d.find_entry("TOP").unwrap().is_none());
+        assert!(d.find_entry("EDIT").unwrap().is_some());
+
+        // Enough new files that its directory grows a block, which its
+        // entry then counts.
+        for i in 0..10 {
+            d.write_file(&format!("NEW{i}"), FileType::Seq, &[i; 400])
+                .unwrap();
+        }
+        d.rename_entry(0, "EDITOR").unwrap();
+        d.scratch("NEW3").unwrap();
+        assert_eq!(names(&d).len(), 2 + 10 - 1);
+        assert_eq!(names(&d)[0], "EDITOR");
+
+        // Down a level and back up.
+        let deep = d.find_entry("DEEP").unwrap().unwrap();
+        d.enter_subdirectory(&deep).unwrap();
+        assert_eq!(d.current_path(), ["TOOLS", "DEEP"]);
+        assert_eq!(names(&d), ["INNER"]);
+        assert!(d.leave_subdirectory());
+        assert_eq!(d.current_path(), ["TOOLS"]);
+
+        // The whole-disk views don't depend on where it is.
+        let tree = d.tree().unwrap();
+        let paths: Vec<&str> = tree.iter().map(|t| t.path.as_str()).collect();
+        assert!(paths.contains(&"TOOLS/NEW9"), "{paths:?}");
+        assert!(paths.contains(&"TOOLS/EDITOR"), "{paths:?}");
+        assert!(!paths.contains(&"TOOLS/NEW3"), "{paths:?}");
+        assert_eq!(paths[0], "TOP");
+        assert!(d.validate().unwrap().is_clean());
+        let plan = d.repair_plan();
+        assert!(plan.choices.is_empty(), "{:?}", plan.choices);
+        let tools_now = tree.iter().find(|t| t.path == "TOOLS").unwrap();
+        assert_eq!(tools_now.entry.blocks, 3, "header and two directory blocks");
+
+        assert!(d.leave_subdirectory());
+        assert!(d.current_path().is_empty());
+        assert!(!d.leave_subdirectory());
+        assert_eq!(names(&d), ["TOP", "TOOLS", "LAST"]);
+        let e = d.tree().unwrap();
+        let new9 = e.iter().find(|t| t.path == "TOOLS/NEW9").unwrap();
+        assert_eq!(d.read_entry(&new9.entry).unwrap(), vec![9; 400]);
+    }
+
+    #[test]
+    fn only_a_subdirectory_of_the_current_directory_can_be_entered() {
+        let mut d = nested();
+        let top = d.find_entry("TOP").unwrap().unwrap();
+        assert!(d.enter_subdirectory(&top).is_err());
+        let tree = d.tree().unwrap();
+        let deep = tree.iter().find(|t| t.path == "TOOLS/DEEP").unwrap();
+        assert!(d.enter_subdirectory(&deep.entry).is_err());
+        assert!(d.current_path().is_empty());
+        let tools = d.find_entry("TOOLS").unwrap().unwrap();
+        d.enter_subdirectory(&tools).unwrap();
+        d.leave_to_top();
+        assert!(d.current_path().is_empty());
     }
 }
