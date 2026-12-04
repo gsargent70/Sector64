@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### VIEW-12: text-screen dumps in the PIC preview (#118)
+### VIEW-12: text-screen dumps in the PIC preview (#118, v1.0.20)
 
 - [ ] Preview a few PETSCII art files from your collection that are
       plain screen dumps (1000, 2000 or 2002 bytes): they should look as
@@ -24,7 +24,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       VICE or on a real C64 (e.g. `OPEN1,8,2,"NAME,S":` and a GET# loop
       printing each byte): the screen should match the preview.
 
-### DISK-14: BAM editing in the Disk Map (#117)
+### DISK-14: BAM editing in the Disk Map (#117, v1.0.20)
 
 - [ ] Tick Edit BAM on a disk of your own, mark a few amber blocks free
       and a free block used, Save, and check the blocks-free count in VICE
@@ -32,7 +32,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Try the right-click menu on a few blocks, with Edit BAM on and off:
       it should be clear what each click will do.
 
-### EDIT-15: hex editor for a whole file (#116)
+### EDIT-15: hex editor for a whole file (#116, v1.0.20)
 
 - [ ] Open a program in Tools > Hex Editor, change a few bytes (a text
       message, say), Write, Save, and run it in VICE: the change should
@@ -43,7 +43,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Edit a large file (100 KB or more on a D81): scrolling and typing
       should stay smooth.
 
-### VIEW-13: hex diff in Compare (#115)
+### VIEW-13: hex diff in Compare (#115, v1.0.20)
 
 - [ ] Compare two versions of one of your programs (say a cracked and an
       original release) and click Bytes on a file that differs: the red
@@ -52,7 +52,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Try it on a large file (a D81 file of 100 KB or more) and check the
       window stays responsive while scrolling.
 
-### VIEW-17: export the directory (#114)
+### VIEW-17: export the directory (#114, v1.0.20)
 
 - [ ] File > Export Directory ▸ Picture (PNG) on a few disks, including one
       with PETSCII directory art: it should look like the C64 screen.
@@ -60,7 +60,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       or viewer you use, and print it on a C64 (as a SEQ): it should show
       the listing as LIST does.
 
-### CLI-11: the tools on many files at once (#112)
+### CLI-11: the tools on many files at once (#112, v1.0.20)
 
 - [ ] On Windows, in `cmd.exe` (which doesn't expand `*`), run
       `s64ls games\*.d64` and `s64conv -d out --to d81 games\*.d64`: each
@@ -68,7 +68,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Run `s64val -r` over your whole collection and see that the report
       is readable and the exit status right (1 if any disk has a problem).
 
-### EDIT-20: make a disk from a folder or a manifest (#111)
+### EDIT-20: make a disk from a folder or a manifest (#111, v1.0.20)
 
 - [ ] Drop a folder of your own files on the window (on X11), and try
       File > New > Disk from Folder…: the disk should list them in name
@@ -76,7 +76,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Use `s64write build` with a manifest in a real build (cc65, KickAss
       or similar) and run the disk in VICE, boot menu included.
 
-### DISK-13: re-lay CMD native disks (#110)
+### DISK-13: re-lay CMD native disks (#110, v1.0.20)
 
 - [ ] Re-lay a well-used CMD disk image from your collection (with
       subdirectories if you have one), save it as a new file and use it on
@@ -86,7 +86,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       drive (or its own directory listing) that it's where the drive would
       have put it, from track 1 sector 64 on.
 
-### FMT-22: copy and convert CMD subdirectories (#109)
+### FMT-22: copy and convert CMD subdirectories (#109, v1.0.20)
 
 - [ ] F5 a subdirectory from a real CMD disk image onto another CMD disk,
       save, and read it on the real drive (or a CMD emulation): the
@@ -96,7 +96,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       program from it by its path name (`LOAD"TOOLS/EDIT",8`) on a C128
       or in VICE.
 
-### FMT-21: open CMD subdirectories in the window (#108)
+### FMT-21: open CMD subdirectories in the window (#108, v1.0.20)
 
 - [ ] On a real CMD disk image with subdirectories (from an FD-2000/4000
       or a CMD HD), open a subdirectory, add a file there, rename and
@@ -106,13 +106,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Check the title line, Backspace and View > Up a Directory look and
       feel right, and that a long path fits in a narrow window.
 
-### EDIT-19: REL files from an LNX onto a disk (#107)
+### EDIT-19: REL files from an LNX onto a disk (#107, v1.0.20)
 
 - [ ] Open a real Lynx archive holding a REL file, copy it (F5) onto a
       disk, and use it in the program it belongs to (on a C64 or in VICE):
       its records should read as before.
 
-### EDIT-18: new files laid out as the drive lays them out (#97)
+### EDIT-18: new files laid out as the drive lays them out (#97, v1.0.19)
 
 - [ ] With a fast loader you use on a real 1541 (JiffyDOS, an Action
       Replay or similar), load a big program that Sector64 copied onto a
@@ -122,13 +122,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
       a 1581 (or in VICE), if you have one.
 
-### DISK-12: G64 duplicates, tracks past 35, half tracks (#103)
+### DISK-12: G64 duplicates, tracks past 35, half tracks (#103, v1.0.19)
 
 - [ ] Run Disk Health on protected G64s from your collection (ones known to
       use extra tracks, half tracks or duplicate sectors): the report
       should name them, and a clean G64 should have nothing extra.
 
-### EDIT-17: REL and GEOS files into archives (#102)
+### EDIT-17: REL and GEOS files into archives (#102, v1.0.19)
 
 - [ ] Put a REL file into an LNX with Sector64, then unpack it with the real
       Lynx (or Ultimate Lynx) on a C64 or in VICE: the REL file should come
@@ -136,13 +136,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Unpack a real Lynx archive holding a REL file with Sector64: its
       records should read right.
 
-### FMT-20: GEOS disk to GEOS disk (#101)
+### FMT-20: GEOS disk to GEOS disk (#101, v1.0.19)
 
 - [ ] Convert a GEOS disk from your collection to a D81 (and a 1541 GEOS
       disk to a D71), then boot the new one in GEOS: the desktop should
       see it as a GEOS disk, with every file's icon, and its border.
 
-### EDIT-16: add .cvt and .R00 files (#100)
+### EDIT-16: add .cvt and .R00 files (#100, v1.0.19)
 
 - [ ] Add a few GEOS applications from your collection as `.cvt` files to
       a GEOS disk, then boot it in GEOS: they should show their icons and
@@ -150,7 +150,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] Add a `.R00` REL file (from PC64 or another tool) and read its
       records in the program that uses it.
 
-### FMT-14: CMD subdirectories (#99)
+### FMT-14: CMD subdirectories (#99, v1.0.19)
 
 - [ ] If you have CMD disk images with subdirectories (from an FD-2000/4000
       or a CMD HD): `s64ls` should list every subdirectory's files as
@@ -161,7 +161,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 - [ ] With a real CMD drive (or VICE with CMD's ROM), make a subdirectory
       with `@MD:NAME`, save a file into it, and check Sector64 reads it.
 
-### DISK-11: re-lay a disk (#98)
+### DISK-11: re-lay a disk (#98, v1.0.19)
 
 - [ ] Re-lay a well-used disk from your collection (Tools > Re-lay Disk)
       and save it under a new name. Every program should still load and
