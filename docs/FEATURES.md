@@ -202,6 +202,7 @@ Checking and inspecting a disk's structure.
 | APP-23 | A browser (WASM) build, so people can try Sector64 on its itch page | M | Idea | egui runs in the browser; files through upload and download |
 | APP-24 | Flatpak and AppImage packages, and an AUR package once the account exists | M | Idea | |
 | APP-25 | Tabs: several disks open in each pane | S | Idea | |
+| APP-26 | Update checker: look for a new version on GitHub or itch.io on a schedule the user sets (off, at start, daily, weekly, monthly), show what's new, and download and install it with one button | M | Idea | opt-in on first run; GitHub `releases/latest` and itch's public `wharf/latest?target=gsargent/sector64&channel_name=…` both answer without a key; download from GitHub's assets, checked against `SHA256SUMS` (a signature later); installs in place only where the app's folder is writable (tarball, Windows zip, Mac app), else opens the download page; an itch-app install is left to the itch app; asks about unsaved work, then restarts; networking in the GUI crate only, the core stays dependency-free; tested against a local fake release server |
 
 ---
 
