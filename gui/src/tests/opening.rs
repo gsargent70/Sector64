@@ -69,20 +69,6 @@ fn zipcode_sample_set() {
     }
 }
 
-/// Run frames until a background load has finished (or 5 seconds pass).
-fn finish_loading(app: &mut App) {
-    let ctx = egui::Context::default();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while app.loading.is_some() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the load never finished"
-        );
-        let _ = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-}
-
 #[test]
 fn a_file_opens_in_the_background_and_lands_in_its_pane() {
     let dir = scratch("bgload");

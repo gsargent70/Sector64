@@ -162,6 +162,56 @@ impl eframe::Storage for MemStorage {
 
 /// Run frames, clicking the text `label` where it's drawn.
 fn click_text(ctx: &egui::Context, app: &mut App, label: &str) {
+    click_found(ctx, app, |out, _| {
+        drawn_texts(out)
+            .into_iter()
+            .find(|(t, _)| t == label)
+            .map(|(_, at)| at)
+            .unwrap_or_else(|| panic!("no \"{label}\" on screen"))
+    });
+}
+
+/// Where each image is drawn, by texture.
+fn drawn_images(out: &egui::FullOutput) -> Vec<(egui::TextureId, egui::Rect)> {
+    fn walk(shape: &egui::Shape, acc: &mut Vec<(egui::TextureId, egui::Rect)>) {
+        match shape {
+            // egui draws most images as a textured rectangle.
+            egui::Shape::Rect(r) if r.fill_texture_id != egui::TextureId::default() => {
+                acc.push((r.fill_texture_id, r.rect));
+            }
+            egui::Shape::Mesh(m) if !m.vertices.is_empty() => {
+                acc.push((m.texture_id, m.calc_bounds()));
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, acc)),
+            _ => {}
+        }
+    }
+    let mut acc = Vec::new();
+    for cs in &out.shapes {
+        walk(&cs.shape, &mut acc);
+    }
+    acc
+}
+
+/// Click the topmost icon drawn with the texture `pick` chooses.
+fn click_icon(ctx: &egui::Context, app: &mut App, pick: impl Fn(&Icons) -> egui::TextureId) {
+    click_found(ctx, app, |out, app| {
+        let id = pick(app.icons.as_ref().expect("icons load on the first frame"));
+        drawn_images(out)
+            .into_iter()
+            .filter(|(t, _)| *t == id)
+            .map(|(_, r)| r)
+            .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
+            .expect("that icon isn't on screen")
+    });
+}
+
+/// Draw two frames, find a spot in the second, and click there.
+fn click_found(
+    ctx: &egui::Context,
+    app: &mut App,
+    find: impl FnOnce(&egui::FullOutput, &App) -> egui::Rect,
+) {
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
     let frame = |app: &mut App, events: Vec<egui::Event>| {
         let input = egui::RawInput {
@@ -173,11 +223,7 @@ fn click_text(ctx: &egui::Context, app: &mut App, label: &str) {
     };
     frame(app, vec![]);
     let out = frame(app, vec![]);
-    let (_, at) = drawn_texts(&out)
-        .into_iter()
-        .find(|(t, _)| t == label)
-        .unwrap_or_else(|| panic!("no \"{label}\" on screen"));
-    let pos = at.center();
+    let pos = find(&out, app).center();
     let button = |pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -186,4 +232,18 @@ fn click_text(ctx: &egui::Context, app: &mut App, label: &str) {
     };
     frame(app, vec![egui::Event::PointerMoved(pos), button(true)]);
     frame(app, vec![button(false)]);
+}
+
+/// Run frames until a background load has finished (or 5 seconds pass).
+fn finish_loading(app: &mut App) {
+    let ctx = egui::Context::default();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while app.loading.is_some() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the load never finished"
+        );
+        let _ = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
 }

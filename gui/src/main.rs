@@ -29,6 +29,7 @@ mod sector;
 mod settings_ui;
 #[cfg(test)]
 mod tests;
+mod toolbar;
 mod tools;
 mod update;
 mod update_ui;
@@ -339,6 +340,8 @@ struct App {
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
     show_preview: bool,
+    /// The icon row under the menus is hidden (View > Toolbar; kept).
+    hide_toolbar: bool,
     /// The Picture Gallery's thumbnails, once made.
     gallery: Option<Gallery>,
     // which page the Help window shows
@@ -687,6 +690,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "drive_dir", &self.drive.dir);
         eframe::set_value(storage, "text_size", &self.text_size.size);
         eframe::set_value(storage, "preview_pane", &self.show_preview);
+        eframe::set_value(storage, "hide_toolbar", &self.hide_toolbar);
         eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;

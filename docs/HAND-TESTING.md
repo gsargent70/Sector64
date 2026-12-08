@@ -15,6 +15,18 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-34: the toolbar (#131, unreleased)
+
+Checked from here: screenshots with nothing open and with a disk open
+and the preview on; a test clicks each icon and hides the row.
+
+- [ ] Hover over each icon: its name and shortcut show. Save and Extract
+      are greyed until there's a disk / a selected file, and say why.
+- [ ] The look: do the six icons read as Open, Save, New Disk, Extract,
+      Preview and Dual Panes? Is any one unclear?
+- [ ] View > Toolbar hides it; restart: still hidden. Reset Appearance
+      brings it back.
+
 ### APP-33: the Settings window (#130, unreleased)
 
 Checked from here: screenshots at 100% and 150% text, and tests for

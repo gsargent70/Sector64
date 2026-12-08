@@ -580,16 +580,20 @@ impl App {
                     if menu_entry(
                         ui,
                         true,
+                        entry(&ic.blank, "Toolbar", "").selected(!self.hide_toolbar),
+                        "show or hide the row of buttons under the menus",
+                        "",
+                    ) {
+                        self.hide_toolbar = !self.hide_toolbar;
+                    }
+                    if menu_entry(
+                        ui,
+                        true,
                         entry(&ic.blank, "Preview", "Ctrl+P").selected(self.show_preview),
                         "show or hide the preview pane",
                         "",
                     ) {
-                        self.show_preview = !self.show_preview;
-                        // The preview takes the other pane's place; Dual
-                        // Panes brings that pane back.
-                        if self.show_preview {
-                            self.dual = false;
-                        }
+                        self.toggle_preview();
                     }
                     if menu_entry(
                         ui,
@@ -599,10 +603,7 @@ impl App {
                          (hides the preview pane)",
                         "",
                     ) {
-                        self.dual = !self.dual;
-                        if self.dual {
-                            self.show_preview = false;
-                        }
+                        self.toggle_dual();
                     }
                     if menu_entry(
                         ui,
@@ -771,6 +772,13 @@ impl App {
                 ui.ctx().data_mut(|d| d.insert_temp(menus_id, menus_w));
             });
             ui.add_space(2.0);
+            if !self.hide_toolbar {
+                let tools = toolbar::Enabled {
+                    save: is_disk,
+                    extract: sel_extractable,
+                };
+                self.toolbar_ui(ui, &ic, tools, &mut acts);
+            }
         });
         if quit {
             // Goes through the same unsaved-changes check as the window's
@@ -1249,10 +1257,7 @@ impl App {
             }
             // Ctrl+K opened the Copy window, which Dual Panes replaced.
             if i.modifiers.command && i.key_pressed(egui::Key::K) {
-                self.dual = !self.dual;
-                if self.dual {
-                    self.show_preview = false;
-                }
+                self.toggle_dual();
             }
             if i.modifiers.command && i.key_pressed(egui::Key::L) && is_disk {
                 acts.push(if i.modifiers.shift {
@@ -1268,10 +1273,7 @@ impl App {
                 acts.push(Act::CopyToPane);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::P) {
-                self.show_preview = !self.show_preview;
-                if self.show_preview {
-                    self.dual = false;
-                }
+                self.toggle_preview();
             }
             // A Mac's application menu handles Cmd+Q itself.
             if !cfg!(target_os = "macos") && i.modifiers.command && i.key_pressed(egui::Key::Q) {

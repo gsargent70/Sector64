@@ -53,6 +53,9 @@ impl App {
             if let Some(p) = eframe::get_value::<bool>(s, "preview_pane") {
                 app.show_preview = p;
             }
+            if let Some(h) = eframe::get_value::<bool>(s, "hide_toolbar") {
+                app.hide_toolbar = h;
+            }
             if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
                 .as_deref()
                 .and_then(PreviewMode::from_name)
@@ -407,6 +410,23 @@ impl App {
         // The count first: a long name runs off the end of the line.
         let files = if n == 1 { "file" } else { "files" };
         self.status = format!("{n} {files} in {name}");
+    }
+
+    /// Show or hide the preview pane. It takes the other pane's place, so
+    /// showing it ends Dual Panes.
+    pub(crate) fn toggle_preview(&mut self) {
+        self.show_preview = !self.show_preview;
+        if self.show_preview {
+            self.dual = false;
+        }
+    }
+
+    /// Turn Dual Panes on or off; on hides the preview pane.
+    pub(crate) fn toggle_dual(&mut self) {
+        self.dual = !self.dual;
+        if self.dual {
+            self.show_preview = false;
+        }
     }
 
     pub(crate) fn apply(&mut self, act: Act) {

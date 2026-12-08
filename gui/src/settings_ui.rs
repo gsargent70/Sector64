@@ -102,15 +102,16 @@ impl PreviewMode {
 }
 
 impl App {
-    /// Put the look back as a new install has it: normal text, one pane,
-    /// no preview (HEX when it's turned on). Folders, the update schedule,
+    /// Put the look back as a new install has it: normal text, the
+    /// toolbar, one pane, no preview (HEX when it's turned on). Folders, the update schedule,
     /// recent files and the BASIC editor's program stay as they are.
     pub(crate) fn reset_appearance(&mut self) {
         self.text_size.size = 1.0;
         self.show_preview = false;
         self.preview_mode = PreviewMode::Hex;
         self.dual = false;
-        self.status = "Appearance reset: normal text, one pane, no preview".into();
+        self.hide_toolbar = false;
+        self.status = "Appearance reset: normal text, the toolbar, one pane, no preview".into();
     }
 
     /// The Settings window, while it's open.
@@ -148,7 +149,7 @@ impl App {
                     if ui
                         .button("Reset Appearance")
                         .on_hover_text(
-                            "normal text, one pane, no preview; folders and \
+                            "normal text, the toolbar, one pane, no preview; folders and \
                              the update schedule stay as they are",
                         )
                         .clicked()
@@ -328,6 +329,12 @@ impl App {
                 ui.end_row();
                 ui.label("Panes");
                 ui.checkbox(&mut self.dual, "Two disks side by side");
+                ui.end_row();
+                ui.label("Toolbar");
+                let mut shown = !self.hide_toolbar;
+                if ui.checkbox(&mut shown, "Buttons under the menus").changed() {
+                    self.hide_toolbar = !shown;
+                }
                 ui.end_row();
             });
         hint(

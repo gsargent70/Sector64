@@ -14,13 +14,14 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     app.show_preview = true;
     app.preview_mode = PreviewMode::Dis;
     app.dual = true;
+    app.hide_toolbar = true;
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice/bin".into();
     app.drive.dir = "/opt/opencbm".into();
     eframe::App::save(&mut app, &mut store);
     let app = App::new(&[], Some(&store));
     assert_eq!(app.text_size.size, 1.3);
-    assert!(app.show_preview && app.dual);
+    assert!(app.show_preview && app.dual && app.hide_toolbar);
     assert!(app.preview_mode == PreviewMode::Dis);
     assert_eq!(
         (
@@ -37,6 +38,7 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     let app = App::new(&[], Some(&old));
     assert_eq!(app.text_size, settings_ui::TextSize::default());
     assert!(!app.show_preview && app.preview_mode == PreviewMode::Hex);
+    assert!(!app.hide_toolbar, "the toolbar shows");
     assert_eq!(app.out_dir, "/tmp");
 
     // Nonsense: a NaN size, an unknown mode. Each falls back alone.
@@ -62,6 +64,7 @@ fn reset_appearance_leaves_folders_and_schedules_alone() {
     app.show_preview = true;
     app.preview_mode = PreviewMode::Gfx;
     app.dual = true;
+    app.hide_toolbar = true;
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice".into();
     app.drive.dir = "/opt/cbm".into();
@@ -70,7 +73,7 @@ fn reset_appearance_leaves_folders_and_schedules_alone() {
     app.basic.text = "10 PRINT".into();
     app.reset_appearance();
     assert_eq!(app.text_size.size, 1.0);
-    assert!(!app.show_preview && !app.dual);
+    assert!(!app.show_preview && !app.dual && !app.hide_toolbar);
     assert!(app.preview_mode == PreviewMode::Hex);
     assert_eq!(app.out_dir, "/tmp/out");
     assert_eq!(app.vice_dir, "/opt/vice");

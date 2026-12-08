@@ -624,3 +624,47 @@ fn the_start_screen_has_open_and_new_disk_buttons() {
     click_text(&ctx, &mut app, "New Disk…");
     assert!(app.show_new_disk, "New Disk… opens the dialog");
 }
+
+/// The toolbar's icons do what their menu items do: Dual Panes and
+/// Preview take turns, + opens New Disk, Save is greyed with nothing to
+/// save, the down arrow extracts the selection, and View > Toolbar's
+/// setting hides the row.
+#[test]
+fn the_toolbar_buttons_work_and_it_can_be_hidden() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = App::default();
+    click_icon(&ctx, &mut app, |ic| ic.panes.id());
+    assert!(app.dual);
+    click_icon(&ctx, &mut app, |ic| ic.eye.id());
+    assert!(app.show_preview && !app.dual, "they take turns");
+    click_icon(&ctx, &mut app, |ic| ic.plus.id());
+    assert!(app.show_new_disk);
+    app.show_new_disk = false;
+    let before = app.status.clone();
+    click_icon(&ctx, &mut app, |ic| ic.floppy.id());
+    assert_eq!(app.status, before, "Save does nothing with no disk open");
+
+    // Extract: the selected file goes to the Output folder.
+    let dir = scratch("toolbar");
+    let path = dir.join("game.d64");
+    std::fs::write(&path, sample_d64()).unwrap();
+    let out = dir.join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    app.out_dir = out.display().to_string();
+    app.apply(Act::OpenRecent(path));
+    finish_loading(&mut app);
+    app.pane.selected = Some(0);
+    click_icon(&ctx, &mut app, |ic| ic.down.id());
+    let n = std::fs::read_dir(&out).unwrap().count();
+    assert_eq!(n, 1, "{}", app.status);
+
+    app.hide_toolbar = true;
+    let shown = frames(&mut app, &ctx);
+    let folder = app.icons.as_ref().unwrap().folder.id();
+    assert!(
+        !drawn_images(&shown).iter().any(|(t, _)| *t == folder),
+        "the toolbar's Open icon is gone"
+    );
+}

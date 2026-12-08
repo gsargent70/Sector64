@@ -210,6 +210,7 @@ Checking and inspecting a disk's structure.
 | APP-31 | Start screen: what Sector64 is for, Open… (the main button) and New Disk…, the drop hint only where drops arrive; the status line says "42 files in NAME" instead of "42 item(s) loaded" | S | Done (unreleased, #129) | from the 2026-12 review: the start screen had no buttons and told Wayland users to drag files in |
 | APP-32 | The first-run "check for updates?" question waits for the start screen instead of popping up over the first file opened | S | Done (unreleased, #129) | from the 2026-12 review |
 | APP-33 | Edit > Settings… (Ctrl+,): Folders (Output with Open, VICE, OpenCBM), Updates (schedule, Check Now), Appearance (text size, kept; the preview pane and its mode, kept; panes), Reset Appearance that leaves folders and schedules alone | M | Done (unreleased, #130) | from the 2026-12 review: settings were spread over the Output row, View menu, Help and Real Drive, and text size couldn't be kept |
+| APP-34 | A small icon toolbar under the menus: Open, Save, New Disk, Extract, Preview, Dual Panes, in the C64 pixel-icon style, with names and shortcuts on hover; View > Toolbar (and Settings) hide it, kept, Reset Appearance brings it back | S | Done (unreleased, #131) | from the 2026-12 review: every action needed a menu or a shortcut |
 
 ---
 

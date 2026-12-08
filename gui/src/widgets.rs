@@ -252,6 +252,16 @@ pub(crate) mod art {
         "......##", ".....###", "....###.", "...###..", "..###...", ".###....", "###.....",
         "#.......",
     ];
+    /// An eye: the preview pane.
+    pub const EYE: [&str; 8] = [
+        "........", "..####..", ".#....#.", "#..##..#", "#..##..#", ".#....#.", "..####..",
+        "........",
+    ];
+    /// Two panes side by side.
+    pub const PANES: [&str; 8] = [
+        "########", "#..#...#", "#..#...#", "#..#...#", "#..#...#", "#..#...#", "#..#...#",
+        "########",
+    ];
     pub const DOC: [&str; 8] = [
         "######..", "#....#..", "#.##.#..", "#....#..", "#.##.#..", "#....#..", "#.##.#..",
         "######..",
@@ -268,6 +278,8 @@ pub(crate) struct Icons {
     pub(crate) trash: egui::TextureHandle,
     pub(crate) pencil: egui::TextureHandle,
     pub(crate) doc: egui::TextureHandle,
+    pub(crate) eye: egui::TextureHandle,
+    pub(crate) panes: egui::TextureHandle,
     /// A transparent icon, so menu items without one line up with those with.
     pub(crate) blank: egui::TextureHandle,
     /// The app's floppy-disk logo (the window icon), for the menu bar.
@@ -291,6 +303,8 @@ impl Icons {
             trash: mk("i_trash", &art::TRASH),
             pencil: mk("i_pencil", &art::PENCIL),
             doc: mk("i_doc", &art::DOC),
+            eye: mk("i_eye", &art::EYE),
+            panes: mk("i_panes", &art::PANES),
             blank: mk("i_blank", &["........"; 8]),
             logo: {
                 let icon = make_icon();

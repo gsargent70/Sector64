@@ -153,6 +153,7 @@ the right and the listing makes room for it:
 
   +----------------------------------------------------------+
   | [=] SECTOR64  File | Edit | View | Tools | Help         |
+  | [Open][Save][New] [Extract] [Preview][Panes]             |
   +----------------------------------------------------------+
   | Disk 0 "MY DISK" 1A   664 free |  PREVIEW — HELLO        |  <- header | preview
   | Filter: [ filter by name     ] |           HEX | TEXT    |     head + toggle
@@ -165,6 +166,10 @@ the right and the listing makes room for it:
   | 24 files in games.d64                                    |
   +----------------------------------------------------------+
 
+- Toolbar (under the menus): Open, Save, New Disk, Extract
+  (the selected files), Preview and Dual Panes, as small icons.
+  Hover over one for its name and shortcut. View > Toolbar hides
+  it.
 - Menu bar (top):
     File     New, Open, Open Recent, Save, Save As, Convert
              To, Add Files, Extract Selected, Extract as Text,
@@ -174,7 +179,8 @@ the right and the listing makes room for it:
              Address, Name Characters, Lock / Unlock, Disk Name
              and ID, Copy to Other Pane (in dual view), and
              Settings… (Ctrl+,).
-    View     Preview (shows or hides the preview pane), Dual
+    View     Toolbar (shows or hides the icon row), Preview
+             (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
     Tools    Validate / Repair, Disk Health, Re-lay Disk,
@@ -1174,6 +1180,7 @@ remembers which you used last.
 
   +----------------------------------------------------------+
   | [=] SECTOR64  File | Edit | View | Tools | Help         |
+  | [Open][Save][New] [Extract] [Preview][Panes]             |
   +----------------------------------------------------------+
   |#Disk 0 "GAMES" 1A       #| Disk 0 "BLANK" 01             |
   |#Filter: [             ] #| Filter: [                   ] |
@@ -1521,11 +1528,11 @@ three headings:
     UPDATES     How often to check by itself, and Check Now.
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
                 Ctrl+- change it too), whether the preview pane
-                shows and which mode it starts in, and one or two
-                panes.
+                shows and which mode it starts in, one or two
+                panes, and the toolbar.
 
-Reset Appearance puts back normal text, one pane and no preview
-(HEX when it's turned on). It leaves the folders, the update
+Reset Appearance puts back normal text, the toolbar, one pane
+and no preview (HEX when it's turned on). It leaves the folders, the update
 schedule, your recent files and the BASIC program alone. Each
 setting is also still where it was before: the Output row, the
 View menu, Help > Check for Updates…, the Real Drive window.
@@ -1533,8 +1540,8 @@ View menu, Help > Check for Updates…, the Real Drive window.
 Between runs Sector64 remembers:
     - the window size (and position, where the window manager
       allows it), and
-    - the text size, and whether the preview pane was showing
-      and in which mode, and
+    - the text size, whether the toolbar and the preview pane
+      were showing, and the preview's mode, and
     - the Output folder you last chose, and
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and

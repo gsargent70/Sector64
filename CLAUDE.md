@@ -48,7 +48,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   windows and dialogs (one method each, called by `frame_ui`), and
   `listing`, `preview`, `tools`, `basic_ui`, `dialogs`, `files`, `vice`,
   `drive`, `drive_ui`, `widgets`, `update`, `update_ui`, `settings_ui`
-  (Edit > Settings…, the text size, Reset Appearance) hold the rest.
+  (Edit > Settings…, the text size, Reset Appearance) and `toolbar`
+  hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
   `tests/`, one module per area (`layout`, `previews`, `opening`,
   `editing`, `tool_windows`, `updating`, `real_drive`, `preferences`);
