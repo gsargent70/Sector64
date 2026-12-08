@@ -46,14 +46,6 @@ jobs:
         run: cargo test --release -p sector64 -p sector64-gui
       - name: Build package
         run: sh packaging/build-linux.sh
-      # The signing script, tried on every build with a throwaway key (a
-      # tagged release signs with the real one in the publish job).
-      - name: Try the signing script
-        if: "!startsWith(github.ref, 'refs/tags/')"
-        run: |
-          sudo apt-get install -y minisign
-          minisign -G -W -p "$RUNNER_TEMP/try.pub" -s "$RUNNER_TEMP/try.key"
-          sh packaging/sign-release.sh dist v0.0.0 "$RUNNER_TEMP/try.key" "$RUNNER_TEMP/try.pub"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -120,10 +112,34 @@ jobs:
           name: screenshot-${{ matrix.runner }}
           path: screenshots
 
+  # The signing script, tried on every untagged build with a throwaway
+  # password-protected key, the way the publish job uses the real one.
+  sign-check:
+    if: "!startsWith(github.ref, 'refs/tags/')"
+    needs: linux
+    # Ubuntu 22.04 has no minisign package; 24.04 has it in universe.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist
+      - name: Sign with a throwaway key
+        env:
+          MINISIGN_PASSWORD: throwaway
+        run: |
+          sudo apt-get update && sudo apt-get install -y minisign
+          printf '%s\n%s\n' "$MINISIGN_PASSWORD" "$MINISIGN_PASSWORD" |
+              minisign -G -p "$RUNNER_TEMP/try.pub" -s "$RUNNER_TEMP/try.key"
+          sh packaging/sign-release.sh dist v0.0.0 "$RUNNER_TEMP/try.key" "$RUNNER_TEMP/try.pub"
+
   publish:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [linux, windows, macos, macos-check]
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the Sign step needs the minisign package,
+    # which 24.04 has.
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
