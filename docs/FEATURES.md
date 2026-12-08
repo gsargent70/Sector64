@@ -30,6 +30,8 @@ the core plus one front end.
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
+| APP-38 | Bug: a long notice at the top right (e.g. the error for a cut-short D64) runs off the window's left edge instead of wrapping | found 2026-12-08 while automating hand checks; the status line shows the whole text |
+| APP-39 | Bug: with nothing open and the preview pane on, the start screen's centred text runs under the preview pane (seen at 130%) | found 2026-12-08 while automating hand checks |
 
 ---
 
@@ -212,6 +214,7 @@ Checking and inspecting a disk's structure.
 | APP-32 | The first-run "check for updates?" question waits for the start screen instead of popping up over the first file opened | S | Done (unreleased, #129) | from the 2026-12 review |
 | APP-33 | Edit > Settings… (Ctrl+,): Folders (Output with Open, VICE, OpenCBM), Updates (schedule, Check Now), Appearance (text size, kept; the preview pane and its mode, kept; panes), Reset Appearance that leaves folders and schedules alone | M | Done (unreleased, #130) | from the 2026-12 review: settings were spread over the Output row, View menu, Help and Real Drive, and text size couldn't be kept |
 | APP-34 | A small icon toolbar under the menus: Open, Save, New Disk, Extract, Preview, Dual Panes, in the C64 pixel-icon style, with names and shortcuts on hover; View > Toolbar (and Settings) hide it, kept, Reset Appearance brings it back | S | Done (unreleased, #131) | from the 2026-12 review: every action needed a menu or a shortcut |
+| APP-37 | Bug: picking from a File submenu (New ▸, Open Recent ▸, Convert To ▸, Add Files ▸, Export Directory ▸) left the File menu open over the window: a submenu's close only closes itself | S | Done (unreleased, #134) | found 2026-12-08 while automating hand checks |
 
 ---
 

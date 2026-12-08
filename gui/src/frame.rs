@@ -180,6 +180,9 @@ impl App {
                 let menus_x = ui.cursor().min.x;
 
                 ui.menu_button("File", |ui| {
+                    // A submenu's close_menu only closes the submenu; the
+                    // File menu closes itself after a pick in one.
+                    let before = (acts.len(), self.show_new_disk);
                     ui.set_min_width(180.0);
                     // Grow the menu to fit rather than wrap an item's name.
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -393,6 +396,9 @@ impl App {
                         if menu_entry(ui, true, entry(&ic.blank, "Quit", "Ctrl+Q"), "", "") {
                             quit = true;
                         }
+                    }
+                    if (acts.len(), self.show_new_disk) != before {
+                        ui.close_menu();
                     }
                 });
 

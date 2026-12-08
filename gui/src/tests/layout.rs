@@ -668,3 +668,38 @@ fn the_toolbar_buttons_work_and_it_can_be_hidden() {
         "the toolbar's Open icon is gone"
     );
 }
+
+/// Picking an entry from a File submenu (New ▸, Open Recent ▸) closes the
+/// whole File menu, as picking one of its own entries does; it stayed
+/// open over the window.
+#[test]
+fn picking_from_a_submenu_closes_the_file_menu() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = App::default();
+    click_text(&ctx, &mut app, "File");
+    click_text(&ctx, &mut app, "New ▸");
+    click_text(&ctx, &mut app, "Empty Archive");
+    let out = ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1000.0, 700.0),
+            )),
+            ..Default::default()
+        },
+        |ctx| app.frame_ui(ctx),
+    );
+    let texts: Vec<String> = drawn_texts(&out).into_iter().map(|(t, _)| t).collect();
+    assert!(
+        texts.iter().any(|t| t.contains("New archive")),
+        "the pick didn't happen: {texts:?}"
+    );
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t == "Open Recent ▸" || t == "Export Directory ▸"),
+        "the File menu is still open"
+    );
+}
