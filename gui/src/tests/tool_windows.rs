@@ -1,0 +1,723 @@
+//! Tool windows: disk health, sector editor, find, disk map, convert, undelete, hex editor, VICE.
+
+use super::*;
+
+#[test]
+fn disk_health_opens_on_a_disk_and_says_why_not_without_one() {
+    let mut app = App::default();
+    app.apply(Act::Health);
+    assert!(app.health.is_none());
+    assert_eq!(app.status, "Open a disk image to check its health");
+
+    let mut app = app_with_disk();
+    app.add("ONE".into(), &[1, 8, 0]);
+    app.apply(Act::Health);
+    let report = app.health.as_ref().unwrap();
+    assert_eq!(report.worst(), sector64::health::Level::Good);
+    assert!(report.protection.is_empty());
+}
+
+#[test]
+fn vice_load_names_are_typeable_with_wildcards_for_the_rest() {
+    let raw = |b: &[u8]| {
+        let mut r = [0xA0u8; 16];
+        r[..b.len()].copy_from_slice(b);
+        r
+    };
+    assert_eq!(vice_load_name(&raw(b"GAME V1.2")), "game v1.2");
+    assert_eq!(vice_load_name(&raw(b"A\"B,C:D")), "a?b?c?d");
+    // Shifted letters, graphics and control codes can't be typed.
+    assert_eq!(vice_load_name(&raw(&[b'X', 0xC1, 0x5C, 0x0D])), "x???");
+    assert_eq!(vice_load_name(&raw(b"")), "*");
+    assert_eq!(vice_load_name(&[b'Z'; 16]), "z".repeat(16));
+}
+
+#[test]
+fn vice_runs_the_selected_program_or_else_the_first() {
+    let mut app = app_with_disk();
+    assert_eq!(
+        app.vice_plan().err().as_deref(),
+        Some("there's no program on this disk to run")
+    );
+    app.add_type = 1; // SEQ
+    app.add("NOTES".into(), b"hello");
+    app.add_type = 0; // PRG
+    app.add("FIRST".into(), b"\x01\x08\x00\x00");
+    app.add("SECOND".into(), b"\x01\x1c\x00\x00");
+    let i = |app: &App, n: &str| app.pane.nodes.iter().position(|x| x.name == n);
+    app.pane.selected = i(&app, "NOTES");
+    let p = app.vice_plan().unwrap();
+    assert_eq!(p.program.as_deref(), Some("first"));
+    assert_eq!((p.file_name.as_str(), p.c128), ("disk.d64", false));
+    app.pane.selected = i(&app, "SECOND");
+    let p = app.vice_plan().unwrap();
+    assert_eq!((p.program.as_deref(), p.c128), (Some("second"), true));
+
+    // From an archive listing, the selected program runs on its own.
+    let mut list = App {
+        pane: Pane {
+            nodes: vec![Node {
+                name: "DEMO/1".into(),
+                badge: "prg".into(),
+                detail: String::new(),
+                blocks: 0,
+                data: Ok(vec![0x01, 0x08, 0x00]),
+                shown: None,
+                record_len: 0,
+            }],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert!(list.vice_plan().is_err());
+    list.pane.selected = Some(0);
+    let p = list.vice_plan().unwrap();
+    assert_eq!((p.file_name.as_str(), p.program), ("DEMO_1.prg", None));
+}
+
+#[test]
+fn vice_is_found_in_the_chosen_folder_or_its_bin() {
+    let d = std::env::temp_dir().join(format!("s64-vice-find-{}", std::process::id()));
+    let bin = d.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let exe = bin.join(format!("x128{}", std::env::consts::EXE_SUFFIX));
+    std::fs::write(&exe, b"").unwrap();
+    assert_eq!(find_vice(&["x128"], &d.display().to_string()), Some(exe));
+    assert_eq!(
+        find_vice(&["no-such-emulator"], &d.display().to_string()),
+        None
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn sector_editor_writes_one_undoable_block() {
+    let mut app = app_with_disk();
+    app.add("PROG".into(), &[0x11; 300]);
+    let first = app.pane.map_disk().unwrap().block_map().chains[0][0];
+    // Opened from the disk map at the file's first block.
+    app.apply(Act::SectorOpen(first.0, first.1));
+    assert!(app.show_sector);
+    assert_eq!((app.sector.track, app.sector.sector), first);
+    app.sector_sync();
+    app.sector.place(2);
+    app.sector.type_digit(0xA);
+    app.sector.type_digit(0x9);
+    // Not on the disk until Write.
+    let disk = |app: &App| app.pane.disk.as_ref().unwrap().disk.clone();
+    assert_eq!(disk(&app).block(first.0, first.1).unwrap()[2], 0x11);
+    // Jumping elsewhere is refused while edits are staged.
+    app.apply(Act::SectorOpen(18, 0));
+    assert_eq!((app.sector.track, app.sector.sector), first);
+    app.apply(Act::SectorWrite);
+    assert_eq!(
+        app.status,
+        format!("Wrote track {}, sector {}", first.0, first.1)
+    );
+    assert_eq!(disk(&app).block(first.0, first.1).unwrap()[2], 0xA9);
+    assert!(app.pane.is_dirty());
+    let data = app.pane.nodes[0].data.as_ref().unwrap();
+    assert_eq!(data[0], 0xA9, "the listing shows the new bytes");
+
+    app.undo();
+    assert_eq!(disk(&app).block(first.0, first.1).unwrap()[2], 0x11);
+    app.sector_sync();
+    assert_eq!(app.sector.buf[2], 0x11, "the editor follows the undo");
+}
+
+#[test]
+fn sector_editor_drops_edits_for_another_disk_and_is_view_only_on_read_only_ones() {
+    let mut app = app_with_disk();
+    app.show_sector = true;
+    app.sector_sync();
+    // A fresh editor opens on the header block.
+    assert_eq!((app.sector.track, app.sector.sector), (18, 0));
+    app.sector.type_digit(0);
+    assert!(app.sector.modified());
+
+    // A Zip-Code set opens read-only: the staged edits go, Write refuses.
+    let dir = scratch("sector");
+    for (i, part) in sector64::write_zipcode(&sample_d64())
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        std::fs::write(dir.join(format!("{}!GAME", i + 1)), part).unwrap();
+    }
+    app.open(&dir.join("1!GAME"));
+    app.sector_sync();
+    assert!(!app.sector.modified());
+    assert_eq!((app.sector.track, app.sector.sector), (18, 0));
+    app.sector.type_digit(1);
+    app.apply(Act::SectorWrite);
+    assert_eq!(
+        app.status,
+        "This disk is read-only, so its blocks can't be changed"
+    );
+}
+
+#[test]
+fn sector_grid_columns_map_back_to_bytes() {
+    for i in 0..16 {
+        assert_eq!(sec_byte_at(sec_hex_col(i)), Some(i));
+        assert_eq!(sec_byte_at(sec_hex_col(i) + 1), Some(i));
+        assert_eq!(sec_byte_at(SEC_TEXT0 + i), Some(i));
+    }
+    assert_eq!(sec_byte_at(0), None);
+    assert_eq!(sec_byte_at(sec_hex_col(7) + 2), None);
+    assert_eq!(sec_hex_col(8), sec_hex_col(7) + 4, "gap after the 8th byte");
+    assert_eq!(sec_byte_at(SEC_COLS), None);
+}
+
+#[test]
+fn find_searches_names_and_contents_and_shows_matches() {
+    let mut app = app_with_disk();
+    app.add("HELLO".into(), b"\x01\x08hello world");
+    let mut big = vec![0u8; 600];
+    big[300..303].copy_from_slice(&[0xA9, 0x00, 0x8D]);
+    big[500..503].copy_from_slice(&[0xA9, 0x07, 0x8D]);
+    app.add("CODE".into(), &big);
+    app.add("OTHER".into(), b"nothing");
+
+    app.find.query = "HELLO".into();
+    app.apply(Act::Find);
+    assert_eq!(app.find.hits.len(), 1);
+    let h = &app.find.hits[0];
+    assert!(h.in_name && h.total == 1 && h.offsets == [2]);
+    assert_eq!(app.find.summary, "1 match in 1 file of 3 · 1 file by name");
+
+    app.find.hex = true;
+    app.find.query = "A9 ?? 8D".into();
+    app.apply(Act::Find);
+    assert_eq!(app.find.hits.len(), 1);
+    assert_eq!(app.find.hits[0].offsets, [300, 500]);
+    assert!(app.find.hits[0].on_disk);
+
+    // Shown in the hex preview...
+    app.apply(Act::FindShow(1, 500));
+    assert_eq!(app.pane.selected, Some(1));
+    assert!(app.preview_mode == PreviewMode::Hex && app.show_preview);
+    assert_eq!(app.find.mark, Some((1, 500, 3)));
+    assert!(app.find.scroll);
+
+    // ...or in the Sector Editor: offset 500 is block 2, byte 2 + 246.
+    app.find.in_sector = true;
+    app.apply(Act::FindShow(1, 500));
+    let chain = app.pane.map_disk().unwrap().block_map().chains[1].clone();
+    assert!(app.show_sector);
+    assert_eq!((app.sector.track, app.sector.sector), chain[1]);
+    app.sector_sync();
+    assert_eq!(app.sector.cursor, 248);
+    assert_eq!(&app.sector.buf[248..251], &[0xA9, 0x07, 0x8D]);
+
+    // Bad patterns explain themselves; a changed list is noticed.
+    app.find.query = "A9 0".into();
+    app.apply(Act::Find);
+    assert!(app.find.summary.starts_with('⚠') && app.find.hits.is_empty());
+    app.find.query = "8D".into();
+    app.apply(Act::Find);
+    app.pane.selected = Some(0);
+    app.delete();
+    app.find.in_sector = false;
+    app.apply(Act::FindShow(1, 302));
+    assert_eq!(
+        app.status,
+        "The listing has changed since the search; search again"
+    );
+}
+
+#[test]
+fn disk_map_is_rebuilt_after_edits_and_covers_read_only_disks() {
+    let mut app = app_with_disk();
+    app.pane.map_cache = app.pane.map_disk().map(Disk::block_map);
+    assert_eq!(app.pane.map_cache.as_ref().unwrap().files.len(), 0);
+    app.add("NEW".into(), &[1u8; 600]);
+    assert!(app.pane.map_cache.is_none(), "an edit drops the stale map");
+    let map = app.pane.map_disk().unwrap().block_map();
+    assert_eq!(map.blocks_of(0).len(), 3);
+    app.pane.map_cache = Some(map);
+    app.undo();
+    assert!(app.pane.map_cache.is_none(), "undo drops it too");
+
+    // A Zip-Code set opens read-only but still has a map.
+    let dir = scratch("map");
+    for (i, part) in sector64::write_zipcode(&sample_d64())
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        std::fs::write(dir.join(format!("{}!GAME", i + 1)), part).unwrap();
+    }
+    app.open(&dir.join("1!GAME"));
+    assert!(app.pane.disk.is_none() && app.pane.read_only_disk);
+    let map = app
+        .pane
+        .map_disk()
+        .expect("read-only disk is mapped")
+        .block_map();
+    assert_eq!(map.files[0].name, "HELLO");
+    // A file that can't be opened leaves the pane as it was.
+    app.open(&dir.join("missing.d64"));
+    assert!(
+        app.status.starts_with("Error: cannot read"),
+        "{}",
+        app.status
+    );
+    assert!(app.pane.map_disk().is_some() && app.pane.read_only_disk);
+    // Starting a new archive leaves nothing to map.
+    app.apply(Act::NewArchive);
+    assert!(app.pane.map_disk().is_none());
+}
+
+#[test]
+fn disk_map_tooltips_and_summary() {
+    let mut disk = Disk::format("TIPS", "01");
+    disk.write_file("GAME", FileType::Prg, &[1u8; 600]).unwrap();
+    let map = disk.block_map();
+    let (t, s) = map.chains[0][1];
+    assert_eq!(
+        block_tooltip(&map, t, s),
+        format!("Track {t}, sector {s}\n\"GAME\" PRG · block 2 of 3")
+    );
+    assert_eq!(
+        block_tooltip(&map, 18, 0),
+        "Track 18, sector 0\nDOS: header, BAM or directory"
+    );
+    assert_eq!(block_tooltip(&map, 35, 0), "Track 35, sector 0\nFree");
+    assert_eq!(block_tooltip(&map, 99, 0), "");
+    assert_eq!(
+        map_summary(&map),
+        "683 blocks · 3 in files · 2 DOS · 678 free"
+    );
+
+    // Point a second file's start at GAME's last block: both claim it.
+    disk.write_file("COPY", FileType::Seq, &[2u8; 10]).unwrap();
+    let mut bytes = disk.as_bytes().to_vec();
+    let dir_off = (17 * 21 + 1) * 256; // track 18, sector 1
+    let (lt, ls) = map.chains[0][2];
+    bytes[dir_off + 32 + 3] = lt;
+    bytes[dir_off + 32 + 4] = ls;
+    let map = Disk::load(bytes).unwrap().block_map();
+    let tip = block_tooltip(&map, lt, ls);
+    assert!(
+        tip.contains("⚠ also used by \"COPY\" SEQ · block 1 of 1"),
+        "{tip}"
+    );
+    assert!(map_summary(&map).ends_with("· 1 allocated but unused · 1 in conflict"));
+}
+
+#[test]
+fn convert_reports_what_went_across_and_what_did_not() {
+    use sector64::convert::{convert_disk, convert_files, Target};
+    let mut app = app_with_disk();
+    app.add_type = 1; // SEQ
+    app.add("NOTES".into(), b"text");
+    app.add_type = 0;
+    app.add("GAME".into(), &[1, 8, 0]);
+    app.apply(Act::AddSeparator);
+    let disk = &app.pane.disk.as_ref().unwrap().disk;
+    let c = convert_disk(disk, Target::T64).unwrap();
+    assert_eq!(
+        convert_report("x.t64", &c),
+        "Converted to x.t64: 2 files, 1 separator line(s) left out; SEQ and USR files are \
+         PRG in a T64 (LNX and LBR keep the type)"
+    );
+    assert_eq!(
+        convert_report("x.d81", &convert_disk(disk, Target::D81).unwrap()),
+        "Converted to x.d81: 3 files"
+    );
+
+    // From a listing: an unreadable member is set aside with its reason.
+    let mut nodes = std::mem::take(&mut app.pane.nodes);
+    // (The separator went first: nothing was selected.)
+    nodes[1].data = Err("bad crunch".into());
+    nodes[2].badge = "lha".into(); // no type recorded: becomes a PRG
+    let (files, unreadable) = listed_files(&nodes);
+    assert_eq!(
+        unreadable,
+        [("NOTES".to_string(), "bad crunch".to_string())]
+    );
+    assert_eq!(
+        files.iter().map(|f| f.kind).collect::<Vec<_>>(),
+        ["del", "prg"]
+    );
+    let mut c = convert_files("LIST", &files, Target::Lnx);
+    c.skipped.splice(0..0, unreadable);
+    let report = convert_report("x.lnx", &c);
+    assert!(
+        report.ends_with("; cannot convert \"NOTES\" (bad crunch)"),
+        "{report}"
+    );
+    assert!(ToastKind::of(&report) == ToastKind::Error);
+}
+
+#[test]
+fn sector_editor_types_text_and_finds_on_the_disk() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = app_with_disk();
+    app.add("NOTES".into(), b"xxxxxxxxxx A SECRET WORD xxxxxxxxxx");
+    app.show_sector = true;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 800.0));
+    let frame = |app: &mut App, events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            events,
+            ..Default::default()
+        };
+        ctx.run(input, |ctx| app.frame_ui(ctx))
+    };
+    let mut out = frame(&mut app, vec![]);
+    for _ in 0..3 {
+        out = frame(&mut app, vec![]);
+    }
+    let texts = drawn_texts(&out);
+    assert!(texts.iter().any(|(t, _)| t == "Find next"));
+
+    // Click byte 2 of row $10 in the text column, then type.
+    // Row $10's offset label, at grid column 0: the leftmost "10" (a byte
+    // of $10 is drawn as "10" too).
+    let label = texts
+        .iter()
+        .filter(|(t, _)| t == "10")
+        .map(|(_, r)| *r)
+        .min_by(|a, b| a.min.x.total_cmp(&b.min.x))
+        .unwrap();
+    // A grid column is one glyph of the monospace font (the ink of "10" is
+    // narrower than its two cells).
+    // The editor shrinks its font to fit the grid on screen; do the same.
+    let mut font = egui::TextStyle::Monospace.resolve(&ctx.style());
+    let full = ctx.fonts(|f| f.glyph_width(&font, '0'));
+    let fit = (screen.width() - 80.0) / (SEC_COLS as f32 * full);
+    if fit < 1.0 {
+        font.size = (font.size * fit).floor().max(7.0);
+    }
+    let cw = ctx.fonts(|f| f.glyph_width(&font, '0'));
+    let at = egui::pos2(
+        label.min.x + (SEC_TEXT0 as f32 + 2.5) * cw,
+        label.center().y,
+    );
+    let click = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let _ = frame(&mut app, vec![egui::Event::PointerMoved(at)]);
+    let _ = frame(&mut app, vec![click(true)]);
+    let _ = frame(&mut app, vec![click(false)]);
+    assert!(app.sector.text_mode, "the text column was clicked");
+    assert_eq!(app.sector.cursor, 0x12);
+    let _ = frame(&mut app, vec![egui::Event::Text("Hi!".into())]);
+    assert_eq!(&app.sector.buf[0x12..0x15], b"HI!");
+    assert_eq!(app.sector.cursor, 0x15);
+    app.sector.revert();
+
+    // Find goes to the file's block and highlights the match.
+    app.sector.find_query = "secret".into();
+    let d = &app.pane.disk.as_ref().unwrap().disk;
+    app.sector.find_next(d);
+    let notes = d.find_entry("NOTES").unwrap().unwrap();
+    let h = app.sector.found.expect("found");
+    assert_eq!(
+        (h.track, h.sector, h.at),
+        (notes.first_track, notes.first_sector, 2 + 13)
+    );
+    assert!(app.sector.in_match(15) && app.sector.in_match(20));
+    let out = frame(&mut app, vec![]);
+    assert!(
+        drawn_texts(&out)
+            .iter()
+            .any(|(t, _)| t.starts_with("Found at track")),
+        "the search says where"
+    );
+}
+
+#[test]
+fn run_in_vice_plays_a_sid_tune_in_vsid_wherever_it_is_listed() {
+    // A .sid opened on its own.
+    let dir = scratch("vsid");
+    let path = dir.join("tiny.sid");
+    std::fs::write(&path, tiny_sid()).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    app.pane.selected = Some(0);
+    let p = app.vice_plan().unwrap();
+    assert!(p.sid && !p.c128 && p.program.is_none());
+    assert_eq!(p.file_name, "Tiny Tune.sid");
+    assert_eq!(vice_names(&p), ["vsid"]);
+
+    // A tune stored on a disk plays on its own; a program there still
+    // starts the disk in the C64 emulator.
+    let mut app = app_with_disk();
+    app.add_type = 1; // SEQ, as SID files are often kept on disks
+    app.add("MY TUNE".into(), &tiny_sid());
+    app.add_type = 0;
+    app.add("GAME".into(), &[0x01, 0x08, 0, 0]);
+    app.pane.selected = Some(0);
+    let p = app.vice_plan().unwrap();
+    assert!(p.sid, "the selected tune");
+    assert_eq!(p.file_name, "MY TUNE.sid");
+    app.pane.selected = Some(1);
+    let p = app.vice_plan().unwrap();
+    assert!(!p.sid && p.program.as_deref() == Some("game"));
+    assert_eq!(vice_names(&p), ["x64sc", "x64"]);
+
+    // A damaged header isn't sent to the player.
+    let mut list = App {
+        pane: Pane {
+            nodes: vec![Node {
+                name: "BROKEN".into(),
+                badge: "sid".into(),
+                detail: String::new(),
+                blocks: 0,
+                data: Ok(b"PSID".to_vec()),
+                shown: None,
+                record_len: 0,
+            }],
+            selected: Some(0),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert_eq!(
+        list.vice_plan().err().as_deref(),
+        Some("that SID file's header is damaged")
+    );
+    list.pane.nodes[0].data = Ok(tiny_sid());
+    assert!(list.vice_plan().unwrap().sid);
+}
+
+#[test]
+fn undelete_window_lists_scratched_files_and_brings_one_back() {
+    let mut app = app_with_disk();
+    app.add_type = 1; // SEQ
+    app.add("NOTES".into(), b"text kept on the disk");
+    app.add_type = 0;
+    app.add("GAME".into(), &[1, 8, 0]);
+    app.pane.selected = Some(0);
+    app.apply(Act::Delete);
+    assert_eq!(app.pane.nodes.len(), 1);
+
+    app.show_undelete = true;
+    let ctx = egui::Context::default();
+    let mut out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    for _ in 0..2 {
+        out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    }
+    let texts = drawn_texts(&out);
+    for want in ["UNDELETE", "\"NOTES\"", "1 BLK", "Undelete", "SEQ"] {
+        assert!(texts.iter().any(|(t, _)| t == want), "{want:?} isn't drawn");
+    }
+
+    app.undelete_type = 1; // SEQ
+    app.apply(Act::Undelete(0));
+    assert_eq!(app.status, "Undeleted \"NOTES\" as SEQ");
+    let names: Vec<_> = app
+        .pane
+        .nodes
+        .iter()
+        .map(|n| (n.name.as_str(), n.badge.as_str()))
+        .collect();
+    assert_eq!(names, [("NOTES", "seq"), ("GAME", "prg")]);
+    assert_eq!(
+        app.pane.nodes[0].data.as_deref(),
+        Ok(&b"text kept on the disk"[..])
+    );
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.nodes.len(), 1, "Undo scratches it again");
+
+    // Esc closes the window.
+    let esc = egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![esc],
+            ..Default::default()
+        },
+        |ctx| app.frame_ui(ctx),
+    );
+    assert!(!app.show_undelete);
+}
+
+#[test]
+fn the_directory_exports_as_petscii_text_and_a_picture() {
+    let mut app = app_with_disk();
+    app.add("HELLO".into(), b"\x01\x08hi");
+    let dir = std::env::temp_dir().join(format!("s64-dirx-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    app.export_directory(DirExport::Petscii, &dir.join("d.seq"));
+    let seq = std::fs::read(dir.join("d.seq")).unwrap();
+    assert!(
+        seq.starts_with(b"0 \x12\"UNDO TEST       \" UT 2A\r1    \"HELLO\""),
+        "{seq:?}"
+    );
+
+    app.export_directory(DirExport::Text, &dir.join("d.txt"));
+    let text = std::fs::read_to_string(dir.join("d.txt")).unwrap();
+    assert!(
+        text.contains("\"HELLO\"") && text.contains("BLOCKS FREE."),
+        "{text}"
+    );
+
+    // The picture needs the C64 font; without it, it says so.
+    app.export_directory(DirExport::Png, &dir.join("d.png"));
+    if find_c64_font().is_some() {
+        let png = std::fs::read(dir.join("d.png")).unwrap();
+        // To look at it: S64_KEEP_PNG=/some/file.png.
+        if let Ok(keep) = std::env::var("S64_KEEP_PNG") {
+            std::fs::write(keep, &png).unwrap();
+        }
+        let dec = png::Decoder::new(std::io::Cursor::new(png));
+        let reader = dec.read_info().unwrap();
+        let info = reader.info();
+        // 40 columns and a 4-character border each side, 2 pixels a pixel;
+        // the header, one file, blocks free and READY., plus the border.
+        assert_eq!((info.width, info.height), ((40 + 8) * 16, (4 + 8) * 16));
+    } else {
+        assert!(app.status.contains("C64 Pro Mono"), "{}", app.status);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_hex_editor_writes_a_file_back_as_one_undo_step() {
+    let mut app = app_with_disk();
+    let data: Vec<u8> = [1, 8].into_iter().chain(0..100).collect();
+    app.add("CODE".into(), &data);
+    app.add("OTHER".into(), &[1, 8, 9]);
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    assert!(app.show_hex);
+    let h = app.hex.as_mut().unwrap();
+    assert!(h.is_prg && h.address(2) == Some(0x0801));
+    h.place(2);
+    h.type_digit(0xE);
+    h.type_digit(0xA);
+    h.place(h.buf.len());
+    h.type_char('Z');
+    app.apply(Act::HexWrite);
+    assert_eq!(app.status, "Wrote 103 bytes to \"CODE\"");
+    let mut want = data.clone();
+    want[2] = 0xEA;
+    want.push(b'Z');
+    assert_eq!(app.pane.nodes[0].data.as_deref(), Ok(&want[..]));
+    assert!(!app.hex.as_ref().unwrap().modified());
+    assert!(app.pane.disk.as_ref().unwrap().dirty);
+
+    // The main Undo takes the write back, and the editor follows.
+    app.apply(Act::Undo);
+    app.hex_sync();
+    assert_eq!(app.pane.nodes[0].data.as_deref(), Ok(&data[..]));
+    assert_eq!(app.hex.as_ref().unwrap().buf, data);
+
+    // Drawn, it fits the window and shows the PRG's addresses.
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    app.hex.as_mut().unwrap().place(0x12);
+    let out = frames(&mut app, &ctx);
+    let texts = drawn_texts(&out);
+    let has = |want: &str| texts.iter().any(|(t, _)| t.contains(want));
+    assert!(has("HEX EDITOR") && has("\"CODE\""), "{texts:?}");
+    assert!(has("address $0811"), "{texts:?}");
+    for (t, r) in texts.iter().filter(|(t, _)| !t.trim().is_empty()) {
+        assert!(r.right() <= 1280.0 && r.bottom() <= 800.0, "{t:?} at {r:?}");
+    }
+
+    // A file deleted from the pane can't be written.
+    let h = app.hex.as_mut().unwrap();
+    h.place(2);
+    h.type_char('Q');
+    app.apply(Act::Select(0));
+    app.apply(Act::Delete);
+    app.hex_sync();
+    assert!(app.hex.as_ref().unwrap().lost);
+    app.apply(Act::HexWrite);
+    assert_eq!(app.status, "\"CODE\" isn't in this pane any more");
+    // With those edits unwritten, another file doesn't replace them.
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    assert!(app
+        .status
+        .starts_with("Write or revert the changes to \"CODE\""));
+    app.hex.as_mut().unwrap().revert();
+    app.apply(Act::HexEdit);
+    assert_eq!(app.hex.as_ref().unwrap().name, "OTHER");
+}
+
+#[test]
+fn the_hex_editor_refuses_a_locked_file_and_edits_a_new_archive() {
+    let mut app = app_with_disk();
+    app.add("LOCKED".into(), &[1, 8, 1]);
+    app.apply(Act::Select(0));
+    app.apply(Act::ToggleLock);
+    app.apply(Act::HexEdit);
+    app.hex.as_mut().unwrap().type_digit(0);
+    app.apply(Act::HexWrite);
+    assert!(app.status.contains("locked"), "{}", app.status);
+    assert_eq!(app.pane.nodes[0].data.as_deref(), Ok(&[1, 8, 1][..]));
+
+    let mut app = App::default();
+    app.apply(Act::NewArchive);
+    app.add("ONE".into(), &[1, 8, 1]);
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    let h = app.hex.as_mut().unwrap();
+    h.place(2);
+    h.delete();
+    app.apply(Act::HexWrite);
+    assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [1, 8]);
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.archive.as_ref().unwrap()[0].data, [1, 8, 1]);
+}
+
+#[test]
+fn the_disk_map_marks_blocks_used_or_free_as_undo_steps() {
+    let mut app = app_with_disk();
+    app.add("FILE".into(), &[1, 8, 1]);
+    let blocks_free = |app: &App| app.pane.disk.as_ref().unwrap().disk.blocks_free().unwrap();
+    let before = blocks_free(&app);
+    app.apply(Act::BamSet(1, 0, true));
+    assert_eq!(app.status, "Marked track 1, sector 0 used in the BAM");
+    assert_eq!(blocks_free(&app), before - 1);
+    assert_eq!(app.pane.undo.len(), 2);
+    app.apply(Act::Undo);
+    assert_eq!(blocks_free(&app), before);
+
+    // Freeing a file's block says who still uses it.
+    let map = app.pane.disk.as_ref().unwrap().disk.block_map();
+    let (t, s) = map.chains[0][0];
+    app.apply(Act::BamSet(t, s, false));
+    assert!(
+        app.status
+            .ends_with("\"FILE\" still uses it, so a new file could overwrite it"),
+        "{}",
+        app.status
+    );
+    assert_eq!(blocks_free(&app), before + 1);
+
+    // The DOS's blocks stay used.
+    app.apply(Act::BamSet(18, 0, false));
+    assert!(app.status.contains("the DOS's own"), "{}", app.status);
+    assert_eq!(blocks_free(&app), before + 1);
+
+    // Drawn with Edit BAM on, the map says what a click does.
+    app.show_map = true;
+    app.map_bam_edit = true;
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let texts = drawn_texts(&frames(&mut app, &ctx));
+    assert!(texts.iter().any(|(t, _)| t == "Edit BAM"), "{texts:?}");
+    assert!(texts
+        .iter()
+        .any(|(t, _)| t.starts_with("Click a block to mark it used or free")));
+}

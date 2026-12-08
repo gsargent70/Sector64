@@ -48,7 +48,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `drive`, `drive_ui`,
   `widgets`, `update`, `update_ui` hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
-  `tests.rs`. Esc goes through one chain in `frame.rs` (front window
+  `tests/`, one module per area (`layout`, `previews`, `opening`,
+  `editing`, `tool_windows`, `updating`, `real_drive`); helpers more
+  than one area uses are in `tests/mod.rs`. Test modules mustn't share a
+  name with a crate module (`update`, `drive`, `preview`…): the test
+  module would shadow it in every sibling's `use super::*`. Esc goes through one chain in `frame.rs` (front window
   first); any listing change goes through `Pane::refresh`, which drops
   the previews, disk map, marks and rename.
 - **Update checker (APP-26):** `gui/src/update.rs` is the logic (cadence,
