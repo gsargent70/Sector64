@@ -33,6 +33,7 @@ mod update;
 mod update_ui;
 mod vice;
 mod widgets;
+mod windows;
 
 use basic_ui::*;
 use dialogs::*;

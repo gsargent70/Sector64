@@ -44,7 +44,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   stock light style.
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
-  `frame.rs` is `App::frame_ui` (one frame), and `listing`, `preview`,
+  `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating
+  windows and dialogs (one method each, called by `frame_ui`), and `listing`, `preview`,
   `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `drive`, `drive_ui`,
   `widgets`, `update`, `update_ui` hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in

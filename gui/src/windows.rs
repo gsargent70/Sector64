@@ -1,0 +1,740 @@
+//! The windows and dialogs that float over the listing, one method each.
+//! `frame_ui` calls them every frame, in the order they're stacked; each
+//! draws nothing while its window is closed.
+
+use crate::*;
+
+impl App {
+    /// New Disk dialog. It takes Esc and Enter for itself, so nothing
+    /// behind it closes or extracts while it's open.
+    pub(crate) fn new_disk_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
+        if self.show_new_disk {
+            let (cancel, enter) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+                )
+            });
+            let mut create = enter;
+            let mut close = cancel;
+            // Put the cursor in the name field when the dialog opens.
+            let was_open = egui::Id::new("new_disk_was_open");
+            let first = !ctx.data_mut(|d| d.get_temp(was_open).unwrap_or(false));
+            ctx.data_mut(|d| d.insert_temp(was_open, true));
+            egui::Window::new(
+                egui::RichText::new("NEW DISK IMAGE")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                let form = (&mut self.new_name, &mut self.new_id, &mut self.new_fmt);
+                new_disk_ui(ui, form, first, &mut create, &mut close)
+            });
+            if create {
+                acts.push(Act::Create);
+                close = true;
+            }
+            if close {
+                self.show_new_disk = false;
+                ctx.data_mut(|d| d.remove::<bool>(was_open));
+            }
+        }
+    }
+
+    /// Disk Name dialog: like New Disk, it takes Esc and Enter for itself.
+    pub(crate) fn disk_name_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        is_disk: bool,
+    ) {
+        if self.show_disk_name {
+            let (cancel, enter) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+                )
+            });
+            let mut ok = enter;
+            let mut close = cancel;
+            let was_open = egui::Id::new("disk_name_was_open");
+            let first = !ctx.data_mut(|d| d.get_temp(was_open).unwrap_or(false));
+            ctx.data_mut(|d| d.insert_temp(was_open, true));
+            egui::Window::new(egui::RichText::new("DISK NAME").color(c64::ACCENT).strong())
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    disk_name_ui(
+                        ui,
+                        (&mut self.disk_name, &mut self.disk_id),
+                        first,
+                        &mut ok,
+                        &mut close,
+                    )
+                });
+            if ok {
+                acts.push(Act::SetHeader);
+                close = true;
+            }
+            if close || !is_disk {
+                self.show_disk_name = false;
+                ctx.data_mut(|d| d.remove::<bool>(was_open));
+            }
+        }
+    }
+
+    /// Type and Address dialog: Enter is OK and Esc is Cancel.
+    pub(crate) fn file_props_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        editable: bool,
+    ) {
+        if let Some(p) = &mut self.file_props {
+            let (cancel, enter) = ctx.input_mut(|i| {
+                (
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
+                    i.consume_key(egui::Modifiers::NONE, egui::Key::Enter),
+                )
+            });
+            let mut ok = enter && p.new_address().is_ok();
+            let mut close = cancel || !editable;
+            egui::Window::new(
+                egui::RichText::new("TYPE AND ADDRESS")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| file_props_ui(ui, p, &mut ok, &mut close));
+            if ok {
+                acts.push(Act::SetFileProps);
+            } else if close {
+                self.file_props = None;
+            }
+        }
+    }
+
+    /// Name Characters dialog. It takes the keyboard while it's open:
+    /// typing, arrows, Backspace and Delete edit the name (so Delete
+    /// doesn't scratch the file), Enter is OK and Esc is Cancel.
+    pub(crate) fn name_chars_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        is_disk: bool,
+    ) {
+        if let Some(ed) = &mut self.name_edit {
+            let mut ok = false;
+            let mut close = !is_disk;
+            ctx.input_mut(|i| {
+                i.events.retain(|e| match e {
+                    egui::Event::Text(t) => {
+                        t.chars()
+                            .filter_map(typed_name_byte)
+                            .for_each(|b| ed.put(b));
+                        false
+                    }
+                    egui::Event::Key { key, pressed, .. } => {
+                        use egui::Key::*;
+                        let key = *key;
+                        if !matches!(
+                            key,
+                            Backspace | Delete | ArrowLeft | ArrowRight | Enter | Escape
+                        ) {
+                            return true;
+                        }
+                        // Each key acts once, on the press; the release is
+                        // taken too, so nothing else sees either.
+                        if *pressed {
+                            match key {
+                                Backspace => ed.backspace(),
+                                Delete => ed.delete(),
+                                ArrowLeft => ed.move_cursor(false),
+                                ArrowRight => ed.move_cursor(true),
+                                Enter => ok = true,
+                                _ => close = true,
+                            }
+                        }
+                        false
+                    }
+                    _ => true,
+                })
+            });
+            egui::Window::new(
+                egui::RichText::new("NAME CHARACTERS")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| name_chars_ui(ui, ed, &mut ok, &mut close));
+            if ok {
+                acts.push(Act::SetNameRaw);
+            }
+            if close && !ok {
+                self.name_edit = None;
+            }
+        }
+    }
+
+    /// Undelete window: the scratched files the directory remembers.
+    pub(crate) fn undelete_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
+        if self.show_undelete {
+            let found = self
+                .pane
+                .disk
+                .as_ref()
+                .and_then(|e| e.disk.scratched().ok());
+            let mut close = found.is_none();
+            if let Some(found) = found {
+                let screen = ctx.screen_rect();
+                egui::Window::new(egui::RichText::new("UNDELETE").color(c64::ACCENT).strong())
+                    .collapsible(false)
+                    .resizable(false)
+                    .max_height(screen.height() - 60.0)
+                    .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                    .show(ctx, |ui| {
+                        undelete_ui(ui, &found, &mut self.undelete_type, acts, &mut close)
+                    });
+            }
+            if close {
+                self.show_undelete = false;
+            }
+        }
+    }
+
+    /// Validation window: what the check found, and the fixes it offers.
+    pub(crate) fn validation_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
+        if self.show_validation {
+            let screen = ctx.screen_rect();
+            let mut close = false;
+            egui::Window::new(
+                egui::RichText::new("DISK VALIDATION")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .max_height(screen.height() - 60.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.set_max_width(640.0_f32.min(screen.width() - 60.0));
+                validation_ui(
+                    ui,
+                    &self.validation,
+                    self.validation_bad,
+                    &mut self.repair,
+                    &mut close,
+                    acts,
+                );
+            });
+            if close {
+                self.show_validation = false;
+            }
+        }
+    }
+
+    /// Disk Health window: the report on the disk that was open when it
+    /// was asked for.
+    pub(crate) fn health_window(&mut self, ctx: &egui::Context) {
+        if let Some(report) = &self.health {
+            let screen = ctx.screen_rect();
+            let mut close = false;
+            egui::Window::new(
+                egui::RichText::new("DISK HEALTH")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .max_height(screen.height() - 60.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.set_max_width(680.0_f32.min(screen.width() - 60.0));
+                health_ui(ui, report, &mut close);
+            });
+            if close {
+                self.health = None;
+            }
+        }
+    }
+
+    /// Picture Gallery: the focused pane's pictures as thumbnails, made
+    /// again when its listing changes.
+    pub(crate) fn gallery_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
+        if self.show_gallery {
+            let names: Vec<String> = self.pane.nodes.iter().map(|n| n.name.clone()).collect();
+            if self.gallery.as_ref().is_none_or(|g| g.names != names) {
+                let pics = gallery_pictures(&self.pane.nodes)
+                    .into_iter()
+                    .map(|(node, pic)| {
+                        let img = egui::ColorImage {
+                            size: [sector64::picture::WIDTH, sector64::picture::HEIGHT],
+                            pixels: pic.pixels.iter().map(|&c| c64_color(c)).collect(),
+                        };
+                        GalleryPic {
+                            node,
+                            name: self.pane.nodes[node].name.clone(),
+                            format: pic.format,
+                            border: pic.border,
+                            tex: ctx.load_texture(
+                                format!("gallery-{node}"),
+                                img,
+                                egui::TextureOptions::LINEAR,
+                            ),
+                        }
+                    })
+                    .collect();
+                self.gallery = Some(Gallery { names, pics });
+            }
+            let screen = ctx.screen_rect();
+            let mut open = true;
+            if let Some(gallery) = &self.gallery {
+                egui::Window::new(
+                    egui::RichText::new("PICTURE GALLERY")
+                        .color(c64::ACCENT)
+                        .strong(),
+                )
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(true)
+                .default_width(560.0_f32.min(screen.width() - 60.0))
+                .default_height(420.0_f32.min(screen.height() - 60.0))
+                .max_height(screen.height() - 60.0)
+                .show(ctx, |ui| gallery_ui(ui, gallery, self.pane.selected, acts));
+            }
+            if !open {
+                self.show_gallery = false;
+                self.gallery = None;
+            }
+        }
+    }
+
+    /// Help window: the user manual, its keyboard shortcuts, or what this
+    /// program is. Esc or the Close button dismisses it.
+    pub(crate) fn help_window(&mut self, ctx: &egui::Context) {
+        if self.show_help {
+            let screen = ctx.screen_rect();
+            egui::Window::new(
+                egui::RichText::new("SECTOR64 — HELP")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(true)
+            .default_width(620.0)
+            .default_height((screen.height() * 0.8).min(680.0))
+            .max_height(screen.height() - 60.0)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    for (page, label) in [
+                        (HelpPage::Manual, "MANUAL"),
+                        (HelpPage::Shortcuts, "SHORTCUTS"),
+                        (HelpPage::About, "ABOUT"),
+                    ] {
+                        if ui.selectable_label(self.help_page == page, label).clicked() {
+                            self.help_page = page;
+                        }
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Close").clicked() {
+                            self.show_help = false;
+                        }
+                    });
+                });
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .id_salt(("help_scroll", self.help_page))
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| match self.help_page {
+                        HelpPage::Manual => {
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(MANUAL).monospace())
+                                    .wrap_mode(egui::TextWrapMode::Extend),
+                            );
+                        }
+                        HelpPage::Shortcuts => {
+                            let text = manual_section("KEYBOARD SHORTCUTS");
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(text).monospace())
+                                    .wrap_mode(egui::TextWrapMode::Extend),
+                            );
+                        }
+                        HelpPage::About => about_ui(ui),
+                    });
+            });
+        }
+    }
+
+    /// Disk map window: every block, coloured by owner. Clicking a file's
+    /// block selects it in the listing.
+    pub(crate) fn map_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        sel_now: Option<usize>,
+    ) {
+        if self.show_map {
+            if self.pane.map_cache.is_none() {
+                self.pane.map_cache = self.pane.map_disk().map(Disk::block_map);
+            }
+            if let Some(map) = &self.pane.map_cache {
+                let screen = ctx.screen_rect();
+                egui::Window::new(egui::RichText::new("DISK MAP").color(c64::ACCENT).strong())
+                    .collapsible(false)
+                    .resizable(true)
+                    .default_width((screen.width() * 0.8).min(760.0))
+                    .max_height(screen.height() - 60.0)
+                    .pivot(egui::Align2::CENTER_CENTER)
+                    .default_pos(screen.center())
+                    .show(ctx, |ui| {
+                        ui.horizontal_top(|ui| {
+                            // The summary wraps in the space left of the button.
+                            let w = (ui.available_width() - 90.0).max(100.0);
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(w, 0.0),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| {
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(map_summary(map))
+                                                .color(c64::TEXT_DIM),
+                                        )
+                                        .wrap(),
+                                    );
+                                },
+                            );
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                                if ui.button("Close").clicked() {
+                                    self.show_map = false;
+                                }
+                            });
+                        });
+                        let writable = self.pane.disk.is_some();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.add_enabled(
+                                writable,
+                                egui::Checkbox::new(&mut self.map_bam_edit, "Edit BAM"),
+                            )
+                            .on_hover_text(
+                                "clicking a block marks it used or free in the BAM \
+                                 (each click is one Undo step)",
+                            )
+                            .on_disabled_hover_text("this disk is read-only");
+                            if self.map_bam_edit && writable {
+                                ui.label(
+                                    egui::RichText::new(
+                                        "Click a block to mark it used or free. Freeing a \
+                                         block a file uses lets a new file overwrite it.",
+                                    )
+                                    .color(c64::TEXT_DIM),
+                                );
+                            }
+                        });
+                        ui.separator();
+                        let click = disk_map_ui(ui, map, sel_now, self.map_bam_edit, writable);
+                        if let Some(i) = click.select {
+                            acts.push(Act::Select(i));
+                        }
+                        if let Some((t, s)) = click.open {
+                            acts.push(Act::SectorOpen(t, s));
+                        }
+                        if let Some((t, s, used)) = click.bam {
+                            acts.push(Act::BamSet(t, s, used));
+                        }
+                    });
+            }
+        }
+    }
+
+    /// Sector Editor window: one block in hex, edits staged until written.
+    pub(crate) fn sector_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        sel_now: Option<usize>,
+    ) {
+        if self.show_sector {
+            if self.pane.map_cache.is_none() {
+                self.pane.map_cache = self.pane.map_disk().map(Disk::block_map);
+            }
+            let writable = self.pane.disk.is_some();
+            if let (Some(disk), Some(map)) = (self.pane.map_disk(), &self.pane.map_cache) {
+                let screen = ctx.screen_rect();
+                egui::Window::new(
+                    egui::RichText::new("SECTOR EDITOR")
+                        .color(c64::ACCENT)
+                        .strong(),
+                )
+                .collapsible(false)
+                .resizable(false)
+                .max_height(screen.height() - 60.0)
+                .pivot(egui::Align2::CENTER_CENTER)
+                .default_pos(screen.center())
+                .show(ctx, |ui| {
+                    let view = SectorView {
+                        disk,
+                        map,
+                        selected: sel_now,
+                        writable,
+                    };
+                    sector_ui(ui, &mut self.sector, &view, &mut self.show_sector, acts);
+                });
+            }
+        }
+    }
+
+    /// Hex editor window: the whole file's bytes, written back in one step.
+    pub(crate) fn hex_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        hex: &mut Option<HexEditor>,
+    ) {
+        if let (true, Some(h)) = (self.show_hex, hex.as_mut()) {
+            let screen = ctx.screen_rect();
+            let view = HexView {
+                writable: self.pane.editable(),
+            };
+            egui::Window::new(
+                egui::RichText::new("HEX EDITOR")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .max_height(screen.height() - 60.0)
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(screen.center())
+            .show(ctx, |ui| {
+                hex_editor_ui(ui, h, &view, &mut self.show_hex, acts)
+            });
+        }
+    }
+
+    /// Find window: search the listing's files for text or bytes.
+    pub(crate) fn find_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
+        if self.show_find {
+            let source = self.sector_source();
+            let stale = !self.find.source.is_empty() && self.find.source != source;
+            let on_disk = self.pane.map_disk().is_some();
+            let screen = ctx.screen_rect();
+            egui::Window::new(egui::RichText::new("FIND").color(c64::ACCENT).strong())
+                .collapsible(false)
+                .resizable(false)
+                .max_height(screen.height() - 80.0)
+                .pivot(egui::Align2::RIGHT_TOP)
+                .default_pos(screen.right_top() + egui::vec2(-24.0, 70.0))
+                .show(ctx, |ui| {
+                    find_ui(
+                        ui,
+                        &mut self.find,
+                        stale,
+                        on_disk,
+                        &mut self.show_find,
+                        acts,
+                    );
+                });
+        }
+    }
+
+    /// Compare window: the two panes' files side by side, by name. It shows
+    /// both panes, so it brings Dual back if Preview had hidden one.
+    pub(crate) fn compare_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
+        if self.show_compare {
+            if !self.dual {
+                self.dual = true;
+                self.show_preview = false;
+            }
+            let (left, right) = if self.focus_right {
+                (&self.back, &self.pane)
+            } else {
+                (&self.pane, &self.back)
+            };
+            let rows = sector64::compare::compare(&compare_items(left), &compare_items(right));
+            let screen = ctx.screen_rect();
+            // The byte view wants room for two hex columns side by side.
+            let min_width = if self.compare_bytes.is_some() {
+                1100.0_f32.min(screen.width() - 40.0)
+            } else {
+                0.0
+            };
+            egui::Window::new(egui::RichText::new("COMPARE").color(c64::ACCENT).strong())
+                .collapsible(false)
+                .resizable(true)
+                .default_width(680.0_f32.min(screen.width() - 40.0))
+                .min_width(min_width)
+                .max_height(screen.height() - 60.0)
+                .pivot(egui::Align2::CENTER_CENTER)
+                .default_pos(screen.center())
+                .show(ctx, |ui| {
+                    compare_ui(
+                        ui,
+                        [left, right],
+                        &rows,
+                        &mut self.compare_all,
+                        &mut self.compare_bytes,
+                        &mut self.show_compare,
+                        acts,
+                    );
+                });
+        }
+    }
+
+    /// BASIC editor window. Esc leaves the text first, then closes it.
+    pub(crate) fn basic_window(
+        &mut self,
+        ctx: &egui::Context,
+        acts: &mut Vec<Act>,
+        editable: bool,
+        is_archive: bool,
+        sel_now: Option<usize>,
+    ) {
+        if self.show_basic {
+            let screen = ctx.screen_rect();
+            let exists = match (&self.pane.disk, &self.pane.archive) {
+                (Some(ed), _) => ed
+                    .disk
+                    .find_entry(&self.basic.disk_name())
+                    .is_ok_and(|e| e.is_some()),
+                (None, Some(stage)) => stage.iter().any(|f| f.name == self.basic.disk_name()),
+                (None, None) => false,
+            };
+            egui::Window::new(
+                egui::RichText::new("BASIC EDITOR")
+                    .color(c64::ACCENT)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(true)
+            .default_size([
+                680.0_f32.min(screen.width() - 40.0),
+                460.0_f32.min(screen.height() - 80.0),
+            ])
+            .pivot(egui::Align2::CENTER_CENTER)
+            .default_pos(screen.center())
+            .show(ctx, |ui| {
+                basic_editor_ui(
+                    ui,
+                    &mut self.basic,
+                    BasicTarget {
+                        editable,
+                        is_archive,
+                        exists,
+                        selected: sel_now.is_some(),
+                    },
+                    &mut self.show_basic,
+                    acts,
+                );
+            });
+        }
+    }
+
+    /// The update checker: the first-run question and its window.
+    /// Restart Now closes the window as Quit does, unsaved changes asked
+    /// about first; the new copy starts in `on_exit`.
+    pub(crate) fn update_windows(&mut self, ctx: &egui::Context) {
+        self.drive_poll();
+        self.drive_window_ui(ctx);
+        self.update_question_ui(ctx);
+        if self.update_window_ui(ctx) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    /// Unsaved-changes confirmation (before opening another file or quitting).
+    pub(crate) fn unsaved_window(&mut self, ctx: &egui::Context) {
+        if self.confirm.is_some() {
+            let mut action: Option<u8> = None; // 0 discard, 1 cancel, 2 save
+            egui::Window::new(
+                egui::RichText::new("UNSAVED CHANGES")
+                    .color(c64::WARN)
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                let quitting = matches!(self.confirm, Some(Confirm::Quit));
+                let back_dirty = quitting && self.back.is_dirty();
+                let mut which = Vec::new();
+                if self.pane.is_dirty() {
+                    which.push(self.pane.unsaved_name(true, self.dual));
+                }
+                if back_dirty {
+                    which.push(self.back.unsaved_name(false, self.dual));
+                }
+                ui.label(unsaved_message(&which));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("💾 Save first").clicked() {
+                        action = Some(2);
+                    }
+                    if ui.button("Discard").clicked() {
+                        action = Some(0);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        action = Some(1);
+                    }
+                });
+            });
+            match action {
+                Some(0) => match self.confirm.take() {
+                    Some(Confirm::OpenFile(p)) => self.start_open(p, None),
+                    Some(Confirm::NewDisk) => self.create_disk(),
+                    Some(Confirm::NewArchive) => self.new_archive(),
+                    Some(Confirm::Quit) => {
+                        for pane in [&mut self.pane, &mut self.back] {
+                            if let Some(ed) = &mut pane.disk {
+                                ed.dirty = false;
+                            }
+                            pane.archive_saved = pane.archive.clone();
+                        }
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    None => {}
+                },
+                Some(1) => {
+                    // Cancelling the quit also cancels a Restart Now.
+                    if matches!(self.confirm, Some(Confirm::Quit)) {
+                        self.updates.restart = None;
+                    }
+                    self.confirm = None;
+                }
+                Some(2) => {
+                    if self.pane.is_dirty() {
+                        self.save_pane();
+                    }
+                    let quitting = matches!(self.confirm, Some(Confirm::Quit));
+                    if quitting && self.back.is_dirty() {
+                        // Save it as the focused pane, then swap back.
+                        std::mem::swap(&mut self.pane, &mut self.back);
+                        self.save_pane();
+                        std::mem::swap(&mut self.pane, &mut self.back);
+                    }
+                    let unsaved = self.pane.is_dirty() || quitting && self.back.is_dirty();
+                    if !unsaved {
+                        match self.confirm.take() {
+                            Some(Confirm::OpenFile(p)) => self.start_open(p, None),
+                            Some(Confirm::NewDisk) => self.create_disk(),
+                            Some(Confirm::NewArchive) => self.new_archive(),
+                            Some(Confirm::Quit) => {
+                                ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+                            }
+                            None => {}
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
