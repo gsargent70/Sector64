@@ -134,7 +134,10 @@ fn settings_opens_with_ctrl_comma_and_resets_the_look() {
     ] {
         assert!(texts.iter().any(|t| t == want), "{want} missing: {texts:?}");
     }
-    app.dual = true;
+    // Its Panes box takes turns with the preview, as View does.
+    app.show_preview = true;
+    click_text(&ctx, &mut app, "Two disks side by side");
+    assert!(app.dual && !app.show_preview, "one or the other");
     app.out_dir = "/tmp/keep".into();
     click_text(&ctx, &mut app, "Reset Appearance");
     assert!(!app.dual);
