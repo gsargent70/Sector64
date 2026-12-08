@@ -12,8 +12,12 @@
 
 mod actions;
 mod basic_ui;
+#[cfg(debug_assertions)]
+mod debug_hooks;
 mod dialogs;
 mod dirpng;
+mod drive;
+mod drive_ui;
 mod files;
 mod frame;
 mod hexedit;
@@ -22,13 +26,17 @@ mod listing;
 mod mac;
 mod preview;
 mod sector;
+mod settings_ui;
 #[cfg(test)]
 mod tests;
+mod toolbar;
 mod tools;
 mod update;
 mod update_ui;
 mod vice;
 mod widgets;
+mod windows;
+pub(crate) use windows::Win;
 
 use basic_ui::*;
 use dialogs::*;
@@ -205,6 +213,9 @@ struct Pane {
     marked: std::collections::BTreeSet<usize>,
     /// The listing is a ZIP's members, so opening one is a double-click.
     zip_listing: bool,
+    /// Why the last file opened in this pane didn't open; shown in the
+    /// middle of the empty pane until something opens or is made.
+    open_error: Option<String>,
     /// Column sort: `(key, ascending)`; `None` is directory order.
     sort: Option<(SortKey, bool)>,
     /// Case-insensitive name filter; empty shows everything.
@@ -258,9 +269,12 @@ struct App {
     dual: bool,
     /// Whether the focused pane is the right-hand one.
     focus_right: bool,
-    /// Whether the Compare window is open, and whether it lists the files
-    /// that are the same on both sides as well as the differences.
-    show_compare: bool,
+    /// Which floating windows are open (the Esc order is `Win::ESC_ORDER`).
+    windows: windows::Windows,
+    /// The text size (Edit > Settings…, or Ctrl+Plus/Minus), kept.
+    text_size: settings_ui::TextSize,
+    /// Whether Compare lists the files that are the same on both sides as
+    /// well as the differences.
     compare_all: bool,
     /// The Compare window's byte view: the left and right file (by index
     /// in each pane) shown side by side in hex.
@@ -284,10 +298,7 @@ struct App {
     updates: Updates,
     /// A pending confirmation (unsaved changes before open/quit).
     confirm: Option<Confirm>,
-    /// Whether the Disk Map window is open.
-    show_map: bool,
-    /// Whether the Sector Editor window is open, and the block it shows.
-    show_sector: bool,
+    /// The block the Sector Editor shows.
     sector: sector::SectorEditor,
     /// The hex editor (EDIT-15): a whole file's bytes, while it's open.
     hex: Option<HexEditor>,
@@ -295,12 +306,9 @@ struct App {
     screen_lower: bool,
     /// The Disk Map's clicks mark blocks used or free in the BAM.
     map_bam_edit: bool,
-    show_hex: bool,
-    /// Whether the Find window is open, and its search.
-    show_find: bool,
+    /// The Find window's search.
     find: FindState,
-    /// The BASIC editor: whether its window is open, and its program.
-    show_basic: bool,
+    /// The BASIC editor's program.
     /// The New Disk dialog is open.
     show_new_disk: bool,
     /// The Disk Name dialog is open, with the name and ID being typed.
@@ -326,21 +334,16 @@ struct App {
     /// Whether the last check found anything wrong, and the fixes it offers.
     validation_bad: bool,
     repair: RepairPlan,
-    // whether the validation window is showing
-    show_validation: bool,
     /// The Disk Health window's report, while it's open.
     health: Option<sector64::health::HealthReport>,
-    /// The Undelete window is open, and the type it restores files as
-    /// (0 PRG, 1 SEQ, 2 USR).
-    show_undelete: bool,
+    /// The type the Undelete window restores files as (0 PRG, 1 SEQ, 2 USR).
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
     show_preview: bool,
-    /// The Picture Gallery window is open, and its thumbnails once made.
-    show_gallery: bool,
+    /// The icon row under the menus is hidden (View > Toolbar; kept).
+    hide_toolbar: bool,
+    /// The Picture Gallery's thumbnails, once made.
     gallery: Option<Gallery>,
-    // whether the Help / user-manual window is open
-    show_help: bool,
     // which page the Help window shows
     help_page: HelpPage,
     // button-icon textures, built lazily on the first frame
@@ -350,8 +353,13 @@ struct App {
     /// Emulators started by Run in VICE, with the temporary folder each runs
     /// from (removed at exit once that emulator has closed).
     vice_runs: Vec<(std::process::Child, PathBuf)>,
+    /// The Real Drive window and its jobs (TOOL-03).
+    drive: drive_ui::DriveState,
     /// A file being opened in the background.
     loading: Option<Loading>,
+    /// Startup actions for screenshots (`SECTOR64_DEBUG`, debug builds).
+    #[cfg(debug_assertions)]
+    debug: debug_hooks::DebugHooks,
 }
 
 /// A file being read and decoded on another thread (APP-07).
@@ -373,6 +381,8 @@ struct Loading {
 /// closures free of `&mut self` conflicts).
 enum Act {
     OpenDialog,
+    /// File > New > Disk Image… (Ctrl+N): the New Disk dialog.
+    NewDiskDialog,
     /// Help > Check for Updates…: open the window and check now.
     CheckForUpdates,
     Select(usize),
@@ -505,6 +515,12 @@ impl Pane {
             .as_ref()
             .map(|e| &e.disk)
             .or(self.ro_disk.as_ref())
+    }
+
+    /// Whether nothing is open in this pane: no disk, archive or listing,
+    /// even an empty one.
+    fn nothing_open(&self) -> bool {
+        !self.editable() && !self.read_only_disk && self.opened_path.is_none()
     }
 
     /// Whether the open disk has unsaved edits, or the new archive has files
@@ -670,6 +686,12 @@ impl eframe::App for App {
         eframe::set_value(storage, "dual_pane", &self.dual);
         eframe::set_value(storage, "recent_files", &self.recent);
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
+        eframe::set_value(storage, "drive_unit", &self.drive.unit);
+        eframe::set_value(storage, "drive_dir", &self.drive.dir);
+        eframe::set_value(storage, "text_size", &self.text_size.size);
+        eframe::set_value(storage, "preview_pane", &self.show_preview);
+        eframe::set_value(storage, "hide_toolbar", &self.hide_toolbar);
+        eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;
         let dialect = BASIC_DIALECTS
@@ -692,6 +714,15 @@ impl eframe::App for App {
                 eprintln!("couldn't start {}: {e}", program.display());
             }
         }
+        // A drive job is stopped as Cancel stops it, so the bus is reset.
+        if self.drive.busy() {
+            self.drive.cancel();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            while self.drive.busy() && std::time::Instant::now() < until {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                let _ = self.drive.poll();
+            }
+        }
         for (child, dir) in &mut self.vice_runs {
             if !matches!(child.try_wait(), Ok(None)) {
                 let _ = std::fs::remove_dir_all(&*dir);
@@ -700,7 +731,24 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(debug_assertions)]
+        self.debug_hooks();
         self.frame_ui(ctx);
+    }
+}
+
+/// Whether files dropped on the window reach it: everywhere but a Wayland
+/// session on Linux (winit 0.30 has no drag-and-drop there), unless
+/// `SECTOR64_X11` put the window on X11.
+pub(crate) fn drops_work() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        force_x11(std::env::var_os("SECTOR64_X11").as_deref())
+            || std::env::var_os("WAYLAND_DISPLAY").is_none()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
     }
 }
 

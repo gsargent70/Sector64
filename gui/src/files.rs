@@ -335,8 +335,7 @@ pub(crate) fn open_path_counted(
     path: &Path,
     read: &std::sync::atomic::AtomicU64,
 ) -> Result<Opened, String> {
-    let bytes =
-        read_counted(path, read).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let bytes = read_counted(path, read).map_err(|e| cant_read(path, &e))?;
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -396,9 +395,17 @@ pub(crate) fn open_path_counted(
         ));
     }
 
+    if let Some(kind) = disk_kind(&ext) {
+        return Err(not_a_disk(path, bytes.len(), kind));
+    }
     let archive = sector64::listing::read_archive(&ext, &bytes)
-        .ok_or_else(|| format!("unrecognized file type (.{ext})"))?
-        .map_err(|e| e.to_string())?;
+        .ok_or_else(|| unknown_type(path, &ext))?
+        .map_err(|e| {
+            format!(
+                "{} looks damaged, or isn't really a .{ext} file ({e}).",
+                file_name(path)
+            )
+        })?;
     Ok(Opened::List(
         archive.label.to_string(),
         archive_nodes(archive.files),
@@ -556,4 +563,85 @@ pub(crate) fn folder_files(dir: &Path) -> (Vec<std::path::PathBuf>, usize) {
     }
     files.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
     (files, skipped)
+}
+
+/// A path's file name, for messages.
+fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// Why a file couldn't be read, in plain words.
+pub(crate) fn cant_read(path: &Path, e: &std::io::Error) -> String {
+    let name = file_name(path);
+    match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            format!("{name} isn't there: it may have been moved, renamed or deleted.")
+        }
+        std::io::ErrorKind::PermissionDenied => {
+            format!("You don't have permission to read {name}.")
+        }
+        _ if path.is_dir() => format!("{name} is a folder, not a disk image or archive."),
+        _ => format!("{name} couldn't be read ({e})."),
+    }
+}
+
+/// The disk image kinds, by extension: their name and every size (in
+/// bytes) an image of that kind can be, for when one won't open.
+fn disk_kind(ext: &str) -> Option<(&'static str, &'static str)> {
+    Some(match ext {
+        "d64" => (
+            "D64",
+            "174,848 bytes (35 tracks), 196,608 (40 tracks), or either with \
+             error bytes (175,531 or 197,376)",
+        ),
+        "d71" => ("D71", "349,696 bytes, or 351,062 with error bytes"),
+        "d81" => ("D81", "819,200 bytes, or 822,400 with error bytes"),
+        "d80" => ("D80", "533,248 bytes, or 535,331 with error bytes"),
+        "d82" => ("D82", "1,066,496 bytes, or 1,070,662 with error bytes"),
+        "x64" => ("X64", "a D64's size plus a 64-byte header"),
+        "d2m" => ("D2M", "a CMD FD-2000 disk of 6,480 blocks"),
+        "g64" => ("G64", "a GCR image starting \"GCR-1541\""),
+        _ => return None,
+    })
+}
+
+/// A disk image that didn't load: its size, and the sizes it could be.
+fn not_a_disk(path: &Path, len: usize, (kind, sizes): (&str, &str)) -> String {
+    format!(
+        "{} isn't a {kind} Sector64 can read. It's {} bytes; a {kind} is {sizes}. \
+         It may be cut short, or not a {kind} at all.",
+        file_name(path),
+        thousands(len)
+    )
+}
+
+/// A file whose extension Sector64 doesn't know.
+fn unknown_type(path: &Path, ext: &str) -> String {
+    let what = if ext.is_empty() {
+        "files without an extension".to_string()
+    } else {
+        format!(".{ext} files")
+    };
+    format!(
+        "Sector64 doesn't open {what} ({}). It opens disk images (D64, D71, D81, \
+         D80, D82, X64, G64, D2M), archives (ARC, SDA, LHA, LZH, SFX, LBR, T64, \
+         LNX, WR3, P00), SID, TAP and CRT files, and ZIPs of any of them.",
+        file_name(path)
+    )
+}
+
+/// 174848 as "174,848".
+fn thousands(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }

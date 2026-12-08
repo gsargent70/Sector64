@@ -189,7 +189,12 @@ impl App {
 
     /// The question on the first run: check for updates by itself or not.
     pub(crate) fn update_question_ui(&mut self, ctx: &egui::Context) {
-        if !self.updates.ask_now {
+        // Asked on the start screen, never over a file just opened: with
+        // one open, it waits (until a later start, if need be).
+        let start_screen = self.loading.is_none()
+            && self.pane.nothing_open()
+            && (!self.dual || self.back.nothing_open());
+        if !self.updates.ask_now || !start_screen {
             return;
         }
         let mut answer = None;

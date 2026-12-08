@@ -44,6 +44,18 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
     mixed.extend(&text[..30_000]);
     mixed.extend(vec![0xA0; 5000]);
     mixed.extend(&mixed.clone()[1000..20_000]); // a copy from far back
+
+    // Short copies that overlap themselves: a pattern of `period` bytes
+    // repeated so the copy is `len` long, for every small period and
+    // length, each run ended by a byte that breaks it.
+    let mut overlaps = Vec::new();
+    for period in 1..=8 {
+        for len in 3..=20 {
+            let pattern = rand(period);
+            overlaps.extend(pattern.iter().cycle().take(period + len));
+            overlaps.extend(rand(1));
+        }
+    }
     vec![
         ("empty", Vec::new()),
         ("one", vec![b'x']),
@@ -56,6 +68,7 @@ fn samples() -> Vec<(&'static str, Vec<u8>)> {
             d
         }),
         ("mixed", mixed),
+        ("overlaps", overlaps),
     ]
 }
 

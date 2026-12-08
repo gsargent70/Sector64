@@ -63,6 +63,19 @@ impl Bits<'_> {
         Ok(v)
     }
 
+    /// Load whole bytes until `n` bits are waiting or the data ends, without
+    /// using any: the bits for a table lookup.
+    fn fill(&mut self, n: u32) {
+        while self.nbits < n {
+            let Some(&b) = self.data.get(self.pos) else {
+                return;
+            };
+            self.pos += 1;
+            self.bit |= u32::from(b) << self.nbits;
+            self.nbits += 8;
+        }
+    }
+
     /// Drop the bits left in the current byte (before a stored block).
     fn align(&mut self) {
         self.bit = 0;
@@ -70,11 +83,17 @@ impl Bits<'_> {
     }
 }
 
+/// How many bits the lookup table decodes at once.
+const FAST_BITS: u32 = 9;
+
 /// A canonical Huffman code: how many codes there are of each length, and
-/// the symbols in code order.
+/// the symbols in code order. `fast` decodes the codes up to `FAST_BITS`
+/// long in one step: indexed by the next bits as they arrive, each entry is
+/// the symbol and (from bit 9) its code's length, or 0 for a longer code.
 struct Huffman {
     counts: [u16; 16],
     symbols: Vec<u16>,
+    fast: Vec<u16>,
 }
 
 impl Huffman {
@@ -105,12 +124,56 @@ impl Huffman {
                 offs[usize::from(l)] += 1;
             }
         }
-        Ok(Huffman { counts, symbols })
+        // Each length's first code: the last length's codes, plus one,
+        // shifted left (RFC 1951 section 3.2.2).
+        let mut next = [0u32; 16];
+        let mut code = 0u32;
+        for len in 1..16 {
+            code = (code + u32::from(counts[len - 1])) << 1;
+            next[len] = code;
+        }
+        let mut fast = vec![0u16; 1 << FAST_BITS];
+        for (sym, &l) in lengths.iter().enumerate() {
+            let l = u32::from(l);
+            if l == 0 || l > FAST_BITS {
+                continue;
+            }
+            let c = next[l as usize];
+            next[l as usize] += 1;
+            // Codes arrive most-significant bit first, but the reader takes
+            // bits from the bottom: index by the code reversed.
+            let rev = c.reverse_bits() >> (32 - l);
+            let entry = sym as u16 | (l as u16) << 9;
+            for fill in 0..1u32 << (FAST_BITS - l) {
+                fast[(rev | fill << l) as usize] = entry;
+            }
+        }
+        Ok(Huffman {
+            counts,
+            symbols,
+            fast,
+        })
     }
 
     /// Read one symbol: the code's bits arrive most-significant first, one
     /// at a time, and each length's codes follow the last length's.
     fn decode(&self, bits: &mut Bits) -> Result<u16> {
+        bits.fill(FAST_BITS);
+        let entry = self.fast[(bits.bit & ((1 << FAST_BITS) - 1)) as usize];
+        let len = u32::from(entry >> 9);
+        // Near the end of the data fewer bits may be waiting: the entry
+        // counts only if its code is made of bits that are really there.
+        if len != 0 && len <= bits.nbits {
+            bits.bit >>= len;
+            bits.nbits -= len;
+            return Ok(entry & 0x1FF);
+        }
+        self.decode_slow(bits)
+    }
+
+    /// The same, a bit at a time: for codes longer than the table, and for
+    /// the end of the data.
+    fn decode_slow(&self, bits: &mut Bits) -> Result<u16> {
         let (mut code, mut first, mut index) = (0i32, 0i32, 0i32);
         for len in 1..16 {
             code |= bits.take(1)? as i32;
@@ -266,11 +329,15 @@ fn codes(
                 if back > out.len() || out.len() + len > limit {
                     return Err(Error::InvalidContainer);
                 }
-                // Byte by byte: a copy may overlap what it's making.
                 let from = out.len() - back;
-                for k in 0..len {
-                    let b = out[from + k];
-                    out.push(b);
+                if back >= len {
+                    out.extend_from_within(from..from + len);
+                } else {
+                    // Byte by byte: the copy overlaps what it's making.
+                    for k in 0..len {
+                        let b = out[from + k];
+                        out.push(b);
+                    }
                 }
             }
             _ => return Err(Error::InvalidContainer),
@@ -278,18 +345,34 @@ fn codes(
     }
 }
 
-/// The CRC-32 ZIP files carry (polynomial 0xEDB88320, reflected).
-pub fn crc32(data: &[u8]) -> u32 {
-    let mut crc = !0u32;
-    for &b in data {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
+/// The CRC-32 of each byte value, worked out once at compile time: the
+/// bit-at-a-time division below, done for all 256 bytes.
+const CRC_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut n = 0;
+    while n < 256 {
+        let mut crc = n as u32;
+        let mut k = 0;
+        while k < 8 {
             crc = if crc & 1 != 0 {
                 (crc >> 1) ^ 0xEDB8_8320
             } else {
                 crc >> 1
             };
+            k += 1;
         }
+        table[n] = crc;
+        n += 1;
+    }
+    table
+};
+
+/// The CRC-32 ZIP files carry (polynomial 0xEDB88320, reflected), a byte
+/// at a time through the table.
+pub fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for &b in data {
+        crc = CRC_TABLE[((crc ^ u32::from(b)) & 0xFF) as usize] ^ (crc >> 8);
     }
     !crc
 }

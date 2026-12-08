@@ -164,6 +164,124 @@ pub(crate) enum RenameEdit {
 /// text typed so far, and whether the field should take focus this frame.
 pub(crate) type RenameState<'a> = (&'a mut Option<usize>, &'a mut String, &'a mut bool);
 
+/// The start screen's two buttons, side by side and centred: Open…
+/// (the main one) and New Disk…. Returns which was clicked.
+fn start_buttons(ui: &mut egui::Ui) -> (bool, bool) {
+    let labels = ["Open…", "New Disk…"];
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let pad = ui.spacing().button_padding.x * 2.0;
+    let gap = ui.spacing().item_spacing.x * 3.0;
+    let width: f32 = labels
+        .iter()
+        .map(|l| {
+            ui.fonts(|f| f.layout_no_wrap(l.to_string(), font.clone(), c64::TEXT))
+                .size()
+                .x
+                + pad
+        })
+        .sum::<f32>()
+        + gap;
+    let margin = ((ui.available_width() - width) / 2.0).max(0.0);
+    let mut clicked = (false, false);
+    ui.horizontal(|ui| {
+        ui.add_space(margin);
+        clicked.0 = add_primary(ui, labels[0])
+            .on_hover_text(format!(
+                "pick a disk image or archive ({})",
+                key_name("Ctrl+O")
+            ))
+            .clicked();
+        ui.add_space(gap - ui.spacing().item_spacing.x);
+        clicked.1 = ui
+            .add(egui::Button::new(labels[1]).min_size(egui::vec2(0.0, 26.0)))
+            .on_hover_text(format!("a blank D64, D71 or D81 ({})", key_name("Ctrl+N")))
+            .clicked();
+    });
+    clicked
+}
+
+/// The recent files, as links that open them.
+fn recent_ui(ui: &mut egui::Ui, recent: &[String], acts: &mut Vec<Act>) {
+    ui.label(egui::RichText::new("RECENT FILES").color(c64::ACCENT));
+    ui.add_space(4.0);
+    for (label, path) in recent_labels(recent) {
+        if ui.link(label).on_hover_text(&path).clicked() {
+            acts.push(Act::OpenRecent(PathBuf::from(path)));
+        }
+    }
+}
+
+/// Why the last file didn't open, and a button to pick another.
+fn open_error_ui(ui: &mut egui::Ui, why: &str, acts: &mut Vec<Act>) {
+    ui.label(
+        egui::RichText::new("COULDN'T OPEN THAT FILE")
+            .heading()
+            .color(c64::WARN)
+            .strong(),
+    );
+    ui.add_space(8.0);
+    centered_text(ui, egui::RichText::new(why).color(c64::BRIGHT), 560.0);
+    ui.add_space(12.0);
+    if add_primary(ui, "Open Another…").clicked() {
+        acts.push(Act::OpenDialog);
+    }
+}
+
+/// An open disk or archive with no files: say so (the header above says
+/// which), and what to do next.
+fn empty_ui(ui: &mut egui::Ui, pane: &Pane) {
+    let (what, next) = if pane.disk.is_some() {
+        let damaged = pane.map_disk().is_some_and(|d| {
+            let map = d.block_map();
+            let (_, _, _, orphan, conflict) = map.counts();
+            orphan + conflict > 0 || !map.problems.is_empty()
+        });
+        if damaged {
+            (
+                "No files are listed on this disk, but blocks on it are in use.",
+                "The directory may be damaged: Tools > Disk Health and \
+                 Tools > Undelete may find what's there.",
+            )
+        } else {
+            ("No files on this disk yet.", add_hint())
+        }
+    } else if pane.archive.is_some() {
+        ("No files in this archive yet.", add_hint())
+    } else {
+        ("There are no files in it.", "")
+    };
+    ui.vertical_centered(|ui| {
+        ui.add_space((ui.available_height() * 0.35).max(8.0));
+        ui.label(egui::RichText::new(what).color(c64::BRIGHT));
+        if !next.is_empty() {
+            ui.add_space(6.0);
+            centered_text(ui, egui::RichText::new(next).color(c64::TEXT_DIM), 560.0);
+        }
+    });
+}
+
+/// `text` wrapped to at most `max` wide, each line centred, the block
+/// centred in the space there is.
+fn centered_text(ui: &mut egui::Ui, text: egui::RichText, max: f32) {
+    let margin = ((ui.available_width() - max) / 2.0).max(0.0);
+    egui::Frame::none()
+        .inner_margin(egui::Margin::symmetric(margin, 0.0))
+        .show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.add(egui::Label::new(text).wrap());
+            });
+        });
+}
+
+/// How to add files, mentioning a drop only where drops arrive.
+fn add_hint() -> &'static str {
+    if drops_work() {
+        "Add some with File > Add Files, or drop them on the window."
+    } else {
+        "Add some with File > Add Files."
+    }
+}
+
 /// Draw one pane: the welcome screen when it's empty, otherwise the header,
 /// the filter box and the file list. `side` keeps each pane's widget ids
 /// apart; `rename` is given only to the focused pane, the only one that
@@ -186,10 +304,10 @@ pub(crate) fn pane_ui(
     let cols = Cols::of(&pane.nodes);
     // Only the focused pane can rename in place.
     let active = rename.is_some();
-    if pane.nodes.is_empty() {
+    if pane.nodes.is_empty() && pane.nothing_open() {
         // The logo, the name, and what to do first.
         let logo = ic.logo.id();
-        let intro = |ui: &mut egui::Ui| {
+        let intro = |ui: &mut egui::Ui, acts: &mut Vec<Act>| {
             ui.add(egui::Image::new((logo, egui::vec2(48.0, 48.0))));
             ui.add_space(4.0);
             ui.label(
@@ -198,33 +316,53 @@ pub(crate) fn pane_ui(
                     .color(c64::ACCENT)
                     .strong(),
             );
-            ui.add_space(12.0);
-            ui.label(
+            ui.add_space(8.0);
+            centered_text(
+                ui,
                 egui::RichText::new(
-                    "Open a disk or archive, or make a new image,\n\
-                     then drag files in to add them.",
+                    "Look inside, extract from and edit Commodore disk images and archives.",
                 )
-                .color(c64::TEXT_DIM),
+                .color(c64::TEXT),
+                560.0,
             );
+            ui.add_space(14.0);
+            let (open, new) = start_buttons(ui);
+            if open {
+                acts.push(Act::OpenDialog);
+            }
+            if new {
+                acts.push(Act::NewDiskDialog);
+            }
+            if drops_work() {
+                ui.add_space(8.0);
+                ui.label(
+                    egui::RichText::new("or drop a disk image or archive on the window")
+                        .color(c64::TEXT_DIM),
+                );
+            }
         };
-        if recent.is_empty() || pane.editable() || pane.opened_path.is_some() {
+        if let Some(why) = &pane.open_error {
+            // The last file didn't open: why, in the middle, and the way on.
+            ui.vertical_centered(|ui| {
+                ui.add_space((ui.available_height() * 0.3 - 40.0).max(8.0));
+                open_error_ui(ui, why, acts);
+                if !recent.is_empty() {
+                    ui.add_space(20.0);
+                    recent_ui(ui, recent, acts);
+                }
+            });
+        } else if recent.is_empty() {
             ui.vertical_centered(|ui| {
                 ui.add_space((ui.available_height() * 0.5 - 70.0).max(8.0));
-                intro(ui);
+                intro(ui, acts);
             });
         } else {
             // Start screen: the intro, then the recent files as links.
             ui.vertical_centered(|ui| {
                 ui.add_space((ui.available_height() * 0.25).max(8.0));
-                intro(ui);
+                intro(ui, acts);
                 ui.add_space(16.0);
-                ui.label(egui::RichText::new("RECENT FILES").color(c64::ACCENT));
-                ui.add_space(4.0);
-                for (label, path) in recent_labels(recent) {
-                    if ui.link(label).on_hover_text(&path).clicked() {
-                        acts.push(Act::OpenRecent(PathBuf::from(path)));
-                    }
-                }
+                recent_ui(ui, recent, acts);
             });
         }
         return;
@@ -243,6 +381,10 @@ pub(crate) fn pane_ui(
                 );
             });
         ui.add_space(2.0);
+    }
+    if pane.nodes.is_empty() {
+        empty_ui(ui, pane);
+        return;
     }
     // Filter box: live, case-insensitive name filter.
     let order = pane.sorted_order(filter);

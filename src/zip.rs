@@ -48,6 +48,58 @@ pub fn is_zip(bytes: &[u8]) -> bool {
 
 /// Read every member of a ZIP file, folders left out, in directory order.
 pub fn parse_zip(bytes: &[u8]) -> Result<Vec<ZipMember>> {
+    Ok(directory(bytes)?
+        .into_iter()
+        .map(|e| ZipMember {
+            data: e.data(bytes),
+            name: e.name,
+        })
+        .collect())
+}
+
+/// The one member of a ZIP whose name `wanted` accepts, read, when exactly
+/// one is; None when none or several are (or the ZIP is broken). Only that
+/// member is decompressed.
+pub fn only_member(bytes: &[u8], wanted: impl Fn(&str) -> bool) -> Option<ZipMember> {
+    let entries = directory(bytes).ok()?;
+    let mut matching = entries.into_iter().filter(|e| wanted(&e.name));
+    let only = matching.next()?;
+    if matching.next().is_some() {
+        return None;
+    }
+    Some(ZipMember {
+        data: only.data(bytes),
+        name: only.name,
+    })
+}
+
+/// A member as the central directory describes it, not yet read.
+struct Entry {
+    name: String,
+    flags: u16,
+    method: u16,
+    crc: u32,
+    packed: usize,
+    size: usize,
+    local: usize,
+}
+
+impl Entry {
+    fn data(&self, bytes: &[u8]) -> std::result::Result<Vec<u8>, String> {
+        member_data(
+            bytes,
+            self.flags,
+            self.method,
+            self.crc,
+            self.packed,
+            self.size,
+            self.local,
+        )
+    }
+}
+
+/// The central directory: every member but folders, in order.
+fn directory(bytes: &[u8]) -> Result<Vec<Entry>> {
     // The end record is the last 22 bytes, unless a comment (up to 64 KB)
     // follows it.
     let lowest = bytes.len().saturating_sub(22 + 0xFFFF);
@@ -84,8 +136,15 @@ pub fn parse_zip(bytes: &[u8]) -> Result<Vec<ZipMember>> {
         if name.ends_with('/') {
             continue; // a folder
         }
-        let data = member_data(bytes, flags, method, crc, packed, size, local);
-        members.push(ZipMember { name, data });
+        members.push(Entry {
+            name,
+            flags,
+            method,
+            crc,
+            packed,
+            size,
+            local,
+        });
     }
     Ok(members)
 }
