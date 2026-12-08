@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### APP-31, APP-32: start screen buttons, the update question (2026-12 review, unreleased)
+### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
 
 Checked from here in screenshots: the start screen with and without
 recent files, and "42 files in …" after opening; tests click New Disk…
