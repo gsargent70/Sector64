@@ -102,6 +102,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   floppy on 2026-12-07; check the directory first, since floppies
   change). OpenCBM is installed from a
   locally fixed AUR package (the AUR one doesn't build with GCC 16).
+- **Screenshots without clicks:** debug builds read `SECTOR64_DEBUG`
+  (`gui/src/debug_hooks.rs`, e.g. `dual;mode=dis;select=7;show=map`) and
+  put the window in that state once the file on the command line has
+  loaded. It isn't compiled into release builds
+  (`strings target/release/sector64-gui | grep -c SECTOR64_DEBUG` is 0).
+  For timings, build optimised with it kept:
+  `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` in its own target folder.
 - The user manual is `gui/MANUAL.md`, embedded with `include_str!` and shown
   by the Help menu. Update it with GUI changes.
 - **CLI output:** use `outln!` (from `src/bin/common/mod.rs`, pulled in with

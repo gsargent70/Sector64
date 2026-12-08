@@ -12,6 +12,8 @@
 
 mod actions;
 mod basic_ui;
+#[cfg(debug_assertions)]
+mod debug_hooks;
 mod dialogs;
 mod dirpng;
 mod drive;
@@ -356,6 +358,9 @@ struct App {
     drive: drive_ui::DriveState,
     /// A file being opened in the background.
     loading: Option<Loading>,
+    /// Startup actions for screenshots (`SECTOR64_DEBUG`, debug builds).
+    #[cfg(debug_assertions)]
+    debug: debug_hooks::DebugHooks,
 }
 
 /// A file being read and decoded on another thread (APP-07).
@@ -715,6 +720,8 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(debug_assertions)]
+        self.debug_hooks();
         self.frame_ui(ctx);
     }
 }

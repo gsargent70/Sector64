@@ -9,6 +9,8 @@ impl App {
         let mut app = App {
             new_name: "blank".into(),
             new_id: "01".into(),
+            #[cfg(debug_assertions)]
+            debug: debug_hooks::DebugHooks::from_env(),
             ..Default::default()
         };
         // Restore the remembered output folder (window geometry is restored by
