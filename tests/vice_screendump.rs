@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use sector64::screendump::{ScreenDump, CELLS};
 
@@ -107,15 +107,21 @@ fn printed(petscii: &[u8], port: u16, cfg: &std::path::Path) -> (Vec<u8>, Vec<u8
     let typed: String = keys.iter().map(|b| format!(" {b:02x}")).collect();
     cmd(&mut mon, &format!("> 0277{typed}"));
     cmd(&mut mon, &format!("> 00c6 {:02x}", keys.len()));
-    // Run until the routine reaches its end loop.
+    // Run until the routine reaches its end loop. One `x`, then read until
+    // the monitor stops there: a stray prompt from an earlier command can
+    // come first, and sending `x` again for it would run the C64 on past
+    // the stop, leaving that second stop to be read as the memory dump.
     cmd(&mut mon, "break c01a");
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        assert!(Instant::now() < deadline, "the printing didn't finish");
-        if cmd(&mut mon, "x").contains("C01A") {
-            break;
-        }
+    mon.write_all(b"x\n").unwrap();
+    mon.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+    let mut seen = Vec::new();
+    let mut buf = [0u8; 4096];
+    while !String::from_utf8_lossy(&seen).contains("(C:$c01a) ") {
+        let n = mon.read(&mut buf).expect("the printing didn't finish");
+        assert!(n > 0, "VICE closed the monitor");
+        seen.extend_from_slice(&buf[..n]);
     }
+    mon.set_read_timeout(None).unwrap();
     let p = memory(&mut mon, 0x00FB, 0x00FC);
     assert_eq!(
         usize::from(p[0]) | usize::from(p[1]) << 8,
