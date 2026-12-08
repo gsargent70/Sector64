@@ -92,7 +92,7 @@ impl Format {
             Format::D64(t) => format!("D64, {t} tracks (1541)"),
             Format::D71 => "D71 (1571, both sides)".into(),
             Format::D81 => "D81 (1581)".into(),
-            Format::G64 => "G64 (copy-protected; needs a parallel cable)".into(),
+            Format::G64 => "G64 (copy-protected; a 1571, or a 1541 with a parallel cable)".into(),
         }
     }
 

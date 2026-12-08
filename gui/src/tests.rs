@@ -4280,3 +4280,66 @@ fn a_drive_error_fails_directory_and_commands_but_status_just_shows_it() {
     let log = app.drive.console.lock().unwrap().console.text();
     assert!(log.ends_with("00, ok,00,00\nDone."), "{log}");
 }
+
+/// nibtools print with stdio and never flush: through a pipe, their lines
+/// would all come at the end. A buffered C program stands in for nibread;
+/// its track lines must show (and move the progress bar) while it runs.
+/// Skipped without a C compiler or `stdbuf`.
+#[cfg(unix)]
+#[test]
+fn nibtools_output_shows_as_it_comes_though_they_never_flush() {
+    let (tools, temp) = fake_drive_tools("drive-buffered", &[("nibconv", "cat \"$1\" > \"$2\"")]);
+    if drive::find_tool("stdbuf", "").is_none() {
+        eprintln!("skipped: no stdbuf");
+        return;
+    }
+    let halfway = tools.join("halfway");
+    let src = tools.join("nibread.c");
+    let program = r#"#include <stdio.h>
+#include <unistd.h>
+int main(int c, char **v) {
+    for (int t = 1; t <= 41; t++) {
+        printf("\n%4.1f: (3) 7669 [CBM OK]", (float)t);
+        if (t == 20) { FILE *f = fopen(HALFWAY, "w"); fclose(f); sleep(2); }
+    }
+    FILE *f = fopen(v[c - 1], "w"); fputs("NIB", f); fclose(f);
+    printf("\n");
+    return 0;
+}
+"#;
+    let define = format!("#define HALFWAY \"{}\"\n", halfway.display());
+    std::fs::write(&src, define + program).unwrap();
+    let built = std::process::Command::new("cc")
+        .arg("-o")
+        .arg(tools.join("nibread"))
+        .arg(&src)
+        .status();
+    if !built.is_ok_and(|s| s.success()) {
+        eprintln!("skipped: no C compiler");
+        return;
+    }
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp.clone();
+    app.drive.read_format = drive::Format::G64;
+    let to = temp.parent().unwrap().join("slow.g64");
+    app.drive_read(to.clone(), None);
+    // While it sleeps halfway, its first twenty tracks are already shown.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !halfway.exists() {
+        assert!(std::time::Instant::now() < until, "it never got halfway");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    {
+        let sh = app.drive.console.lock().unwrap();
+        assert!(
+            sh.console.text().contains("19.0: (3)"),
+            "{}",
+            sh.console.text()
+        );
+        assert!(sh.progress.is_some_and(|p| p > 0.4), "{:?}", sh.progress);
+    }
+    finish_drive_job(&mut app);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "NIB");
+}

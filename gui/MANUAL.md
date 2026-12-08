@@ -1330,7 +1330,8 @@ WRITE TO DRIVE
     D71     with d64copy, both sides, on a 1571
     D81     with imgcopy, on a 1581
     G64     with nibwrite, track by track, for copy-protected
-            disks (needs a parallel cable; see below)
+            disks (a 1571, or a 1541 with a parallel cable; see
+            below)
 
   CMD native disks and 8050/8250 disks can't be written.
 
@@ -1357,11 +1358,17 @@ READ FROM DRIVE
   keeps running if you close the window; the status line says
   when it's done.
 
-nibtools need a parallel cable: on a 1541, an XP1541 cable from
-the drive to the ZoomFloppy as well as the serial cable. Without
-one, nibread and nibwrite stop with "Failed port transfer test",
-and Sector64 says a parallel cable is needed. D64, D71 and D81
-need only the serial cable.
+nibtools need a fast connection to the drive. A 1571 has one
+built in (its fast serial line, which the ZoomFloppy uses). A 1541
+needs an XP1541 parallel cable to the ZoomFloppy as well as the
+serial cable; without one, nibread and nibwrite stop with "Failed
+port transfer test", and Sector64 says a parallel cable is needed.
+D64, D71 and D81 need only the serial cable.
+
+A 1571 starts up working as a 1541, with one side. To format both
+sides, send U0>M1 first (a blank floppy answers it with "21,read
+error", but the switch still happens), then N0:NAME,ID: a
+double-sided disk shows 1328 blocks free.
 
 
 ----------------------------------------------------------------

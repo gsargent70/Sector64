@@ -24,7 +24,11 @@ drive's directory in `c1541`, and validates clean); on a scratch floppy,
 the directory listing it, a read-back identical byte for byte, and Cancel
 at 30% (the tool resets the bus; Status answers at once). The G64 read
 stopped at "Failed port transfer test": nibtools need an XP1541 parallel
-cable, and the message says so.
+cable, and the message says so. On a 1571 (drive 8, scratch floppy):
+`U0>M1` + `N0:TEST,01` formatted both sides (1328 blocks free), a D71
+with a file running onto side 2 wrote (188 s) and read back identical,
+and a G64 read (24 s, progress moving) written back with nibwrite left
+the whole D71 identical: nibtools need no parallel cable on a 1571.
 
 - [ ] Open Tools > Real Drive… and look it over: is it clear what each
       button does, does the output scroll along as a tool runs, and does
@@ -37,8 +41,11 @@ cable, and the message says so.
       cancelled.
 - [ ] A floppy with a bad sector (or a copy-protected one) read as a D64:
       it finishes, and Tools > Disk Health shows the read errors.
-- [ ] If you have them: D71 on a 1571, D81 on a 1581, and G64 read and
-      write with an XP1541 parallel cable.
+- [ ] The 1571's scratch floppy holds "SECTOR64 D71" with HELLO and BIG
+      (788 blocks, on both sides): on a C64 or C128, `LOAD"HELLO",8` and
+      `RUN` prints HELLO FROM SECTOR64 ON A 1571.
+- [ ] If you have them: D81 on a 1581, and G64 on a 1541 with an XP1541
+      parallel cable.
 - [ ] Unplug the ZoomFloppy and click Status: it says it failed, in words
       you can act on.
 

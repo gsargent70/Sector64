@@ -76,7 +76,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   - `nibread` only writes NIB; a G64 read is `nibread` then `nibconv`.
     It asks before overwriting a file (so each job gets a fresh temp
     folder), and nibtools need an XP1541 parallel cable on a 1541
-    ("Failed port transfer test" without one).
+    ("Failed port transfer test" without one); a 1571 uses SRQ.
+  - nibtools print with stdio and never flush, so through a pipe their
+    output came all at once at the end; every tool runs under
+    `stdbuf -o0 -e0` when it's on the PATH (Linux). A test compiles a
+    buffered C stand-in to check it (skipped without `cc`).
   - With systemd 262, every OpenCBM tool prints `libudev.so.1: undefined
     symbol: keyctl` on stderr though it works; the console hides it.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
@@ -89,7 +93,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     fixes it.
   Tests run fake tools (shell scripts printing d64copy's real output
   format) from a chosen folder; they're Unix-only. The user's hardware:
-  a ZoomFloppy and a JiffyDOS 1541 as drive 8, no parallel cable.
+  a ZoomFloppy, a JiffyDOS 1541 (no parallel cable) and a 1571, one at
+  a time as drive 8. A 1571 starts in 1541 mode: `U0>M1` before a
+  double-sided format.
   Detect, Status, Directory and reads are safe to run on it; **never
   write to the drive or send a DOS command that changes the disk
   without the user's OK for that disk** (they gave it for a scratch

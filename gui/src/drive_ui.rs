@@ -255,7 +255,7 @@ fn run_step(
         .unwrap()
         .console
         .note(&format!("$ {} {}", step.program, step.args.join(" ")));
-    let mut child = std::process::Command::new(exe)
+    let mut child = unbuffered(exe)
         .args(&step.args)
         .current_dir(cwd)
         .stdin(std::process::Stdio::null())
@@ -366,6 +366,21 @@ fn missing_label(ui: &mut egui::Ui, missing: &[&str]) {
             format!("needs {} (not found)", missing.join(" and ")),
         );
     }
+}
+
+/// A command that starts `exe` with its output unbuffered where that's
+/// possible. nibtools print with C's stdio and never flush, so through a
+/// pipe their output would come all at once at the end; `stdbuf` (GNU
+/// coreutils, on Linux) turns the buffering off.
+fn unbuffered(exe: &Path) -> std::process::Command {
+    if cfg!(unix) {
+        if let Some(stdbuf) = drive::find_tool("stdbuf", "") {
+            let mut c = std::process::Command::new(stdbuf);
+            c.args(["-o0", "-e0"]).arg(exe);
+            return c;
+        }
+    }
+    std::process::Command::new(exe)
 }
 
 /// Ask a tool to stop as Ctrl+C would, so it resets the drive bus.
