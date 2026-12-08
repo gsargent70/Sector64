@@ -44,13 +44,23 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   stock light style.
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
-  `frame.rs` is `App::frame_ui` (one frame), and `listing`, `preview`,
-  `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `widgets`, `update`,
-  `update_ui` hold the rest.
+  `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating
+  windows and dialogs (one method each, called by `frame_ui`), and
+  `listing`, `preview`, `tools`, `basic_ui`, `dialogs`, `files`, `vice`,
+  `drive`, `drive_ui`, `widgets`, `update`, `update_ui`, `settings_ui`
+  (Edit > Settings…, the text size, Reset Appearance) and `toolbar`
+  hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
-  `tests.rs`. Esc goes through one chain in `frame.rs` (front window
-  first); any listing change goes through `Pane::refresh`, which drops
-  the previews, disk map, marks and rename.
+  `tests/`, one module per area (`layout`, `previews`, `opening`,
+  `editing`, `tool_windows`, `updating`, `real_drive`, `preferences`);
+  helpers more than one area uses are in `tests/mod.rs`. Test modules mustn't share a name
+  with a crate module (`update`, `drive`, `preview`…): the test module
+  would shadow it in every sibling's `use super::*`. Floating windows are
+  listed once in `windows.rs`: `Win::ESC_ORDER` (front first) and
+  `App::is_open`/`close_window`, which Esc uses; a new window goes there,
+  with its flag in `App::windows` unless it keeps its own state (Health,
+  Real Drive, Updates); any listing change goes through `Pane::refresh`,
+  which drops the previews, disk map, marks and rename.
 - **Update checker (APP-26):** `gui/src/update.rs` is the logic (cadence,
   version compare, GitHub/itch answers, how this copy was installed,
   minisign check, unpacking the .tar.gz/.zip with the core's inflate and
@@ -64,6 +74,51 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   commit one). Tests pass `None` storage, so they never ask or check;
   `update::tests` has the fake server, a hand-made tar/gzip/zip writer
   and package helpers.
+- **Real drives (TOOL-03):** `gui/src/drive.rs` is the logic (finding
+  OpenCBM's and nibtools' programs, each job's command lines, the console
+  that redraws a line on `\r`, progress and failure from the output);
+  `drive_ui.rs` is the Real Drive window and the background jobs. It only
+  runs those GPL programs as separate processes: never copy or link
+  their code. Quirks it relies on:
+  - `d64copy` and `imgcopy` exit with 0 when the copy fails; only
+    `N blocks copied.` says it worked. nibtools exit with 0 on most
+    errors too. `cbmctrl`'s exit code is right (1 for a missing drive).
+  - `nibread` only writes NIB; a G64 read is `nibread` then `nibconv`.
+    It asks before overwriting a file (so each job gets a fresh temp
+    folder), and nibtools need an XP1541 parallel cable on a 1541
+    ("Failed port transfer test" without one); a 1571 uses SRQ.
+  - nibtools print with stdio and never flush, so through a pipe their
+    output came all at once at the end; every tool runs under
+    `stdbuf -o0 -e0` when it's on the PATH (Linux). A test compiles a
+    buffered C stand-in to check it (skipped without `cc`).
+  - With systemd 262, every OpenCBM tool prints `libudev.so.1: undefined
+    symbol: keyctl` on stderr though it works; the console hides it.
+  - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
+    bus, so Cancel and quitting send that first.
+  - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a
+    directory or command step fails on a drive status of 20 and up
+    (not 73), read from the end of its output. A 1541 that has just
+    failed to read a blank floppy answers `N0:` with `00, ok` but
+    leaves track 18 unwritten (then `74,drive not ready`); `UJ` first
+    fixes it.
+  Tests run fake tools (shell scripts printing d64copy's real output
+  format) from a chosen folder; they're Unix-only. The user's hardware:
+  a ZoomFloppy, a JiffyDOS 1541 (no parallel cable) and a 1571, one at
+  a time as drive 8. A 1571 starts in 1541 mode: `U0>M1` before a
+  double-sided format.
+  Detect, Status, Directory and reads are safe to run on it; **never
+  write to the drive or send a DOS command that changes the disk
+  without the user's OK for that disk** (they gave it for a scratch
+  floppy on 2026-12-07; check the directory first, since floppies
+  change). OpenCBM is installed from a
+  locally fixed AUR package (the AUR one doesn't build with GCC 16).
+- **Screenshots without clicks:** debug builds read `SECTOR64_DEBUG`
+  (`gui/src/debug_hooks.rs`, e.g. `dual;mode=dis;select=7;show=map`) and
+  put the window in that state once the file on the command line has
+  loaded. It isn't compiled into release builds
+  (`strings target/release/sector64-gui | grep -c SECTOR64_DEBUG` is 0).
+  For timings, build optimised with it kept:
+  `CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true` in its own target folder.
 - The user manual is `gui/MANUAL.md`, embedded with `include_str!` and shown
   by the Help menu. Update it with GUI changes.
 - **CLI output:** use `outln!` (from `src/bin/common/mod.rs`, pulled in with

@@ -252,6 +252,16 @@ pub(crate) mod art {
         "......##", ".....###", "....###.", "...###..", "..###...", ".###....", "###.....",
         "#.......",
     ];
+    /// An eye: the preview pane.
+    pub const EYE: [&str; 8] = [
+        "........", "..####..", ".#....#.", "#..##..#", "#..##..#", ".#....#.", "..####..",
+        "........",
+    ];
+    /// Two panes side by side.
+    pub const PANES: [&str; 8] = [
+        "########", "#..#...#", "#..#...#", "#..#...#", "#..#...#", "#..#...#", "#..#...#",
+        "########",
+    ];
     pub const DOC: [&str; 8] = [
         "######..", "#....#..", "#.##.#..", "#....#..", "#.##.#..", "#....#..", "#.##.#..",
         "######..",
@@ -268,6 +278,8 @@ pub(crate) struct Icons {
     pub(crate) trash: egui::TextureHandle,
     pub(crate) pencil: egui::TextureHandle,
     pub(crate) doc: egui::TextureHandle,
+    pub(crate) eye: egui::TextureHandle,
+    pub(crate) panes: egui::TextureHandle,
     /// A transparent icon, so menu items without one line up with those with.
     pub(crate) blank: egui::TextureHandle,
     /// The app's floppy-disk logo (the window icon), for the menu bar.
@@ -291,6 +303,8 @@ impl Icons {
             trash: mk("i_trash", &art::TRASH),
             pencil: mk("i_pencil", &art::PENCIL),
             doc: mk("i_doc", &art::DOC),
+            eye: mk("i_eye", &art::EYE),
+            panes: mk("i_panes", &art::PANES),
             blank: mk("i_blank", &["........"; 8]),
             logo: {
                 let icon = make_icon();
@@ -340,6 +354,31 @@ pub(crate) fn key_name(keys: &str) -> String {
 /// line up even though shortcuts are right-aligned.
 pub(crate) fn key_hint(keys: &str) -> String {
     format!("    — {:<6}", key_name(keys))
+}
+
+/// The one main action on a screen, in C64 inverse video: dark text on
+/// the light text colour (9.8:1), brighter under the pointer.
+pub(crate) fn primary_button(ui: &egui::Ui, label: &str) -> egui::Button<'static> {
+    let id = egui::Id::new(("primary_button", label));
+    let hovered = ui.ctx().data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    egui::Button::new(
+        egui::RichText::new(label.to_string())
+            .color(c64::WELL)
+            .strong(),
+    )
+    .fill(if hovered { c64::BRIGHT } else { c64::TEXT })
+    .stroke(egui::Stroke::new(1.0, c64::BRIGHT))
+    .min_size(egui::vec2(0.0, 26.0))
+}
+
+/// Draw a [`primary_button`] and remember whether it's under the pointer,
+/// so the next frame can light it.
+pub(crate) fn add_primary(ui: &mut egui::Ui, label: &str) -> egui::Response {
+    let resp = ui.add(primary_button(ui, label));
+    let id = egui::Id::new(("primary_button", label));
+    let hovered = resp.hovered();
+    ui.ctx().data_mut(|d| d.insert_temp(id, hovered));
+    resp
 }
 
 /// A 16×16-icon button carrying `label` text.

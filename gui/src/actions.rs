@@ -9,6 +9,8 @@ impl App {
         let mut app = App {
             new_name: "blank".into(),
             new_id: "01".into(),
+            #[cfg(debug_assertions)]
+            debug: debug_hooks::DebugHooks::from_env(),
             ..Default::default()
         };
         // Restore the remembered output folder (window geometry is restored by
@@ -35,6 +37,30 @@ impl App {
             }
             if let Some(dir) = eframe::get_value::<String>(s, "vice_dir") {
                 app.vice_dir = dir;
+            }
+            if let Some(u) = eframe::get_value::<u8>(s, "drive_unit") {
+                if drive::UNITS.contains(&u) {
+                    app.drive.unit = u;
+                }
+            }
+            if let Some(dir) = eframe::get_value::<String>(s, "drive_dir") {
+                app.drive.dir = dir;
+            }
+            // The look (APP-33); without them, a new install's.
+            if let Some(z) = eframe::get_value::<f32>(s, "text_size") {
+                app.text_size = settings_ui::TextSize::from_saved(z);
+            }
+            if let Some(p) = eframe::get_value::<bool>(s, "preview_pane") {
+                app.show_preview = p;
+            }
+            if let Some(h) = eframe::get_value::<bool>(s, "hide_toolbar") {
+                app.hide_toolbar = h;
+            }
+            if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
+                .as_deref()
+                .and_then(PreviewMode::from_name)
+            {
+                app.preview_mode = m;
             }
             if let Some(list) = eframe::get_value::<Vec<String>>(s, "recent_files") {
                 app.recent = list;
@@ -311,10 +337,13 @@ impl App {
         }
     }
 
-    /// Put an opened (or failed) file in this pane.
+    /// Put an opened (or failed) file in this pane. A file that fails
+    /// leaves what was open as it was; in an empty pane, the reason also
+    /// shows in the middle.
     pub(crate) fn finish_open(&mut self, path: &Path, opened: Result<Opened, String>) {
         if let Err(e) = opened {
             self.status = format!("Error: {e}");
+            self.pane.open_error = Some(e);
             return;
         }
         self.pane.clear_history();
@@ -330,6 +359,7 @@ impl App {
         self.pane.forget_derived();
         self.validation.clear();
         self.pane.zip_listing = false;
+        self.pane.open_error = None;
         match opened {
             Ok(Opened::Disk(disk)) => {
                 self.pane.disk = Some(EditDisk {
@@ -372,11 +402,36 @@ impl App {
         remember_recent(&mut self.recent, path);
         // Select the first entry so the preview pane shows something at once.
         self.pane.selected = (!self.pane.nodes.is_empty()).then_some(0);
-        self.status = format!("{} item(s) loaded", self.pane.nodes.len());
+        let n = self.pane.nodes.len();
+        let name = path.file_name().map_or_else(
+            || path.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        // The count first: a long name runs off the end of the line.
+        let files = if n == 1 { "file" } else { "files" };
+        self.status = format!("{n} {files} in {name}");
+    }
+
+    /// Show or hide the preview pane. It takes the other pane's place, so
+    /// showing it ends Dual Panes.
+    pub(crate) fn toggle_preview(&mut self) {
+        self.show_preview = !self.show_preview;
+        if self.show_preview {
+            self.dual = false;
+        }
+    }
+
+    /// Turn Dual Panes on or off; on hides the preview pane.
+    pub(crate) fn toggle_dual(&mut self) {
+        self.dual = !self.dual;
+        if self.dual {
+            self.show_preview = false;
+        }
     }
 
     pub(crate) fn apply(&mut self, act: Act) {
         match act {
+            Act::NewDiskDialog => self.show_new_disk = true,
             Act::OpenDialog => {
                 let dlg = open_dialog(
                     "Commodore disks & archives",
@@ -474,7 +529,7 @@ impl App {
                     std::mem::swap(&mut self.pane, &mut self.back);
                     self.back.renaming = None;
                     self.focus_right = !self.focus_right;
-                    self.show_validation = false;
+                    self.windows.set(Win::Validation, false);
                 }
             }
             Act::StartRename(i) => {
@@ -494,7 +549,7 @@ impl App {
                     } else {
                         self.sector.jump(disk, t, s);
                         self.sector.source = src;
-                        self.show_sector = true;
+                        self.windows.set(Win::Sector, true);
                     }
                 }
             }
@@ -653,7 +708,8 @@ impl App {
             Act::Health => self.check_health(),
             Act::Relay => self.relay_disk(),
             Act::ToggleGallery => {
-                self.show_gallery = !self.show_gallery;
+                self.windows
+                    .set(Win::Gallery, !self.windows.is_open(Win::Gallery));
                 self.gallery = None;
             }
             Act::ShowPicture(i) => {
@@ -1042,7 +1098,7 @@ impl App {
             },
         );
         self.repair = plan;
-        self.show_validation = true;
+        self.windows.set(Win::Validation, true);
     }
 
     /// Tools > Disk Health: the open disk's health report, in its window.
@@ -1263,7 +1319,9 @@ impl App {
                 .and_then(|c| sector64::search::block_of_offset(&c, len, offset));
             if let Some((t, s, byte)) = block {
                 self.apply(Act::SectorOpen(t, s));
-                if self.show_sector && (self.sector.track, self.sector.sector) == (t, s) {
+                if self.windows.is_open(Win::Sector)
+                    && (self.sector.track, self.sector.sector) == (t, s)
+                {
                     self.sector.place(byte);
                     self.status = format!(
                         "\"{name}\" offset ${offset:04X}: track {t}, sector {s}, byte ${byte:02X}"
@@ -1340,7 +1398,7 @@ impl App {
         if let Some(h) = &self.hex {
             let other = h.source != source || h.index != i || h.name != node.name;
             if h.modified() && other {
-                self.show_hex = true;
+                self.windows.set(Win::Hex, true);
                 self.status = format!("Write or revert the changes to \"{}\" first", h.name);
                 return;
             }
@@ -1364,7 +1422,7 @@ impl App {
         if !same {
             self.hex = Some(HexEditor::open(source, i, node.name.clone(), is_prg, data));
         }
-        self.show_hex = true;
+        self.windows.set(Win::Hex, true);
     }
 
     /// Keep the hex editor on its file: mark it lost when the pane no

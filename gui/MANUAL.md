@@ -39,11 +39,12 @@ This manual describes every feature of the graphical browser
  12. Copying between disks
  13. Two disks side by side
  14. Running in VICE
- 15. The BASIC editor
- 16. Status line and toast messages
- 17. Keyboard shortcuts
- 18. Settings that persist
- 19. Tips and troubleshooting
+ 15. Real drives
+ 16. The BASIC editor
+ 17. Status line and toast messages
+ 18. Keyboard shortcuts
+ 19. Settings that persist
+ 20. Tips and troubleshooting
 
 
 ----------------------------------------------------------------
@@ -58,6 +59,11 @@ You can also open a file straight away by passing its path:
 
     sector64-gui disk.d64
     sector64-gui "MY ARCHIVE.ARC"
+
+With nothing open, the start screen has two buttons: Open… to
+pick a disk image or archive (Ctrl+O), and New Disk… to make a
+blank one (Ctrl+N), then your recent files. Where drag-and-drop
+works, it says you can also drop a file on the window.
 
 The window remembers its size, your chosen output folder and
 your recent files between runs, so it comes back the way you
@@ -139,7 +145,7 @@ Default layout (the preview pane is hidden until you turn it on):
   +----------------------------------------------------------+
   | Open:   /path/to/the/file/you/opened.d64                 |  <- opened path
   | Output: /path/to/your/extract/folder                     |  <- output folder
-  | 24 item(s) loaded                                        |  <- status line
+  | 24 files in games.d64                                    |  <- status line
   +----------------------------------------------------------+
 
 With the preview pane turned on (View > Preview, or Ctrl+P), it opens on
@@ -147,6 +153,7 @@ the right and the listing makes room for it:
 
   +----------------------------------------------------------+
   | [=] SECTOR64  File | Edit | View | Tools | Help         |
+  | [Open][Save][New] [Extract] [Preview][Panes]             |
   +----------------------------------------------------------+
   | Disk 0 "MY DISK" 1A   664 free |  PREVIEW — HELLO        |  <- header | preview
   | Filter: [ filter by name     ] |           HEX | TEXT    |     head + toggle
@@ -156,9 +163,13 @@ the right and the listing makes room for it:
   +----------------------------------------------------------+
   | Open:   /path/to/the/file/you/opened.d64                 |
   | Output: /path/to/your/extract/folder                     |
-  | 24 item(s) loaded                                        |
+  | 24 files in games.d64                                    |
   +----------------------------------------------------------+
 
+- Toolbar (under the menus): Open, Save, New Disk, Extract
+  (the selected files), Preview and Dual Panes, as small icons.
+  Hover over one for its name and shortcut. View > Toolbar hides
+  it.
 - Menu bar (top):
     File     New, Open, Open Recent, Save, Save As, Convert
              To, Add Files, Extract Selected, Extract as Text,
@@ -166,8 +177,10 @@ the right and the listing makes room for it:
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
              Move Down, Add Separator, Add Boot Menu, Type and
              Address, Name Characters, Lock / Unlock, Disk Name
-             and ID, and Copy to Other Pane (in dual view).
-    View     Preview (shows or hides the preview pane), Dual
+             and ID, Copy to Other Pane (in dual view), and
+             Settings… (Ctrl+,).
+    View     Toolbar (shows or hides the icon row), Preview
+             (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
     Tools    Validate / Repair, Disk Health, Re-lay Disk,
@@ -176,7 +189,7 @@ the right and the listing makes room for it:
              in VICE.
     Help     this manual, its keyboard shortcuts on their own,
              About (the version you're running) and Check for
-             Updates (see 18).
+             Updates (see 19).
 - Header row: the disk/archive title and, for disks, blocks
   free. Shown as the first line of the listing.
 - Filter box: live name filter.
@@ -220,7 +233,7 @@ OPENING FILES BY DOUBLE-CLICKING
       leaves types you open with another program as they are;
       "Open with" offers Sector64 for those.
       unregister-file-types.cmd undoes it.
-    - Mac: not yet (see section 19).
+    - Mac: not yet (see section 20).
 
 Open Recent lists the last 10 files you opened or saved, newest
 first. Hover over a name to see its full path; when two files
@@ -237,14 +250,23 @@ disk of its files (see "A DISK FROM A FOLDER" in 8), or, onto an
 open disk, adds them.
 
 On Linux, drag-and-drop works only when Sector64 runs on X11; see
-"Drag-and-drop on Linux (Wayland)" in section 19.
+"Drag-and-drop on Linux (Wayland)" in section 20.
 
 Files open in the background. A big image or archive, or one on
 a slow or network drive, shows an OPENING window over the rest
 with how much has been read, then "Decoding…" while it's
 unpacked; Cancel stops waiting and leaves the pane as it was. (A
 quick open never shows it.) If a file can't be opened, the pane
-keeps what it had and the status line says why.
+keeps what it had and the status line says why, in plain words:
+a disk image that is the wrong size for its kind (it may be cut
+short), a file that has been moved or deleted, a type Sector64
+doesn't know. When nothing was open, the reason also shows in
+the middle of the window, with an Open Another… button.
+
+A disk or archive with no files shows its header and says so,
+with how to add some. When a disk lists no files but blocks on
+it are in use, its directory may be damaged: Tools > Disk Health
+and Tools > Undelete (both in 10) may find what's there.
 
 When a file opens, the first entry is selected automatically, so
 if you turn the preview pane on it has something to show at once.
@@ -488,7 +510,7 @@ file. Use the toggle in its header to switch views:
          draws the screen when printed on a C64: put it on a
          disk as a SEQ and print it, or open it in a PETSCII
          viewer. This needs the C64 Pro Mono font
-         (section 19).
+         (section 20).
 
   SID    A SID music file's header (PSID or RSID, versions 1
          to 4): the title, author and release; how many songs
@@ -570,7 +592,7 @@ C64 lists it after LOAD"$",8 and LIST: the header in reverse,
 each file's blocks, name and type, and the blocks free.
   - Picture (PNG)…: a picture of the C64 screen, light blue on
     blue in the C64 font, ending with READY., ready to share. It
-    needs the C64 Pro Mono font (see "The PETSCII font" in 19).
+    needs the C64 Pro Mono font (see "The PETSCII font" in 20).
   - PETSCII File…: the bytes the drive sends and the C64 prints,
     reverse-video codes included, for a PETSCII editor (or to
     put on a disk as a SEQ).
@@ -616,7 +638,7 @@ ADDING FILES
 
   With a disk open, either:
     - Drag host files onto the window (on Linux this needs X11;
-      see section 19), or
+      see section 20), or
     - File > Add Files ▸ > Add Files… and pick one or more
       files (Ctrl-click or Shift-click to pick several).
   Each file's name says what it becomes:
@@ -753,7 +775,7 @@ THE UNSAVED-CHANGES GUARD
 
   1. File > New ▸ > Empty Archive.
   2. Add files by dragging them in (on Linux this needs X11; see
-     section 19), or File > Add Files ▸.
+     section 20), or File > Add Files ▸.
   3. File > Save As… and choose a container format by
      the extension you type:
          .t64   tape image
@@ -1158,6 +1180,7 @@ remembers which you used last.
 
   +----------------------------------------------------------+
   | [=] SECTOR64  File | Edit | View | Tools | Help         |
+  | [Open][Save][New] [Extract] [Preview][Panes]             |
   +----------------------------------------------------------+
   |#Disk 0 "GAMES" 1A       #| Disk 0 "BLANK" 01             |
   |#Filter: [             ] #| Filter: [                   ] |
@@ -1281,7 +1304,97 @@ names that differ only there may load the wrong one.
 
 
 ----------------------------------------------------------------
- 15. THE BASIC EDITOR
+ 15. REAL DRIVES
+----------------------------------------------------------------
+
+Choose Tools > Real Drive... to use a real 1541, 1571 or 1581:
+write the open disk to a floppy, read a floppy into a disk image,
+or send the drive its own commands. The drive connects to the
+computer through a ZoomFloppy or another XUM1541 adapter.
+
+Sector64 doesn't talk to the drive itself. It runs the free
+OpenCBM tools (cbmctrl, d64copy and imgcopy), and nibtools
+(nibread, nibwrite and nibconv) for G64 images, which you install
+separately. It looks for them on your PATH and in the usual
+places; if they're somewhere else, click Choose Folder... and
+pick the folder they're in. The window shows each tool's output
+as it runs.
+
+  Drive          the drive's number, 8 to 11.
+  Detect Drives  lists the drives on the bus (cbmctrl detect).
+  Status         reads the drive's status, such as "00, ok,00,00"
+                 or a read error.
+  Directory      lists the floppy in the drive.
+  Reset Bus      resets every drive on the bus.
+  DOS command    sends a command to the drive, as OPEN 15,8,15
+                 would on a C64, then shows the drive's status.
+                 Type it as you would on a C64 (I0, V0,
+                 N0:NAME,ID...); it's sent in capitals. Commands
+                 that can change the disk (anything but I, UI, UJ
+                 and M-R) ask before they're sent.
+
+The status line shows the drive's answer ("00, ok,00,00"). A
+Directory or DOS command that gets an error back (20 and up, such
+as "74,drive not ready") counts as failed.
+
+A brand-new, never-formatted floppy: send UJ (resets the drive)
+before N0:NAME,ID. A drive that has just failed to read a blank
+floppy can answer the format with "00, ok" without writing the
+directory, and then says "74,drive not ready".
+
+WRITE TO DRIVE
+
+  Write to Drive writes the open disk over the whole floppy in the
+  drive, after asking: everything on that floppy is lost. It
+  writes a copy, so unsaved edits are included.
+
+    D64     with d64copy (a 40-track D64 writes all 40 tracks)
+    D71     with d64copy, both sides, on a 1571
+    D81     with imgcopy, on a 1581
+    G64     with nibwrite, track by track, for copy-protected
+            disks (a 1571, or a 1541 with a parallel cable; see
+            below)
+
+  CMD native disks and 8050/8250 disks can't be written.
+
+READ FROM DRIVE
+
+  Pick what to make in the list, click Read from Drive, and choose
+  where to save the image. When the read has worked, Sector64 saves
+  the image there and opens it (asking first if the open disk has
+  unsaved changes).
+
+    D64            a 1541 disk, 35 tracks
+    D64, 40 tracks for disks formatted to 40 tracks
+    D71            a 1571 disk, both sides
+    D81            a 1581 disk
+    G64            nibread reads it track by track as the head
+                   sees it, copy protection included, and nibconv
+                   makes the G64
+
+  A disk with read errors is still read; the errors are kept in
+  the D64's error table, and Tools > Disk Health shows them.
+
+  Cancel stops the tool as Ctrl+C would, so it resets the drive.
+  A write that's cancelled leaves the floppy half written. A job
+  keeps running if you close the window; the status line says
+  when it's done.
+
+nibtools need a fast connection to the drive. A 1571 has one
+built in (its fast serial line, which the ZoomFloppy uses). A 1541
+needs an XP1541 parallel cable to the ZoomFloppy as well as the
+serial cable; without one, nibread and nibwrite stop with "Failed
+port transfer test", and Sector64 says a parallel cable is needed.
+D64, D71 and D81 need only the serial cable.
+
+A 1571 starts up working as a 1541, with one side. To format both
+sides, send U0>M1 first (a blank floppy answers it with "21,read
+error", but the switch still happens), then N0:NAME,ID: a
+double-sided disk shows 1328 blocks free.
+
+
+----------------------------------------------------------------
+ 16. THE BASIC EDITOR
 ----------------------------------------------------------------
 
 Choose Tools > BASIC Editor... (or press Ctrl+B) to write a BASIC
@@ -1340,7 +1453,7 @@ Esc leaves the text, and a second Esc closes the window.
 
 
 ----------------------------------------------------------------
- 16. STATUS LINE AND TOAST MESSAGES
+ 17. STATUS LINE AND TOAST MESSAGES
 ----------------------------------------------------------------
 
 The status line at the bottom always shows the result of your
@@ -1356,10 +1469,10 @@ early. The most recent few are shown at once.
 
 
 ----------------------------------------------------------------
- 17. KEYBOARD SHORTCUTS
+ 18. KEYBOARD SHORTCUTS
 ----------------------------------------------------------------
 
-On a Mac, use Cmd for Ctrl (see "On a Mac" in section 19).
+On a Mac, use Cmd for Ctrl (see "On a Mac" in section 20).
 
     Ctrl+N      New disk image (opens the New Disk dialog)
     Ctrl+O      Open a file
@@ -1379,6 +1492,9 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 19).
     Ctrl+K      Turn Dual Panes on or off
     Ctrl+B      Show or hide the BASIC editor
     Ctrl+D      Compare the two panes' files
+    Ctrl+,      Settings (folders, update checks, the look)
+    Ctrl++ / Ctrl+-
+                Larger / smaller text (Ctrl+0: back to normal)
     Ctrl+R      Run the disk or selected program in VICE
     Tab         Dual view: move the focus to the other pane
     F5          Dual view: copy the selected file(s) to the
@@ -1400,17 +1516,39 @@ field (the filter box or a rename).
 
 
 ----------------------------------------------------------------
- 18. SETTINGS THAT PERSIST
+ 19. SETTINGS THAT PERSIST
 ----------------------------------------------------------------
+
+Edit > Settings… (Ctrl+,) gathers these in one window, under
+three headings:
+
+    FOLDERS     Output (where extracted files go; Open shows it
+                in your file manager), VICE and OpenCBM (leave
+                these empty to find them on the PATH).
+    UPDATES     How often to check by itself, and Check Now.
+    APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
+                Ctrl+- change it too), whether the preview pane
+                shows and which mode it starts in, one or two
+                panes, and the toolbar.
+
+Reset Appearance puts back normal text, the toolbar, one pane
+and no preview (HEX when it's turned on). It leaves the folders, the update
+schedule, your recent files and the BASIC program alone. Each
+setting is also still where it was before: the Output row, the
+View menu, Help > Check for Updates…, the Real Drive window.
 
 Between runs Sector64 remembers:
     - the window size (and position, where the window manager
       allows it), and
+    - the text size, whether the toolbar and the preview pane
+      were showing, and the preview's mode, and
     - the Output folder you last chose, and
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and
+    - the drive number and OpenCBM folder of the Real Drive
+      window (see 15), and
     - whether the window was split into two panes (see 13), and
-    - the program in the BASIC editor (see 15), and
+    - the program in the BASIC editor (see 16), and
     - how often to check for updates, when it last did, and a
       version you chose to skip (see below).
 
@@ -1424,8 +1562,10 @@ CHECKING FOR UPDATES
   whether there is one, with its release notes. "Check by itself"
   sets how often Sector64 asks on its own, when it starts: Never,
   Each time it starts, Once a day, Once a week or Once a month.
-  The first time Sector64 runs it asks whether to check weekly;
-  until you say yes it never checks by itself.
+  The first time Sector64 runs it asks whether to check weekly,
+  on the start screen (if it starts with a file open, it asks on
+  the start screen next time); until you say yes it never checks
+  by itself.
 
   It asks GitHub for the newest version number (or itch.io, if
   the itch app installed it). Nothing about you or your files is
@@ -1457,7 +1597,7 @@ CHECKING FOR UPDATES
 
 
 ----------------------------------------------------------------
- 19. TIPS AND TROUBLESHOOTING
+ 20. TIPS AND TROUBLESHOOTING
 ----------------------------------------------------------------
 
 THE PETSCII FONT

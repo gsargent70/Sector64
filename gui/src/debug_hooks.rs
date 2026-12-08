@@ -1,0 +1,92 @@
+//! Debug builds only: put the window into a given state at startup, for
+//! screenshots and reviews without clicks or keystrokes. Not compiled into
+//! release builds.
+//!
+//! `SECTOR64_DEBUG` is a `;`-separated list, applied once the file given on
+//! the command line has loaded:
+//! `dual` · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
+//! · `show=drive|help|map|sector|find|basic|compare|validate|health|`
+//! `undelete|gallery|newdisk|updates|hex|settings` · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
+
+use crate::*;
+
+/// The actions still to apply, read from `SECTOR64_DEBUG` once.
+#[derive(Default)]
+pub(crate) struct DebugHooks {
+    pending: Option<Vec<String>>,
+}
+
+impl DebugHooks {
+    pub(crate) fn from_env() -> Self {
+        DebugHooks {
+            pending: std::env::var("SECTOR64_DEBUG")
+                .ok()
+                .map(|v| v.split(';').map(|s| s.trim().to_string()).collect()),
+        }
+    }
+}
+
+impl App {
+    /// Apply the startup actions once the opening file has loaded.
+    pub(crate) fn debug_hooks(&mut self) {
+        if self.loading.is_some() {
+            return;
+        }
+        let Some(list) = self.debug.pending.take() else {
+            return;
+        };
+        for item in list {
+            let (key, value) = item.split_once('=').unwrap_or((item.as_str(), ""));
+            match key {
+                "dual" => self.dual = true,
+                "preview" => self.show_preview = true,
+                "mode" => {
+                    self.show_preview = true;
+                    self.preview_mode = match value {
+                        "text" => PreviewMode::Text,
+                        "basic" => PreviewMode::Basic,
+                        "gfx" => PreviewMode::Gfx,
+                        "dis" => PreviewMode::Dis,
+                        "pic" => PreviewMode::Pic,
+                        "sid" => PreviewMode::Sid,
+                        _ => PreviewMode::Hex,
+                    }
+                }
+                "select" => {
+                    if let Ok(n) = value.parse::<usize>() {
+                        self.apply(Act::Select(n));
+                    }
+                }
+                "filter" => {
+                    self.pane.filter = value.to_string();
+                    self.pane.refresh();
+                }
+                "status" => self.status = value.to_string(),
+                "zoom" => {
+                    if let Ok(z) = value.parse::<f32>() {
+                        self.text_size.size = z;
+                    }
+                }
+                "show" => match value {
+                    "drive" => self.drive.show = true,
+                    "settings" => self.windows.set(Win::Settings, true),
+                    "help" => self.windows.set(Win::Help, true),
+                    "map" => self.windows.set(Win::Map, true),
+                    "sector" => self.windows.set(Win::Sector, true),
+                    "find" => self.windows.set(Win::Find, true),
+                    "basic" => self.windows.set(Win::Basic, true),
+                    "compare" => self.windows.set(Win::Compare, true),
+                    "validate" => self.apply(Act::Validate),
+                    "health" => self.apply(Act::Health),
+                    "undelete" => self.windows.set(Win::Undelete, true),
+                    "gallery" => self.windows.set(Win::Gallery, true),
+                    "newdisk" => self.show_new_disk = true,
+                    "updates" => self.updates.show = true,
+                    "hex" => self.apply(Act::HexEdit),
+                    _ => eprintln!("SECTOR64_DEBUG: unknown window {value}"),
+                },
+                _ => eprintln!("SECTOR64_DEBUG: unknown action {item}"),
+            }
+        }
+    }
+}

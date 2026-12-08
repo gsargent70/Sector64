@@ -15,6 +15,101 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-34: the toolbar (#131, unreleased)
+
+Checked from here: screenshots with nothing open and with a disk open
+and the preview on; a test clicks each icon and hides the row.
+
+- [ ] Hover over each icon: its name and shortcut show. Save and Extract
+      are greyed until there's a disk / a selected file, and say why.
+- [ ] The look: do the six icons read as Open, Save, New Disk, Extract,
+      Preview and Dual Panes? Is any one unclear?
+- [ ] View > Toolbar hides it; restart: still hidden. Reset Appearance
+      brings it back.
+
+### APP-33: the Settings window (#130, unreleased)
+
+Checked from here: screenshots at 100% and 150% text, and tests for
+saving, old and bad settings files, Reset Appearance, Ctrl+, and the
+text size following Ctrl+Plus.
+
+- [ ] Edit > Settings… and Ctrl+, open it; Esc and Close shut it.
+- [ ] Each **Choose…** opens a folder picker and fills its row; **Open**
+      shows the output folder in your file manager; **Clear** empties
+      VICE or OpenCBM.
+- [ ] Pick **Larger** text: the whole window grows at once. Ctrl+- and
+      Ctrl++ change it too, and the Settings box follows. Quit and start
+      again: the size, the preview pane and its mode come back.
+- [ ] **Reset Appearance** puts back normal text, one pane, no preview,
+      and your Output folder is unchanged.
+- [ ] At a large text size in a small window, the box scrolls and Close
+      stays in view.
+
+### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
+
+Checked from here in screenshots: the start screen with and without
+recent files, and "42 files in …" after opening; tests click New Disk…
+and check the question waits while a file is open.
+
+- [ ] **Open…** on the start screen opens the file dialog; **New Disk…**
+      the New Disk dialog. Hovering each names its shortcut.
+- [ ] The look: does Open… read as the main button, and does the line
+      under SECTOR64 say what it's for?
+- [ ] On a first run with a file double-clicked, no update question
+      covers it; the next start (nothing open) asks.
+- [ ] With `SECTOR64_X11=1` the start screen offers dropping a file;
+      without it (Wayland) it doesn't.
+
+### APP-29, APP-30: plain open errors, empty disks (#128, unreleased)
+
+Checked from here in screenshots: a cut-short D64, a missing file and a
+`.xyz` file each show the reason in the middle of an empty window; a
+blank D64 shows its header and "No files on this disk yet"; a D64 of
+random bytes says blocks are in use and points to Disk Health and
+Undelete.
+
+- [ ] With nothing open, open a damaged file with File > Open…: the
+      reason shows in the middle, and **Open Another…** opens the dialog.
+- [ ] With a disk open, open a damaged file: the disk stays, and the
+      status line and toast say why.
+- [ ] Pick a recent file you've moved or deleted: it says so plainly.
+- [ ] File > New > Disk Image…: the new disk shows its header and how
+      to add files (no "drop them" on Wayland unless `SECTOR64_X11=1`).
+
+### TOOL-03: real drives (#124, unreleased)
+
+Already checked from here on the JiffyDOS 1541 through the ZoomFloppy:
+Detect, Status, Directory; Read from Drive as a D64 (the image matches the
+drive's directory in `c1541`, and validates clean); on a scratch floppy,
+`N0:TEST,01` (after `UJ`), Write to Drive with an unsaved program (90 s),
+the directory listing it, a read-back identical byte for byte, and Cancel
+at 30% (the tool resets the bus; Status answers at once). The G64 read
+stopped at "Failed port transfer test": nibtools need an XP1541 parallel
+cable, and the message says so. On a 1571 (drive 8, scratch floppy):
+`U0>M1` + `N0:TEST,01` formatted both sides (1328 blocks free), a D71
+with a file running onto side 2 wrote (188 s) and read back identical,
+and a G64 read (24 s, progress moving) written back with nibwrite left
+the whole D71 identical: nibtools need no parallel cable on a 1571.
+
+- [ ] Open Tools > Real Drive… and look it over: is it clear what each
+      button does, does the output scroll along as a tool runs, and does
+      the progress bar move during a read?
+- [ ] The scratch floppy in drive 8 now holds a disk "UNDO TEST" with a
+      program HELLO: on a C64, `LOAD"HELLO",8` and `RUN` prints HELLO FROM
+      SECTOR64.
+- [ ] In the window: Write to Drive and `V0` / `N0:...` ask first, `I0`
+      goes straight through, and Cancel during a write says it was
+      cancelled.
+- [ ] A floppy with a bad sector (or a copy-protected one) read as a D64:
+      it finishes, and Tools > Disk Health shows the read errors.
+- [ ] The 1571's scratch floppy holds "SECTOR64 D71" with HELLO and BIG
+      (788 blocks, on both sides): on a C64 or C128, `LOAD"HELLO",8` and
+      `RUN` prints HELLO FROM SECTOR64 ON A 1571.
+- [ ] If you have them: D81 on a 1581, and G64 on a 1541 with an XP1541
+      parallel cable.
+- [ ] Unplug the ZoomFloppy and click Status: it says it failed, in words
+      you can act on.
+
 ### APP-26: update checker (#122, v1.0.21)
 
 - [ ] On Windows (a real one, not Wine), unpack the first signed release
