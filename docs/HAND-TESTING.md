@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### APP-26: update checker (unreleased)
+### APP-26: update checker (#122, unreleased)
 
 - [ ] On Windows (a real one, not Wine), unpack the first signed release
       after this one ships, wait for the next, and use Help > Check for
