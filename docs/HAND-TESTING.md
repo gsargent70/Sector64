@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### APP-27: signed releases (unreleased)
+### APP-27: signed releases (#121, unreleased)
 
 - [ ] After the first signed release, download one package and its
       `.minisig` on another machine (or Windows/macOS with minisign
