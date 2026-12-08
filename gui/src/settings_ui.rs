@@ -34,14 +34,17 @@ impl Default for TextSize {
 }
 
 impl TextSize {
-    /// A saved size, kept to the range the menu offers.
+    /// A saved size, kept to the range the menu offers. It's given to egui
+    /// on the first frame, over the zoom egui keeps in its own memory (the
+    /// two only differ if the file was changed by hand). Without a saved
+    /// size, egui's zoom is taken, as a size set before Settings existed.
     pub(crate) fn from_saved(size: f32) -> TextSize {
         let size = if size.is_finite() {
             size.clamp(0.5, 3.0)
         } else {
             1.0
         };
-        TextSize { size, applied: 1.0 }
+        TextSize { size, applied: 0.0 }
     }
 
     /// The size's name, or its percentage when the keyboard set another.
@@ -126,18 +129,20 @@ impl App {
             .collapsible(false)
             .resizable(false)
             .max_height(screen.height() - 60.0)
+            .max_width(screen.width() - 16.0)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                let width = 560.0f32.min(screen.width() - 60.0);
+                let width = 560.0f32.min(screen.width() - 90.0);
                 ui.set_min_width(width);
                 ui.set_max_width(width);
                 // Tall enough for everything when the screen is; it
-                // scrolls on a short one, with Close always in view.
-                egui::ScrollArea::vertical()
+                // scrolls on a short one, with Close always in view (and
+                // sideways in a window too narrow for the folder rows).
+                egui::ScrollArea::both()
                     .min_scrolled_height(screen.height() - 180.0)
                     .max_height(screen.height() - 180.0)
                     .show(ui, |ui| {
-                        self.settings_ui(ui, width, &mut pick, acts);
+                        self.settings_ui(ui, &mut pick, acts);
                     });
                 ui.add_space(4.0);
                 ui.separator();
@@ -187,7 +192,6 @@ impl App {
     fn settings_ui(
         &mut self,
         ui: &mut egui::Ui,
-        width: f32,
         pick: &mut Option<&'static str>,
         acts: &mut Vec<Act>,
     ) {
@@ -199,7 +203,23 @@ impl App {
         let hint = |ui: &mut egui::Ui, text: &str| {
             ui.add(egui::Label::new(egui::RichText::new(text).color(c64::TEXT_DIM)).wrap());
         };
-        let field_w = (width - 230.0).max(120.0);
+        // A folder row's field takes what its buttons leave, so the row
+        // fits at any text size (a fixed width pushed the window past the
+        // screen at 150% in a small window).
+        let field_w = |ui: &egui::Ui, buttons: &[&str]| {
+            let pad = ui.spacing().button_padding.x * 2.0 + ui.spacing().item_spacing.x;
+            let used: f32 = buttons
+                .iter()
+                .map(|b| {
+                    egui::WidgetText::from(*b)
+                        .into_galley(ui, None, f32::INFINITY, egui::TextStyle::Button)
+                        .size()
+                        .x
+                        + pad
+                })
+                .sum();
+            (ui.available_width() - used - 4.0).max(40.0)
+        };
 
         heading(ui, "FOLDERS");
         egui::Grid::new("settings_folders")
@@ -208,10 +228,11 @@ impl App {
             .show(ui, |ui| {
                 ui.label("Output");
                 ui.horizontal(|ui| {
+                    let w = field_w(ui, &["Choose…", "Open"]);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.out_dir)
                             .hint_text("folder to extract into")
-                            .desired_width(field_w),
+                            .desired_width(w),
                     );
                     if ui.button("Choose…").clicked() {
                         *pick = Some("output");
@@ -229,10 +250,11 @@ impl App {
                 ui.end_row();
                 ui.label("VICE");
                 ui.horizontal(|ui| {
+                    let w = field_w(ui, &["Choose…", "Clear"]);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.vice_dir)
                             .hint_text("found on the PATH")
-                            .desired_width(field_w),
+                            .desired_width(w),
                     );
                     if ui.button("Choose…").clicked() {
                         *pick = Some("vice");
@@ -248,10 +270,11 @@ impl App {
                 ui.end_row();
                 ui.label("OpenCBM");
                 ui.horizontal(|ui| {
+                    let w = field_w(ui, &["Choose…", "Clear"]);
                     ui.add(
                         egui::TextEdit::singleline(&mut self.drive.dir)
                             .hint_text("found on the PATH")
-                            .desired_width(field_w),
+                            .desired_width(w),
                     );
                     if ui.button("Choose…").clicked() {
                         *pick = Some("opencbm");
@@ -274,7 +297,7 @@ impl App {
         );
 
         heading(ui, "UPDATES");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Check by itself:");
             let u = &mut self.updates;
             egui::ComboBox::from_id_salt("settings_update_cadence")
@@ -298,52 +321,45 @@ impl App {
         );
 
         heading(ui, "APPEARANCE");
-        egui::Grid::new("settings_look")
-            .num_columns(2)
-            .spacing([8.0, 6.0])
-            .show(ui, |ui| {
-                ui.label("Text size");
-                egui::ComboBox::from_id_salt("settings_text_size")
-                    .selected_text(self.text_size.label())
-                    .show_ui(ui, |ui| {
-                        for (name, z) in TEXT_SIZES {
-                            let label = format!("{name} ({:.0}%)", z * 100.0);
-                            let on = (self.text_size.size - z).abs() < 0.01;
-                            if ui.selectable_label(on, label).clicked() {
-                                self.text_size.size = z;
-                            }
+        // Rows that wrap rather than a grid: at a large text size in a
+        // small window, a control moves to the next line instead of
+        // pushing the window off the screen.
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Text size");
+            egui::ComboBox::from_id_salt("settings_text_size")
+                .selected_text(self.text_size.label())
+                .show_ui(ui, |ui| {
+                    for (name, z) in TEXT_SIZES {
+                        let label = format!("{name} ({:.0}%)", z * 100.0);
+                        let on = (self.text_size.size - z).abs() < 0.01;
+                        if ui.selectable_label(on, label).clicked() {
+                            self.text_size.size = z;
                         }
-                    });
-                ui.end_row();
-                ui.label("Preview");
-                ui.horizontal(|ui| {
-                    // The preview and Dual Panes take turns, as in View.
-                    let mut on = self.show_preview;
-                    if ui.checkbox(&mut on, "Show the preview pane").changed() {
-                        self.toggle_preview();
                     }
-                    egui::ComboBox::from_id_salt("settings_preview_mode")
-                        .selected_text(self.preview_mode.name())
-                        .show_ui(ui, |ui| {
-                            for m in PreviewMode::ALL {
-                                ui.selectable_value(&mut self.preview_mode, m, m.name());
-                            }
-                        });
                 });
-                ui.end_row();
-                ui.label("Panes");
-                let mut on = self.dual;
-                if ui.checkbox(&mut on, "Two disks side by side").changed() {
-                    self.toggle_dual();
-                }
-                ui.end_row();
-                ui.label("Toolbar");
-                let mut shown = !self.hide_toolbar;
-                if ui.checkbox(&mut shown, "Buttons under the menus").changed() {
-                    self.hide_toolbar = !shown;
-                }
-                ui.end_row();
-            });
+        });
+        ui.horizontal_wrapped(|ui| {
+            // The preview and Dual Panes take turns, as in View.
+            let mut on = self.show_preview;
+            if ui.checkbox(&mut on, "Show the preview pane").changed() {
+                self.toggle_preview();
+            }
+            egui::ComboBox::from_id_salt("settings_preview_mode")
+                .selected_text(self.preview_mode.name())
+                .show_ui(ui, |ui| {
+                    for m in PreviewMode::ALL {
+                        ui.selectable_value(&mut self.preview_mode, m, m.name());
+                    }
+                });
+        });
+        let mut on = self.dual;
+        if ui.checkbox(&mut on, "Two disks side by side").changed() {
+            self.toggle_dual();
+        }
+        let mut shown = !self.hide_toolbar;
+        if ui.checkbox(&mut shown, "Show the toolbar").changed() {
+            self.hide_toolbar = !shown;
+        }
         hint(
             ui,
             &format!(
