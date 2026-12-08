@@ -668,3 +668,40 @@ fn the_toolbar_buttons_work_and_it_can_be_hidden() {
         "the toolbar's Open icon is gone"
     );
 }
+
+/// Ctrl+Q asks the window to close (on Linux and Windows), and the frame
+/// comes back: sending the command from inside `ctx.input` deadlocked
+/// the window, so it froze instead of quitting.
+#[test]
+fn ctrl_q_closes_the_window_without_freezing_it() {
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let ctx = egui::Context::default();
+        let mut app = App::default();
+        let _ = frames(&mut app, &ctx);
+        let input = egui::RawInput {
+            modifiers: egui::Modifiers::COMMAND,
+            events: vec![egui::Event::Key {
+                key: egui::Key::Q,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        };
+        let out = ctx.run(input, |ctx| app.frame_ui(ctx));
+        let close = out
+            .viewport_output
+            .values()
+            .any(|v| v.commands.contains(&egui::ViewportCommand::Close));
+        let _ = tx.send(close);
+    });
+    let close = rx
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the frame froze on Ctrl+Q");
+    assert!(close, "Ctrl+Q didn't ask the window to close");
+}
