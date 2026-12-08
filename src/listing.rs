@@ -258,12 +258,7 @@ fn zip_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
 /// The one disk image or archive in a ZIP (its name and bytes), when there
 /// is exactly one: then it's what opening the ZIP should show.
 pub fn zip_inner(bytes: &[u8]) -> Option<(String, Vec<u8>)> {
-    let members = crate::zip::parse_zip(bytes).ok()?;
-    let mut openable = members.into_iter().filter(|m| opens(&m.name));
-    let only = openable.next()?;
-    if openable.next().is_some() {
-        return None;
-    }
+    let only = crate::zip::only_member(bytes, opens)?;
     Some((only.name, only.data.ok()?))
 }
 
