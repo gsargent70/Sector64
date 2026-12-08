@@ -398,7 +398,8 @@ It should say `Signature and comment signature verified`, with the trusted
 comment `sector64 v<ver> <file name>`. The public key:
 
 ```
-PUBLIC-KEY-PENDING
+untrusted comment: minisign public key 10CF3B91A5B2F44F
+RWRP9LKlkTvPELIaFR2dFZSZ5RJdHqhiejMEk/PV2UcGHRisqzdj9Y9J
 ```
 
 This only proves a download is the one the release published. It isn't
