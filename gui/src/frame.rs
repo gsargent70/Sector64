@@ -114,57 +114,38 @@ impl App {
             .is_some_and(|ed| !ed.disk.current_path().is_empty());
 
         // Local copies of edited strings (write back after the frame).
-        let mut out_dir = std::mem::take(&mut self.out_dir);
-        let mut new_name = std::mem::take(&mut self.new_name);
-        let mut new_id = std::mem::take(&mut self.new_id);
         let mut rename_to = std::mem::take(&mut self.pane.rename_to);
-        let mut new_fmt = self.new_fmt;
-        let mut add_type = self.add_type;
         let mut renaming = self.pane.renaming.filter(|&i| i < self.pane.nodes.len());
         let mut rename_focus = self.pane.rename_focus;
         let mut filter = std::mem::take(&mut self.pane.filter);
-        let mut preview_mode = self.preview_mode;
-        let mut basic_dialect = self.basic_dialect;
-        let mut gfx_kind = self.gfx_kind;
-        let mut gfx_multi = self.gfx_multi;
-        let mut gfx_cache = self.pane.gfx_cache.take();
-        let mut pic_format = self.pic_format;
-        let mut pic_cache = self.pane.pic_cache.take();
-        let mut show_preview = self.show_preview;
-        let mut show_help = self.show_help;
-        let mut help_page = self.help_page;
         let mut quit = false;
         let has_map = self.pane.map_disk().is_some();
-        let mut show_map = self.show_map && has_map;
-        let mut show_sector = self.show_sector && has_map;
-        let mut show_find = self.show_find;
+        // The disk map and sector editor close when there's no disk to show.
+        if !has_map {
+            self.show_map = false;
+            self.show_sector = false;
+        }
+        let find_was_open = self.show_find;
         // Find results (and the match the preview highlights) belong to the
         // listing they were searched in.
         let find_live = self.find.source == self.sector_source();
-        if show_sector {
+        if self.show_sector {
             self.sector_sync();
         }
         self.hex_sync();
         let mut hex = self.hex.take();
-        let mut show_hex = self.show_hex && hex.is_some();
+        if hex.is_none() {
+            self.show_hex = false;
+        }
         // The hex editor opens on a readable file that isn't a subdirectory.
         let can_hex = sel_extractable && !sel_dir;
         let can_compare = !self.pane.nodes.is_empty() && !self.back.nodes.is_empty();
-        let mut show_compare = self.show_compare && can_compare;
-        let mut compare_all = self.compare_all;
-        let mut compare_bytes = self.compare_bytes;
+        if !can_compare {
+            self.show_compare = false;
+        }
         let can_run = self.vice_plan().is_ok();
-        let mut show_basic = self.show_basic;
-        let mut show_new_disk = self.show_new_disk;
-        let mut show_disk_name = self.show_disk_name;
-        let mut name_edit = self.name_edit.take();
-        let mut file_props = self.file_props.take();
-        let mut disk_name = std::mem::take(&mut self.disk_name);
-        let mut disk_id = std::mem::take(&mut self.disk_id);
         // Reordering works on directory order, so not while sorted.
         let in_dir_order = self.pane.sort.is_none();
-        let mut basic = std::mem::take(&mut self.basic);
-        let mut dual = self.dual;
         let back_editable = self.back.editable();
 
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
@@ -212,7 +193,7 @@ impl App {
                             "a blank D64, D71 or D81: pick its name, ID and format",
                             "",
                         ) {
-                            show_new_disk = true;
+                            self.show_new_disk = true;
                         }
                         if menu_entry(
                             ui,
@@ -332,8 +313,8 @@ impl App {
                                 );
                                 ui.horizontal(|ui| {
                                     for (i, t) in ["prg", "seq", "usr"].iter().enumerate() {
-                                        if ui.selectable_label(add_type == i, *t).clicked() {
-                                            add_type = i;
+                                        if ui.selectable_label(self.add_type == i, *t).clicked() {
+                                            self.add_type = i;
                                         }
                                     }
                                 });
@@ -568,10 +549,10 @@ impl App {
                     ui.separator();
                     if menu_entry(
                         ui,
-                        dual && has_sel && back_editable,
+                        self.dual && has_sel && back_editable,
                         entry(&ic.blank, "Copy to Other Pane", "F5"),
                         "copy the selected files into the other pane",
-                        if dual {
+                        if self.dual {
                             "select files, with a disk or new archive open in the other pane"
                         } else {
                             "turn on View > Dual Panes first"
@@ -588,28 +569,28 @@ impl App {
                     if menu_entry(
                         ui,
                         true,
-                        entry(&ic.blank, "Preview", "Ctrl+P").selected(show_preview),
+                        entry(&ic.blank, "Preview", "Ctrl+P").selected(self.show_preview),
                         "show or hide the preview pane",
                         "",
                     ) {
-                        show_preview = !show_preview;
+                        self.show_preview = !self.show_preview;
                         // The preview takes the other pane's place; Dual
                         // Panes brings that pane back.
-                        if show_preview {
-                            dual = false;
+                        if self.show_preview {
+                            self.dual = false;
                         }
                     }
                     if menu_entry(
                         ui,
                         true,
-                        entry(&ic.blank, "Dual Panes", "Ctrl+K").selected(dual),
+                        entry(&ic.blank, "Dual Panes", "Ctrl+K").selected(self.dual),
                         "show two disks side by side; Tab switches between them \
                          (hides the preview pane)",
                         "",
                     ) {
-                        dual = !dual;
-                        if dual {
-                            show_preview = false;
+                        self.dual = !self.dual;
+                        if self.dual {
+                            self.show_preview = false;
                         }
                     }
                     if menu_entry(
@@ -635,11 +616,11 @@ impl App {
                     if menu_entry(
                         ui,
                         has_map,
-                        entry(&ic.blank, "Disk Map", "Ctrl+M").selected(show_map),
+                        entry(&ic.blank, "Disk Map", "Ctrl+M").selected(self.show_map),
                         "show which file owns each block",
                         "open a disk image to see its map",
                     ) {
-                        show_map = !show_map;
+                        self.show_map = !self.show_map;
                     }
                 });
 
@@ -689,16 +670,16 @@ impl App {
                     if menu_entry(
                         ui,
                         has_map,
-                        entry(&ic.blank, "Sector Editor", "Ctrl+E").selected(show_sector),
+                        entry(&ic.blank, "Sector Editor", "Ctrl+E").selected(self.show_sector),
                         "view and edit any track and sector in hex",
                         "open a disk image to edit its sectors",
                     ) {
-                        show_sector = !show_sector;
+                        self.show_sector = !self.show_sector;
                     }
                     if menu_entry(
                         ui,
                         can_hex,
-                        entry(&ic.blank, "Hex Editor", "Ctrl+H").selected(show_hex),
+                        entry(&ic.blank, "Hex Editor", "Ctrl+H").selected(self.show_hex),
                         "edit the selected file's bytes in hex or text, then write them back",
                         "select a file to edit its bytes",
                     ) {
@@ -708,30 +689,30 @@ impl App {
                     if menu_entry(
                         ui,
                         can_compare,
-                        entry(&ic.blank, "Compare Panes", "Ctrl+D").selected(show_compare),
+                        entry(&ic.blank, "Compare Panes", "Ctrl+D").selected(self.show_compare),
                         "list which files match, differ, or are on only one side",
                         "open a disk or archive in each pane (Dual Panes) to compare them",
                     ) {
-                        show_compare = !show_compare;
+                        self.show_compare = !self.show_compare;
                     }
                     if menu_entry(
                         ui,
                         true,
-                        entry(&ic.blank, "Find in Files…", "Ctrl+F").selected(show_find),
+                        entry(&ic.blank, "Find in Files…", "Ctrl+F").selected(self.show_find),
                         "look for text or hex bytes inside every file listed",
                         "",
                     ) {
-                        show_find = !show_find;
+                        self.show_find = !self.show_find;
                     }
                     ui.separator();
                     if menu_entry(
                         ui,
                         true,
-                        entry(&ic.blank, "BASIC Editor…", "Ctrl+B").selected(show_basic),
+                        entry(&ic.blank, "BASIC Editor…", "Ctrl+B").selected(self.show_basic),
                         "write a BASIC program, or edit the selected one",
                         "",
                     ) {
-                        show_basic = !show_basic;
+                        self.show_basic = !self.show_basic;
                     }
                     if menu_entry(
                         ui,
@@ -766,8 +747,8 @@ impl App {
                         (HelpPage::About, "About Sector64", ""),
                     ] {
                         if menu_entry(ui, true, entry(&ic.blank, label, keys), "", "") {
-                            help_page = page;
-                            show_help = true;
+                            self.help_page = page;
+                            self.show_help = true;
                         }
                     }
                     ui.separator();
@@ -825,7 +806,7 @@ impl App {
                     acts.push(Act::PickOutDir);
                 }
                 ui.add(
-                    egui::TextEdit::singleline(&mut out_dir)
+                    egui::TextEdit::singleline(&mut self.out_dir)
                         .hint_text("folder to extract into")
                         .desired_width(f32::INFINITY),
                 );
@@ -855,8 +836,14 @@ impl App {
         // the list itself.
         let cols = Cols::of(&self.pane.nodes);
 
-        if show_preview {
-            let pane_w = preview_width(ctx, preview_mode, &preview, preview_name.as_deref(), cols);
+        if self.show_preview {
+            let pane_w = preview_width(
+                ctx,
+                self.preview_mode,
+                &preview,
+                preview_name.as_deref(),
+                cols,
+            );
             egui::SidePanel::right("preview")
                 .resizable(false)
                 .exact_width(pane_w)
@@ -891,7 +878,7 @@ impl App {
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
                                     for (mode, label, tip) in PREVIEW_MODES.iter().rev() {
-                                        ui.selectable_value(&mut preview_mode, *mode, *label)
+                                        ui.selectable_value(&mut self.preview_mode, *mode, *label)
                                             .on_hover_text(*tip);
                                     }
                                     ui.with_layout(
@@ -906,52 +893,56 @@ impl App {
                         ui.horizontal_wrapped(|ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                             for (mode, label, tip) in PREVIEW_MODES {
-                                ui.selectable_value(&mut preview_mode, mode, label)
+                                ui.selectable_value(&mut self.preview_mode, mode, label)
                                     .on_hover_text(tip);
                             }
                         });
                     }
-                    if preview_mode == PreviewMode::Basic {
+                    if self.preview_mode == PreviewMode::Basic {
                         ui.horizontal_wrapped(|ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                            ui.selectable_value(&mut basic_dialect, None, "AUTO")
+                            ui.selectable_value(&mut self.basic_dialect, None, "AUTO")
                                 .on_hover_text(
                                     "guess: BASIC 7.0 for C128 programs, Simons' BASIC when its \
                                  keywords are used, otherwise V2",
                                 );
                             for (d, label, tip) in BASIC_DIALECTS {
-                                ui.selectable_value(&mut basic_dialect, Some(d), label)
+                                ui.selectable_value(&mut self.basic_dialect, Some(d), label)
                                     .on_hover_text(tip);
                             }
                         });
                     }
-                    if preview_mode == PreviewMode::Pic {
+                    if self.preview_mode == PreviewMode::Pic {
                         ui.horizontal_wrapped(|ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                             ui.label("format");
-                            let name = pic_format.map_or("AUTO", |f| f.name());
-                            egui::ComboBox::from_id_salt("pic_format")
+                            let name = self.pic_format.map_or("AUTO", |f| f.name());
+                            egui::ComboBox::from_id_salt("self.pic_format")
                                 .selected_text(name)
                                 .show_ui(ui, |ui| {
-                                    ui.selectable_value(&mut pic_format, None, "AUTO")
+                                    ui.selectable_value(&mut self.pic_format, None, "AUTO")
                                         .on_hover_text("go by the file's load address and size");
                                     for f in PicFormat::ALL {
-                                        ui.selectable_value(&mut pic_format, Some(f), f.name());
+                                        ui.selectable_value(
+                                            &mut self.pic_format,
+                                            Some(f),
+                                            f.name(),
+                                        );
                                     }
                                 });
                         });
                     }
-                    if preview_mode == PreviewMode::Gfx {
+                    if self.preview_mode == PreviewMode::Gfx {
                         ui.horizontal_wrapped(|ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                            ui.selectable_value(&mut gfx_kind, GfxKind::Sprites, "SPRITES")
+                            ui.selectable_value(&mut self.gfx_kind, GfxKind::Sprites, "SPRITES")
                                 .on_hover_text("24×21 sprites, 64 bytes each");
-                            ui.selectable_value(&mut gfx_kind, GfxKind::Chars, "CHARS")
+                            ui.selectable_value(&mut self.gfx_kind, GfxKind::Chars, "CHARS")
                                 .on_hover_text("8×8 characters, 8 bytes each");
                             ui.separator();
-                            ui.selectable_value(&mut gfx_multi, false, "HIRES")
+                            ui.selectable_value(&mut self.gfx_multi, false, "HIRES")
                                 .on_hover_text("one bit per pixel");
-                            ui.selectable_value(&mut gfx_multi, true, "MULTI")
+                            ui.selectable_value(&mut self.gfx_multi, true, "MULTI")
                                 .on_hover_text("multicolour: two bits per double-wide pixel");
                         });
                     }
@@ -959,7 +950,7 @@ impl App {
                     // a horizontal scrollbar if the window is too narrow);
                     // PETSCII text and BASIC listings wrap at the pane's 40
                     // columns, like a C64 screen.
-                    let hex = preview_mode == PreviewMode::Hex;
+                    let hex = self.preview_mode == PreviewMode::Hex;
                     // A Find match to highlight in this file, and scroll to.
                     let mark = self
                         .find
@@ -976,7 +967,7 @@ impl App {
                         .map(|(_, from, len)| (from, len));
                     // Hex dumps and disassembly don't wrap: they scroll sideways
                     // in a narrow pane rather than run past its edge.
-                    let unwrapped = hex || preview_mode == PreviewMode::Dis;
+                    let unwrapped = hex || self.preview_mode == PreviewMode::Dis;
                     let mut area =
                         egui::ScrollArea::new([unwrapped, true]).id_salt("preview_scroll");
                     if let Some((from, _)) = mark.filter(|_| self.find.scroll) {
@@ -993,7 +984,7 @@ impl App {
                                     .color(c64::TEXT_DIM),
                             );
                         } else if let (PreviewMode::Gfx, Some((i, Ok(data), badge))) = (
-                            preview_mode,
+                            self.preview_mode,
                             self.pane.selected.and_then(|i| {
                                 self.pane
                                     .nodes
@@ -1001,30 +992,38 @@ impl App {
                                     .map(|n| (i, n.data.as_ref(), &n.badge))
                             }),
                         ) {
-                            gfx_ui(ui, &mut gfx_cache, i, data, badge, gfx_kind, gfx_multi);
+                            gfx_ui(
+                                ui,
+                                &mut self.pane.gfx_cache,
+                                i,
+                                data,
+                                badge,
+                                self.gfx_kind,
+                                self.gfx_multi,
+                            );
                         } else if let (PreviewMode::Pic, Some((i, Ok(data)))) = (
-                            preview_mode,
+                            self.preview_mode,
                             self.pane
                                 .selected
                                 .and_then(|i| self.pane.nodes.get(i).map(|n| (i, n.data.as_ref()))),
                         ) {
                             pic_ui(
                                 ui,
-                                &mut pic_cache,
+                                &mut self.pane.pic_cache,
                                 i,
                                 data,
-                                pic_format,
+                                self.pic_format,
                                 &mut self.screen_lower,
                                 &mut acts,
                             );
-                        } else if preview_mode == PreviewMode::Dis {
+                        } else if self.preview_mode == PreviewMode::Dis {
                             let job = dis_layout(
                                 &preview,
                                 egui::TextStyle::Monospace.resolve(ui.style()),
                                 ui.visuals().text_color(),
                             );
                             ui.add(egui::Label::new(job).extend());
-                        } else if preview_mode == PreviewMode::Basic {
+                        } else if self.preview_mode == PreviewMode::Basic {
                             let job = basic_layout(
                                 &preview,
                                 egui::TextStyle::Monospace.resolve(ui.style()),
@@ -1122,7 +1121,7 @@ impl App {
 
         // New Disk dialog. It takes Esc and Enter for itself, so nothing
         // behind it closes or extracts while it's open.
-        if show_new_disk {
+        if self.show_new_disk {
             let (cancel, enter) = ctx.input_mut(|i| {
                 (
                     i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
@@ -1144,7 +1143,7 @@ impl App {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                let form = (&mut new_name, &mut new_id, &mut new_fmt);
+                let form = (&mut self.new_name, &mut self.new_id, &mut self.new_fmt);
                 new_disk_ui(ui, form, first, &mut create, &mut close)
             });
             if create {
@@ -1152,13 +1151,13 @@ impl App {
                 close = true;
             }
             if close {
-                show_new_disk = false;
+                self.show_new_disk = false;
                 ctx.data_mut(|d| d.remove::<bool>(was_open));
             }
         }
 
         // Disk Name dialog: like New Disk, it takes Esc and Enter for itself.
-        if show_disk_name {
+        if self.show_disk_name {
             let (cancel, enter) = ctx.input_mut(|i| {
                 (
                     i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
@@ -1177,7 +1176,7 @@ impl App {
                 .show(ctx, |ui| {
                     disk_name_ui(
                         ui,
-                        (&mut disk_name, &mut disk_id),
+                        (&mut self.disk_name, &mut self.disk_id),
                         first,
                         &mut ok,
                         &mut close,
@@ -1188,13 +1187,13 @@ impl App {
                 close = true;
             }
             if close || !is_disk {
-                show_disk_name = false;
+                self.show_disk_name = false;
                 ctx.data_mut(|d| d.remove::<bool>(was_open));
             }
         }
 
         // Type and Address dialog: Enter is OK and Esc is Cancel.
-        if let Some(p) = &mut file_props {
+        if let Some(p) = &mut self.file_props {
             let (cancel, enter) = ctx.input_mut(|i| {
                 (
                     i.consume_key(egui::Modifiers::NONE, egui::Key::Escape),
@@ -1215,14 +1214,14 @@ impl App {
             if ok {
                 acts.push(Act::SetFileProps);
             } else if close {
-                file_props = None;
+                self.file_props = None;
             }
         }
 
         // Name Characters dialog. It takes the keyboard while it's open:
         // typing, arrows, Backspace and Delete edit the name (so Delete
         // doesn't scratch the file), Enter is OK and Esc is Cancel.
-        if let Some(ed) = &mut name_edit {
+        if let Some(ed) = &mut self.name_edit {
             let mut ok = false;
             let mut close = !is_disk;
             ctx.input_mut(|i| {
@@ -1272,7 +1271,7 @@ impl App {
                 acts.push(Act::SetNameRaw);
             }
             if close && !ok {
-                name_edit = None;
+                self.name_edit = None;
             }
         }
 
@@ -1281,21 +1280,21 @@ impl App {
         // cursor in the BASIC editor's text, Esc leaves the text and closes
         // nothing.
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            if show_help {
-                show_help = false;
+            if self.show_help {
+                self.show_help = false;
             } else if self.updates.show {
                 self.updates.show = false;
             } else if self.drive.show {
                 self.drive.show = false;
                 self.drive.pending = None;
-            } else if show_hex {
-                show_hex = false;
-            } else if show_sector {
-                show_sector = false;
-            } else if show_map {
-                show_map = false;
-            } else if show_compare {
-                show_compare = false;
+            } else if self.show_hex {
+                self.show_hex = false;
+            } else if self.show_sector {
+                self.show_sector = false;
+            } else if self.show_map {
+                self.show_map = false;
+            } else if self.show_compare {
+                self.show_compare = false;
             } else if self.show_validation {
                 self.show_validation = false;
             } else if self.health.is_some() {
@@ -1305,10 +1304,10 @@ impl App {
                 self.gallery = None;
             } else if self.show_undelete {
                 self.show_undelete = false;
-            } else if show_basic {
-                show_basic = basic.typing;
+            } else if self.show_basic {
+                self.show_basic = self.basic.typing;
             } else {
-                show_find = false;
+                self.show_find = false;
             }
         }
 
@@ -1441,7 +1440,7 @@ impl App {
 
         // Help window: the user manual, its keyboard shortcuts, or what this
         // program is. Esc or the Close button dismisses it.
-        if show_help {
+        if self.show_help {
             let screen = ctx.screen_rect();
             egui::Window::new(
                 egui::RichText::new("SECTOR64 — HELP")
@@ -1461,21 +1460,21 @@ impl App {
                         (HelpPage::Shortcuts, "SHORTCUTS"),
                         (HelpPage::About, "ABOUT"),
                     ] {
-                        if ui.selectable_label(help_page == page, label).clicked() {
-                            help_page = page;
+                        if ui.selectable_label(self.help_page == page, label).clicked() {
+                            self.help_page = page;
                         }
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Close").clicked() {
-                            show_help = false;
+                            self.show_help = false;
                         }
                     });
                 });
                 ui.separator();
                 egui::ScrollArea::vertical()
-                    .id_salt(("help_scroll", help_page))
+                    .id_salt(("help_scroll", self.help_page))
                     .auto_shrink([false, false])
-                    .show(ui, |ui| match help_page {
+                    .show(ui, |ui| match self.help_page {
                         HelpPage::Manual => {
                             ui.add(
                                 egui::Label::new(egui::RichText::new(MANUAL).monospace())
@@ -1496,7 +1495,7 @@ impl App {
 
         // Disk map window: every block, coloured by owner. Clicking a file's
         // block selects it in the listing.
-        if show_map {
+        if self.show_map {
             if self.pane.map_cache.is_none() {
                 self.pane.map_cache = self.pane.map_disk().map(Disk::block_map);
             }
@@ -1528,7 +1527,7 @@ impl App {
                             );
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                                 if ui.button("Close").clicked() {
-                                    show_map = false;
+                                    self.show_map = false;
                                 }
                             });
                         });
@@ -1569,7 +1568,7 @@ impl App {
         }
 
         // Sector Editor window: one block in hex, edits staged until written.
-        if show_sector {
+        if self.show_sector {
             if self.pane.map_cache.is_none() {
                 self.pane.map_cache = self.pane.map_disk().map(Disk::block_map);
             }
@@ -1593,13 +1592,19 @@ impl App {
                         selected: sel_now,
                         writable,
                     };
-                    sector_ui(ui, &mut self.sector, &view, &mut show_sector, &mut acts);
+                    sector_ui(
+                        ui,
+                        &mut self.sector,
+                        &view,
+                        &mut self.show_sector,
+                        &mut acts,
+                    );
                 });
             }
         }
 
         // Hex editor window: the whole file's bytes, written back in one step.
-        if let (true, Some(h)) = (show_hex, hex.as_mut()) {
+        if let (true, Some(h)) = (self.show_hex, hex.as_mut()) {
             let screen = ctx.screen_rect();
             let view = HexView {
                 writable: self.pane.editable(),
@@ -1615,12 +1620,12 @@ impl App {
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(screen.center())
             .show(ctx, |ui| {
-                hex_editor_ui(ui, h, &view, &mut show_hex, &mut acts)
+                hex_editor_ui(ui, h, &view, &mut self.show_hex, &mut acts)
             });
         }
 
         // Find window: search the listing's files for text or bytes.
-        if show_find {
+        if self.show_find {
             let source = self.sector_source();
             let stale = !self.find.source.is_empty() && self.find.source != source;
             let on_disk = self.pane.map_disk().is_some();
@@ -1637,7 +1642,7 @@ impl App {
                         &mut self.find,
                         stale,
                         on_disk,
-                        &mut show_find,
+                        &mut self.show_find,
                         &mut acts,
                     );
                 });
@@ -1645,10 +1650,10 @@ impl App {
 
         // Compare window: the two panes' files side by side, by name. It shows
         // both panes, so it brings Dual back if Preview had hidden one.
-        if show_compare {
-            if !dual {
-                dual = true;
-                show_preview = false;
+        if self.show_compare {
+            if !self.dual {
+                self.dual = true;
+                self.show_preview = false;
             }
             let (left, right) = if self.focus_right {
                 (&self.back, &self.pane)
@@ -1658,7 +1663,7 @@ impl App {
             let rows = sector64::compare::compare(&compare_items(left), &compare_items(right));
             let screen = ctx.screen_rect();
             // The byte view wants room for two hex columns side by side.
-            let min_width = if compare_bytes.is_some() {
+            let min_width = if self.compare_bytes.is_some() {
                 1100.0_f32.min(screen.width() - 40.0)
             } else {
                 0.0
@@ -1676,23 +1681,23 @@ impl App {
                         ui,
                         [left, right],
                         &rows,
-                        &mut compare_all,
-                        &mut compare_bytes,
-                        &mut show_compare,
+                        &mut self.compare_all,
+                        &mut self.compare_bytes,
+                        &mut self.show_compare,
                         &mut acts,
                     );
                 });
         }
 
         // BASIC editor window. Esc leaves the text first, then closes it.
-        if show_basic {
+        if self.show_basic {
             let screen = ctx.screen_rect();
             let exists = match (&self.pane.disk, &self.pane.archive) {
                 (Some(ed), _) => ed
                     .disk
-                    .find_entry(&basic.disk_name())
+                    .find_entry(&self.basic.disk_name())
                     .is_ok_and(|e| e.is_some()),
-                (None, Some(stage)) => stage.iter().any(|f| f.name == basic.disk_name()),
+                (None, Some(stage)) => stage.iter().any(|f| f.name == self.basic.disk_name()),
                 (None, None) => false,
             };
             egui::Window::new(
@@ -1711,14 +1716,14 @@ impl App {
             .show(ctx, |ui| {
                 basic_editor_ui(
                     ui,
-                    &mut basic,
+                    &mut self.basic,
                     BasicTarget {
                         editable,
                         is_archive,
                         exists,
                         selected: sel_now.is_some(),
                     },
-                    &mut show_basic,
+                    &mut self.show_basic,
                     &mut acts,
                 );
             });
@@ -1830,7 +1835,7 @@ impl App {
                 .filter_map(|f| f.path.clone())
                 .collect()
         });
-        // In dual-pane view they go to the pane they were dropped on.
+        // In self.dual-pane view they go to the pane they were dropped on.
         let mut drop_editable = editable;
         if let (false, Some((rect, _))) = (dropped.is_empty(), back_rect) {
             if ctx
@@ -1851,7 +1856,8 @@ impl App {
         // field has focus; Ctrl combos always apply.
         // Single keys wait while the Name Characters dialog has the
         // keyboard, or while a file is opening.
-        let typing = ctx.wants_keyboard_input() || name_edit.is_some() || self.loading.is_some();
+        let typing =
+            ctx.wants_keyboard_input() || self.name_edit.is_some() || self.loading.is_some();
         let n = self.pane.nodes.len();
         let sel_name = sel_now
             .and_then(|s| self.pane.nodes.get(s))
@@ -1872,7 +1878,7 @@ impl App {
                 acts.push(Act::OpenDialog);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::N) {
-                show_new_disk = true;
+                self.show_new_disk = true;
             }
             if i.modifiers.command && i.key_pressed(egui::Key::S) && is_disk {
                 acts.push(Act::Save);
@@ -1881,32 +1887,32 @@ impl App {
                 acts.push(Act::ToggleGallery);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::M) && has_map {
-                show_map = !show_map;
+                self.show_map = !self.show_map;
             }
             if i.modifiers.command && i.key_pressed(egui::Key::E) && has_map {
-                show_sector = !show_sector;
+                self.show_sector = !self.show_sector;
             }
             if i.modifiers.command && i.key_pressed(egui::Key::F) {
-                show_find = !show_find;
+                self.show_find = !self.show_find;
             }
             if i.modifiers.command && i.key_pressed(egui::Key::H) {
-                if show_hex {
-                    show_hex = false;
+                if self.show_hex {
+                    self.show_hex = false;
                 } else if can_hex {
                     acts.push(Act::HexEdit);
                 }
             }
             if i.modifiers.command && i.key_pressed(egui::Key::D) && can_compare {
-                show_compare = !show_compare;
+                self.show_compare = !self.show_compare;
             }
             if i.modifiers.command && i.key_pressed(egui::Key::B) {
-                show_basic = !show_basic;
+                self.show_basic = !self.show_basic;
             }
             // Ctrl+K opened the Copy window, which Dual Panes replaced.
             if i.modifiers.command && i.key_pressed(egui::Key::K) {
-                dual = !dual;
-                if dual {
-                    show_preview = false;
+                self.dual = !self.dual;
+                if self.dual {
+                    self.show_preview = false;
                 }
             }
             if i.modifiers.command && i.key_pressed(egui::Key::L) && is_disk {
@@ -1923,9 +1929,9 @@ impl App {
                 acts.push(Act::CopyToPane);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::P) {
-                show_preview = !show_preview;
-                if show_preview {
-                    dual = false;
+                self.show_preview = !self.show_preview;
+                if self.show_preview {
+                    self.dual = false;
                 }
             }
             // A Mac's application menu handles Cmd+Q itself.
@@ -1933,11 +1939,11 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             if i.key_pressed(egui::Key::F1) {
-                if show_help && help_page == HelpPage::Manual {
-                    show_help = false;
+                if self.show_help && self.help_page == HelpPage::Manual {
+                    self.show_help = false;
                 } else {
-                    help_page = HelpPage::Manual;
-                    show_help = true;
+                    self.help_page = HelpPage::Manual;
+                    self.show_help = true;
                 }
             }
             if !typing {
@@ -2014,46 +2020,18 @@ impl App {
         // Write edited strings back, then apply actions.
         self.pane.filter = filter;
         self.back.filter = back_filter;
-        self.out_dir = out_dir;
-        self.new_name = new_name;
-        self.new_id = new_id;
-        self.show_disk_name = show_disk_name;
-        self.name_edit = name_edit;
-        self.file_props = file_props;
-        self.disk_name = disk_name;
-        self.disk_id = disk_id;
         self.pane.rename_to = rename_to;
-        self.new_fmt = new_fmt;
-        self.add_type = add_type;
         self.pane.renaming = renaming;
         self.pane.rename_focus = rename_focus;
-        self.preview_mode = preview_mode;
-        self.basic_dialect = basic_dialect;
-        self.gfx_kind = gfx_kind;
-        self.gfx_multi = gfx_multi;
-        self.pane.gfx_cache = gfx_cache;
-        self.pic_format = pic_format;
-        self.pane.pic_cache = pic_cache;
-        self.show_preview = show_preview;
-        self.show_help = show_help;
-        self.help_page = help_page;
-        self.show_map = show_map;
-        self.show_sector = show_sector;
         // Closed, the editor keeps unwritten edits for next time; with none,
         // it lets the file go.
-        self.hex = hex.filter(|h| show_hex || h.modified());
-        self.show_hex = show_hex;
-        if show_find && !self.show_find {
+        self.hex = hex.filter(|h| self.show_hex || h.modified());
+        if self.show_find && !find_was_open {
             self.find.focus = true;
         }
-        self.show_find = show_find;
-        self.show_compare = show_compare;
-        self.compare_all = compare_all;
-        self.compare_bytes = compare_bytes.filter(|_| show_compare);
-        self.show_basic = show_basic;
-        self.show_new_disk = show_new_disk;
-        self.basic = basic;
-        self.dual = dual;
+        if !self.show_compare {
+            self.compare_bytes = None;
+        }
         for act in acts {
             self.apply(act);
         }
