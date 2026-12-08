@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### APP-26: update checker (#122, unreleased)
+### APP-26: update checker (#122, v1.0.21)
 
 - [ ] On Windows (a real one, not Wine), unpack the first signed release
       after this one ships, wait for the next, and use Help > Check for
@@ -31,7 +31,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
       new user: is it clear what's sent, and why a copy can't update
       itself when it can't?
 
-### APP-27: signed releases (#121, unreleased)
+### APP-27: signed releases (#121, v1.0.21)
 
 - [ ] After the first signed release, download one package and its
       `.minisig` on another machine (or Windows/macOS with minisign
