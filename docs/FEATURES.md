@@ -32,7 +32,6 @@ the core plus one front end.
 | TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
 | APP-38 | Bug: a long notice at the top right (e.g. the error for a cut-short D64) runs off the window's left edge instead of wrapping | found 2026-12-08 while automating hand checks; the status line shows the whole text |
 | APP-39 | Bug: with nothing open and the preview pane on, the start screen's centred text runs under the preview pane (seen at 130%) | found 2026-12-08 while automating hand checks |
-| CLI-13 | Bug: `s64val` on a folder (`-r` on a collection) takes the archives in it too; each prints "unknown D64 image size" and makes the exit status 1, so a collection with any archive always fails. Either leave archives out of s64val's folders, or say "an archive, not a disk: nothing to check" without failing (the user decides) | found 2026-12-08 running `s64val -r` over the samples |
 
 ---
 
@@ -176,6 +175,7 @@ Checking and inspecting a disk's structure.
 | CLI-10 | `s64sh`: an interactive shell and script runner with c1541-style commands and history | M | Idea | |
 | CLI-11 | Batch over many files: the tools take folders and globs, `-r`, and `-d OUTDIR` | S | Done v1.0.20 | `common::expand_inputs`: a folder stands for the disk images and archives in it, in name order (`-r` into its folders; dot-names left out), and a `*`/`?` pattern a Windows shell leaves alone is matched; `s64ls`, `s64val` (every mode; `-o` with one image only) and `s64find` take many, each after a `==> path <==` line, or with `--json` one array with each report's `path`, exiting with the worst status; `s64conv -d OUTDIR --to FMT` converts many (no overwriting without `--force`, nor one input over another's output); `s64extract -d OUTDIR` writes every file of each input to `OUTDIR/<input>/`, named as the window's Extract names them (`listing::host_name`, moved from the GUI) |
 | CLI-12 | Publish the core crate on crates.io, with docs.rs pages and examples | S | Idea | the core is already dependency-free |
+| CLI-13 | Bug: `s64val` on a folder took the archives in it too, each failing with "unknown D64 image size", so a collection with any archive always failed. A folder now stands for its disk images only (the user's choice, 2026-12-08); an archive named on its own says it's an archive, not a disk | S | Done (unreleased, #136) | found running `s64val -r` over the samples |
 
 ## 7. GUI and app (APP)
 

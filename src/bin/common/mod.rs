@@ -271,8 +271,45 @@ pub fn expand_inputs(
     args: &[std::ffi::OsString],
     recursive: bool,
 ) -> Result<Vec<std::path::PathBuf>, String> {
+    expand(
+        args,
+        recursive,
+        sector64::listing::opens,
+        "disk images or archives",
+    )
+}
+
+/// As [`expand_inputs`], but a folder stands for the disk images in it
+/// only (CLI-13: `s64val` checks disks, and the archives in a collection
+/// made every folder fail). Files named or matched are still taken as
+/// given.
+#[allow(dead_code)]
+pub fn expand_disk_inputs(
+    args: &[std::ffi::OsString],
+    recursive: bool,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    expand(
+        args,
+        recursive,
+        sector64::listing::is_disk_image,
+        "disk images",
+    )
+}
+
+#[allow(dead_code)]
+fn expand(
+    args: &[std::ffi::OsString],
+    recursive: bool,
+    keep: fn(&str) -> bool,
+    what: &str,
+) -> Result<Vec<std::path::PathBuf>, String> {
     use std::path::{Path, PathBuf};
-    fn walk(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    fn walk(
+        dir: &Path,
+        recursive: bool,
+        keep: fn(&str) -> bool,
+        out: &mut Vec<PathBuf>,
+    ) -> Result<(), String> {
         let mut entries: Vec<_> = std::fs::read_dir(dir)
             .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
             .flatten()
@@ -286,9 +323,9 @@ pub fn expand_inputs(
             let p = e.path();
             if p.is_dir() {
                 if recursive {
-                    walk(&p, recursive, out)?;
+                    walk(&p, recursive, keep, out)?;
                 }
-            } else if sector64::listing::opens(&name) {
+            } else if keep(&name) {
                 out.push(p);
             }
         }
@@ -300,9 +337,9 @@ pub fn expand_inputs(
         let last = p.file_name().map(|n| n.to_string_lossy().into_owned());
         if p.is_dir() {
             let before = out.len();
-            walk(&p, recursive, &mut out)?;
+            walk(&p, recursive, keep, &mut out)?;
             if out.len() == before {
-                return Err(format!("{}: no disk images or archives in it", p.display()));
+                return Err(format!("{}: no {what} in it", p.display()));
             }
         } else if let Some(pat) =
             last.filter(|n| !p.exists() && (n.contains('*') || n.contains('?')))
