@@ -6,6 +6,7 @@ use sector64::FileType;
 mod editing;
 mod layout;
 mod opening;
+mod preferences;
 mod previews;
 mod real_drive;
 mod tool_windows;

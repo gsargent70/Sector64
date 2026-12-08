@@ -15,6 +15,24 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-33: the Settings window (#130, unreleased)
+
+Checked from here: screenshots at 100% and 150% text, and tests for
+saving, old and bad settings files, Reset Appearance, Ctrl+, and the
+text size following Ctrl+Plus.
+
+- [ ] Edit > Settings… and Ctrl+, open it; Esc and Close shut it.
+- [ ] Each **Choose…** opens a folder picker and fills its row; **Open**
+      shows the output folder in your file manager; **Clear** empties
+      VICE or OpenCBM.
+- [ ] Pick **Larger** text: the whole window grows at once. Ctrl+- and
+      Ctrl++ change it too, and the Settings box follows. Quit and start
+      again: the size, the preview pane and its mode come back.
+- [ ] **Reset Appearance** puts back normal text, one pane, no preview,
+      and your Output folder is unchanged.
+- [ ] At a large text size in a small window, the box scrolls and Close
+      stays in view.
+
 ### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
 
 Checked from here in screenshots: the start screen with and without

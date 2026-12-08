@@ -209,6 +209,7 @@ Checking and inspecting a disk's structure.
 | APP-30 | An open disk or archive with no files shows its header and "No files on this disk yet" with how to add some; a disk listing none with blocks in use points to Disk Health and Undelete | S | Done (unreleased, #128) | from the 2026-12 review: it showed the start screen, as if nothing had opened |
 | APP-31 | Start screen: what Sector64 is for, Open… (the main button) and New Disk…, the drop hint only where drops arrive; the status line says "42 files in NAME" instead of "42 item(s) loaded" | S | Done (unreleased, #129) | from the 2026-12 review: the start screen had no buttons and told Wayland users to drag files in |
 | APP-32 | The first-run "check for updates?" question waits for the start screen instead of popping up over the first file opened | S | Done (unreleased, #129) | from the 2026-12 review |
+| APP-33 | Edit > Settings… (Ctrl+,): Folders (Output with Open, VICE, OpenCBM), Updates (schedule, Check Now), Appearance (text size, kept; the preview pane and its mode, kept; panes), Reset Appearance that leaves folders and schedules alone | M | Done (unreleased, #130) | from the 2026-12 review: settings were spread over the Output row, View menu, Help and Real Drive, and text size couldn't be kept |
 
 ---
 

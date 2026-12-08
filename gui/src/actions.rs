@@ -46,6 +46,19 @@ impl App {
             if let Some(dir) = eframe::get_value::<String>(s, "drive_dir") {
                 app.drive.dir = dir;
             }
+            // The look (APP-33); without them, a new install's.
+            if let Some(z) = eframe::get_value::<f32>(s, "text_size") {
+                app.text_size = settings_ui::TextSize::from_saved(z);
+            }
+            if let Some(p) = eframe::get_value::<bool>(s, "preview_pane") {
+                app.show_preview = p;
+            }
+            if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
+                .as_deref()
+                .and_then(PreviewMode::from_name)
+            {
+                app.preview_mode = m;
+            }
             if let Some(list) = eframe::get_value::<Vec<String>>(s, "recent_files") {
                 app.recent = list;
                 app.recent.truncate(RECENT_MAX);

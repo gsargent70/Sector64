@@ -47,11 +47,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating
   windows and dialogs (one method each, called by `frame_ui`), and
   `listing`, `preview`, `tools`, `basic_ui`, `dialogs`, `files`, `vice`,
-  `drive`, `drive_ui`, `widgets`, `update`, `update_ui` hold the rest.
+  `drive`, `drive_ui`, `widgets`, `update`, `update_ui`, `settings_ui`
+  (Edit > Settings…, the text size, Reset Appearance) hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
   `tests/`, one module per area (`layout`, `previews`, `opening`,
-  `editing`, `tool_windows`, `updating`, `real_drive`); helpers more than
-  one area uses are in `tests/mod.rs`. Test modules mustn't share a name
+  `editing`, `tool_windows`, `updating`, `real_drive`, `preferences`);
+  helpers more than one area uses are in `tests/mod.rs`. Test modules mustn't share a name
   with a crate module (`update`, `drive`, `preview`…): the test module
   would shadow it in every sibling's `use super::*`. Floating windows are
   listed once in `windows.rs`: `Win::ESC_ORDER` (front first) and

@@ -26,6 +26,7 @@ mod listing;
 mod mac;
 mod preview;
 mod sector;
+mod settings_ui;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -269,6 +270,8 @@ struct App {
     focus_right: bool,
     /// Which floating windows are open (the Esc order is `Win::ESC_ORDER`).
     windows: windows::Windows,
+    /// The text size (Edit > Settings…, or Ctrl+Plus/Minus), kept.
+    text_size: settings_ui::TextSize,
     /// Whether Compare lists the files that are the same on both sides as
     /// well as the differences.
     compare_all: bool,
@@ -682,6 +685,9 @@ impl eframe::App for App {
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
         eframe::set_value(storage, "drive_unit", &self.drive.unit);
         eframe::set_value(storage, "drive_dir", &self.drive.dir);
+        eframe::set_value(storage, "text_size", &self.text_size.size);
+        eframe::set_value(storage, "preview_pane", &self.show_preview);
+        eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;
         let dialect = BASIC_DIALECTS

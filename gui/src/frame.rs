@@ -7,6 +7,7 @@ impl App {
     /// tests can run it on a bare context.
     pub(crate) fn frame_ui(&mut self, ctx: &egui::Context) {
         let mut acts: Vec<Act> = Vec::new();
+        self.text_size.sync(ctx);
         // A file opening in the background: take it if it's ready, else look
         // again shortly (the loader thread can't wake the window itself).
         if self.poll_loading() {
@@ -559,6 +560,16 @@ impl App {
                         },
                     ) {
                         acts.push(Act::CopyToPane);
+                    }
+                    ui.separator();
+                    if menu_entry(
+                        ui,
+                        true,
+                        entry(&ic.blank, "Settings…", "Ctrl+,"),
+                        "folders, update checks and the look, in one place",
+                        "",
+                    ) {
+                        self.windows.set(Win::Settings, true);
                     }
                 });
 
@@ -1142,6 +1153,7 @@ impl App {
         self.basic_window(ctx, &mut acts, editable, is_archive, sel_now);
         self.drive_poll();
         self.drive_window_ui(ctx);
+        self.settings_window(ctx, &mut acts);
         self.update_windows(ctx);
         self.unsaved_window(ctx);
 
@@ -1199,6 +1211,9 @@ impl App {
             }
             if i.modifiers.command && i.key_pressed(egui::Key::N) {
                 self.show_new_disk = true;
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::Comma) {
+                self.windows.set(Win::Settings, true);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::S) && is_disk {
                 acts.push(Act::Save);

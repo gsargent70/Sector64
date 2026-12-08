@@ -11,6 +11,7 @@ use crate::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Win {
     Help,
+    Settings,
     Updates,
     Drive,
     Hex,
@@ -27,8 +28,9 @@ pub(crate) enum Win {
 
 impl Win {
     /// Front first: each Esc press closes the first of these that's open.
-    pub(crate) const ESC_ORDER: [Win; 13] = [
+    pub(crate) const ESC_ORDER: [Win; 14] = [
         Win::Help,
+        Win::Settings,
         Win::Updates,
         Win::Drive,
         Win::Hex,
@@ -75,6 +77,7 @@ impl App {
             Win::Drive => self.drive.show,
             Win::Health => self.health.is_some(),
             Win::Help
+            | Win::Settings
             | Win::Hex
             | Win::Sector
             | Win::Map
@@ -104,6 +107,7 @@ impl App {
             // nothing.
             Win::Basic => self.windows.set(w, self.basic.typing),
             Win::Help
+            | Win::Settings
             | Win::Hex
             | Win::Sector
             | Win::Map

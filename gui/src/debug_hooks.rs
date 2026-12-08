@@ -6,7 +6,7 @@
 //! the command line has loaded:
 //! `dual` · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
 //! · `show=drive|help|map|sector|find|basic|compare|validate|health|`
-//! `undelete|gallery|newdisk|updates|hex` · `filter=TEXT` · `status=TEXT`.
+//! `undelete|gallery|newdisk|updates|hex|settings` · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
 
 use crate::*;
 
@@ -62,8 +62,14 @@ impl App {
                     self.pane.refresh();
                 }
                 "status" => self.status = value.to_string(),
+                "zoom" => {
+                    if let Ok(z) = value.parse::<f32>() {
+                        self.text_size.size = z;
+                    }
+                }
                 "show" => match value {
                     "drive" => self.drive.show = true,
+                    "settings" => self.windows.set(Win::Settings, true),
                     "help" => self.windows.set(Win::Help, true),
                     "map" => self.windows.set(Win::Map, true),
                     "sector" => self.windows.set(Win::Sector, true),

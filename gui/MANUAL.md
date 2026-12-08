@@ -172,7 +172,8 @@ the right and the listing makes room for it:
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
              Move Down, Add Separator, Add Boot Menu, Type and
              Address, Name Characters, Lock / Unlock, Disk Name
-             and ID, and Copy to Other Pane (in dual view).
+             and ID, Copy to Other Pane (in dual view), and
+             Settings… (Ctrl+,).
     View     Preview (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
@@ -1484,6 +1485,9 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 20).
     Ctrl+K      Turn Dual Panes on or off
     Ctrl+B      Show or hide the BASIC editor
     Ctrl+D      Compare the two panes' files
+    Ctrl+,      Settings (folders, update checks, the look)
+    Ctrl++ / Ctrl+-
+                Larger / smaller text (Ctrl+0: back to normal)
     Ctrl+R      Run the disk or selected program in VICE
     Tab         Dual view: move the focus to the other pane
     F5          Dual view: copy the selected file(s) to the
@@ -1508,9 +1512,29 @@ field (the filter box or a rename).
  19. SETTINGS THAT PERSIST
 ----------------------------------------------------------------
 
+Edit > Settings… (Ctrl+,) gathers these in one window, under
+three headings:
+
+    FOLDERS     Output (where extracted files go; Open shows it
+                in your file manager), VICE and OpenCBM (leave
+                these empty to find them on the PATH).
+    UPDATES     How often to check by itself, and Check Now.
+    APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
+                Ctrl+- change it too), whether the preview pane
+                shows and which mode it starts in, and one or two
+                panes.
+
+Reset Appearance puts back normal text, one pane and no preview
+(HEX when it's turned on). It leaves the folders, the update
+schedule, your recent files and the BASIC program alone. Each
+setting is also still where it was before: the Output row, the
+View menu, Help > Check for Updates…, the Real Drive window.
+
 Between runs Sector64 remembers:
     - the window size (and position, where the window manager
       allows it), and
+    - the text size, and whether the preview pane was showing
+      and in which mode, and
     - the Output folder you last chose, and
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and
