@@ -15,6 +15,22 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-29, APP-30: plain open errors, empty disks (2026-12 review, unreleased)
+
+Checked from here in screenshots: a cut-short D64, a missing file and a
+`.xyz` file each show the reason in the middle of an empty window; a
+blank D64 shows its header and "No files on this disk yet"; a D64 of
+random bytes says blocks are in use and points to Disk Health and
+Undelete.
+
+- [ ] With nothing open, open a damaged file with File > Open…: the
+      reason shows in the middle, and **Open Another…** opens the dialog.
+- [ ] With a disk open, open a damaged file: the disk stays, and the
+      status line and toast say why.
+- [ ] Pick a recent file you've moved or deleted: it says so plainly.
+- [ ] File > New > Disk Image…: the new disk shows its header and how
+      to add files (no "drop them" on Wayland unless `SECTOR64_X11=1`).
+
 ### TOOL-03: real drives (#124, unreleased)
 
 Already checked from here on the JiffyDOS 1541 through the ZoomFloppy:

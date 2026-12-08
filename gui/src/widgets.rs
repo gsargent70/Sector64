@@ -342,6 +342,31 @@ pub(crate) fn key_hint(keys: &str) -> String {
     format!("    — {:<6}", key_name(keys))
 }
 
+/// The one main action on a screen, in C64 inverse video: dark text on
+/// the light text colour (9.8:1), brighter under the pointer.
+pub(crate) fn primary_button(ui: &egui::Ui, label: &str) -> egui::Button<'static> {
+    let id = egui::Id::new(("primary_button", label));
+    let hovered = ui.ctx().data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    egui::Button::new(
+        egui::RichText::new(label.to_string())
+            .color(c64::WELL)
+            .strong(),
+    )
+    .fill(if hovered { c64::BRIGHT } else { c64::TEXT })
+    .stroke(egui::Stroke::new(1.0, c64::BRIGHT))
+    .min_size(egui::vec2(0.0, 26.0))
+}
+
+/// Draw a [`primary_button`] and remember whether it's under the pointer,
+/// so the next frame can light it.
+pub(crate) fn add_primary(ui: &mut egui::Ui, label: &str) -> egui::Response {
+    let resp = ui.add(primary_button(ui, label));
+    let id = egui::Id::new(("primary_button", label));
+    let hovered = resp.hovered();
+    ui.ctx().data_mut(|d| d.insert_temp(id, hovered));
+    resp
+}
+
 /// A 16×16-icon button carrying `label` text.
 pub(crate) fn icon_button<'a>(tex: &egui::TextureHandle, label: &'a str) -> egui::Button<'a> {
     let img = egui::Image::new(egui::load::SizedTexture::new(

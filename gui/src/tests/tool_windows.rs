@@ -259,7 +259,7 @@ fn disk_map_is_rebuilt_after_edits_and_covers_read_only_disks() {
     // A file that can't be opened leaves the pane as it was.
     app.open(&dir.join("missing.d64"));
     assert!(
-        app.status.starts_with("Error: cannot read"),
+        app.status.starts_with("Error: missing.d64 isn't there"),
         "{}",
         app.status
     );

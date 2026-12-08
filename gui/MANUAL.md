@@ -245,7 +245,16 @@ a slow or network drive, shows an OPENING window over the rest
 with how much has been read, then "Decoding…" while it's
 unpacked; Cancel stops waiting and leaves the pane as it was. (A
 quick open never shows it.) If a file can't be opened, the pane
-keeps what it had and the status line says why.
+keeps what it had and the status line says why, in plain words:
+a disk image that is the wrong size for its kind (it may be cut
+short), a file that has been moved or deleted, a type Sector64
+doesn't know. When nothing was open, the reason also shows in
+the middle of the window, with an Open Another… button.
+
+A disk or archive with no files shows its header and says so,
+with how to add some. When a disk lists no files but blocks on
+it are in use, its directory may be damaged: Tools > Disk Health
+and Tools > Undelete (both in 10) may find what's there.
 
 When a file opens, the first entry is selected automatically, so
 if you turn the preview pane on it has something to show at once.

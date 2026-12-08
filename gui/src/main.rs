@@ -211,6 +211,9 @@ struct Pane {
     marked: std::collections::BTreeSet<usize>,
     /// The listing is a ZIP's members, so opening one is a double-click.
     zip_listing: bool,
+    /// Why the last file opened in this pane didn't open; shown in the
+    /// middle of the empty pane until something opens or is made.
+    open_error: Option<String>,
     /// Column sort: `(key, ascending)`; `None` is directory order.
     sort: Option<(SortKey, bool)>,
     /// Case-insensitive name filter; empty shows everything.
@@ -713,6 +716,21 @@ impl eframe::App for App {
         #[cfg(debug_assertions)]
         self.debug_hooks();
         self.frame_ui(ctx);
+    }
+}
+
+/// Whether files dropped on the window reach it: everywhere but a Wayland
+/// session on Linux (winit 0.30 has no drag-and-drop there), unless
+/// `SECTOR64_X11` put the window on X11.
+pub(crate) fn drops_work() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        force_x11(std::env::var_os("SECTOR64_X11").as_deref())
+            || std::env::var_os("WAYLAND_DISPLAY").is_none()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
     }
 }
 

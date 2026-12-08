@@ -657,3 +657,107 @@ fn f5_copies_a_cmd_subdirectory_whole_or_flattened() {
     archive.refresh();
     assert_eq!(names_of(&archive), ["TOOLS/EDIT", "TOOLS/DEEP/INNER"]);
 }
+
+/// A file that won't open says why in plain words, naming it: a disk
+/// image's size and the sizes it could be, a missing file, a folder, an
+/// unknown type, a damaged archive.
+#[test]
+fn a_file_that_wont_open_says_why_in_plain_words() {
+    let dir = scratch("why-not");
+    let write = |name: &str, bytes: &[u8]| {
+        let p = dir.join(name);
+        std::fs::write(&p, bytes).unwrap();
+        p
+    };
+    let cases: Vec<(PathBuf, &[&str])> = vec![
+        (
+            write("short.d64", &vec![0u8; 50_000]),
+            &[
+                "short.d64 isn't a D64",
+                "It's 50,000 bytes",
+                "174,848 bytes",
+            ],
+        ),
+        (
+            write("odd.d81", &vec![0u8; 1000]),
+            &["odd.d81 isn't a D81", "819,200 bytes"],
+        ),
+        (
+            dir.join("gone.d64"),
+            &["gone.d64 isn't there", "moved, renamed or deleted"],
+        ),
+        (
+            write("notes.xyz", b"hello"),
+            &["doesn't open .xyz files (notes.xyz)", "D64, D71, D81"],
+        ),
+        (
+            write("broken.lnx", b"not a lynx archive at all"),
+            &["broken.lnx looks damaged, or isn't really a .lnx file"],
+        ),
+    ];
+    for (path, want) in cases {
+        let mut app = App::default();
+        app.open(&path);
+        assert!(app.status.starts_with("Error: "), "{}", app.status);
+        for w in want {
+            assert!(app.status.contains(w), "{w:?} not in {:?}", app.status);
+        }
+        assert_eq!(
+            app.pane.open_error.as_deref(),
+            app.status.strip_prefix("Error: ")
+        );
+    }
+    // A folder opened as a file (open_path, not the folder-to-disk route).
+    let err = files::open_path(&dir).err().unwrap();
+    assert!(
+        err.contains("why-not-") && err.contains(" is a folder"),
+        "{err}"
+    );
+}
+
+/// What an empty window shows: why the last file didn't open, with Open
+/// Another…; a disk with no files under its header; and a hint when a
+/// disk lists no files but blocks on it are in use.
+#[test]
+fn an_empty_window_says_why_or_what_to_do_next() {
+    let ctx = egui::Context::default();
+    let texts = |app: &mut App| -> Vec<String> {
+        let out = frames(app, &ctx);
+        drawn_texts(&out).into_iter().map(|t| t.0).collect()
+    };
+    let has = |texts: &[String], want: &str| texts.iter().any(|t| t.contains(want));
+
+    let dir = scratch("empty-window");
+    let mut app = App::default();
+    app.open(&dir.join("gone.d64"));
+    let t = texts(&mut app);
+    assert!(has(&t, "COULDN'T OPEN THAT FILE"), "{t:?}");
+    assert!(has(&t, "gone.d64 isn't there"), "{t:?}");
+    assert!(has(&t, "Open Another"), "{t:?}");
+
+    // A blank disk: its header, then what to do.
+    let blank = dir.join("blank.d64");
+    std::fs::write(&blank, Disk::format("BLANK", "01").as_bytes()).unwrap();
+    app.open(&blank);
+    let t = texts(&mut app);
+    assert!(app.pane.open_error.is_none());
+    assert!(has(&t, "\"BLANK\""), "{t:?}");
+    assert!(has(&t, "No files on this disk yet."), "{t:?}");
+    assert!(!has(&t, "COULDN'T OPEN"), "{t:?}");
+
+    // Blocks allocated in the BAM that no file owns: the directory may be
+    // damaged.
+    let mut disk = Disk::format("LOST", "01");
+    disk.write_file("GONE", FileType::Prg, &[1; 3000]).unwrap();
+    let mut bytes = disk.as_bytes().to_vec();
+    // Blank the directory block (track 18, sector 1) but keep the BAM.
+    let dir_block = 91_392 + 256;
+    bytes[dir_block + 2..dir_block + 256].fill(0);
+    let lost = dir.join("lost.d64");
+    std::fs::write(&lost, bytes).unwrap();
+    app.open(&lost);
+    assert!(app.pane.nodes.is_empty());
+    let t = texts(&mut app);
+    assert!(has(&t, "blocks on it are in use"), "{t:?}");
+    assert!(has(&t, "Disk Health"), "{t:?}");
+}

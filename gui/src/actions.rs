@@ -321,10 +321,13 @@ impl App {
         }
     }
 
-    /// Put an opened (or failed) file in this pane.
+    /// Put an opened (or failed) file in this pane. A file that fails
+    /// leaves what was open as it was; in an empty pane, the reason also
+    /// shows in the middle.
     pub(crate) fn finish_open(&mut self, path: &Path, opened: Result<Opened, String>) {
         if let Err(e) = opened {
             self.status = format!("Error: {e}");
+            self.pane.open_error = Some(e);
             return;
         }
         self.pane.clear_history();
@@ -340,6 +343,7 @@ impl App {
         self.pane.forget_derived();
         self.validation.clear();
         self.pane.zip_listing = false;
+        self.pane.open_error = None;
         match opened {
             Ok(Opened::Disk(disk)) => {
                 self.pane.disk = Some(EditDisk {
