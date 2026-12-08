@@ -32,6 +32,7 @@ the core plus one front end.
 | TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
 | APP-38 | Bug: a long notice at the top right (e.g. the error for a cut-short D64) runs off the window's left edge instead of wrapping | found 2026-12-08 while automating hand checks; the status line shows the whole text |
 | APP-39 | Bug: with nothing open and the preview pane on, the start screen's centred text runs under the preview pane (seen at 130%) | found 2026-12-08 while automating hand checks |
+| APP-40 | A built-in C64 font, so C64 Pro Mono needn't be installed: a TTF generated from Viznut's public-domain Unscii-8 (as NightCarrier's built-in Commodore font), with the PETSCII sets at C64 Pro Mono's code points (U+E000 + PETSCII, U+EE00/U+EF00 + screen code), embedded in the GUI | user's idea 2026-12-08; precedence over an installed C64 Pro Mono to decide |
 
 ---
 
