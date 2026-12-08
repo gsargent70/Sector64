@@ -22,10 +22,11 @@ and the preview on; a test clicks each icon and hides the row.
 
 - [ ] Hover over each icon: its name and shortcut show. Save and Extract
       are greyed until there's a disk / a selected file, and say why.
+      Checked automatically 2026-12-08: Open and the greyed Save name
+      themselves and say why. Still to see: New, Extract, the eye and
+      panes icons, and Save/Extract once enabled.
 - [ ] The look: do the six icons read as Open, Save, New Disk, Extract,
       Preview and Dual Panes? Is any one unclear?
-- [ ] View > Toolbar hides it; restart: still hidden. Reset Appearance
-      brings it back.
 
 ### APP-33: the Settings window (#130, unreleased)
 
@@ -33,17 +34,11 @@ Checked from here: screenshots at 100% and 150% text, and tests for
 saving, old and bad settings files, Reset Appearance, Ctrl+, and the
 text size following Ctrl+Plus.
 
-- [ ] Edit > Settings… and Ctrl+, open it; Esc and Close shut it.
-- [ ] Each **Choose…** opens a folder picker and fills its row; **Open**
-      shows the output folder in your file manager; **Clear** empties
-      VICE or OpenCBM.
-- [ ] Pick **Larger** text: the whole window grows at once. Ctrl+- and
-      Ctrl++ change it too, and the Settings box follows. Quit and start
-      again: the size, the preview pane and its mode come back.
-- [ ] **Reset Appearance** puts back normal text, one pane, no preview,
-      and your Output folder is unchanged.
 - [ ] At a large text size in a small window, the box scrolls and Close
       stays in view.
+      Checked automatically 2026-12-08: at 150% in a 900×600 window the
+      box ran off both sides of the screen (APP-36, fixed in #133);
+      after the fix it fits at 150% and 200%.
 
 ### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
 
@@ -51,30 +46,8 @@ Checked from here in screenshots: the start screen with and without
 recent files, and "42 files in …" after opening; tests click New Disk…
 and check the question waits while a file is open.
 
-- [ ] **Open…** on the start screen opens the file dialog; **New Disk…**
-      the New Disk dialog. Hovering each names its shortcut.
 - [ ] The look: does Open… read as the main button, and does the line
       under SECTOR64 say what it's for?
-- [ ] On a first run with a file double-clicked, no update question
-      covers it; the next start (nothing open) asks.
-- [ ] With `SECTOR64_X11=1` the start screen offers dropping a file;
-      without it (Wayland) it doesn't.
-
-### APP-29, APP-30: plain open errors, empty disks (#128, unreleased)
-
-Checked from here in screenshots: a cut-short D64, a missing file and a
-`.xyz` file each show the reason in the middle of an empty window; a
-blank D64 shows its header and "No files on this disk yet"; a D64 of
-random bytes says blocks are in use and points to Disk Health and
-Undelete.
-
-- [ ] With nothing open, open a damaged file with File > Open…: the
-      reason shows in the middle, and **Open Another…** opens the dialog.
-- [ ] With a disk open, open a damaged file: the disk stays, and the
-      status line and toast say why.
-- [ ] Pick a recent file you've moved or deleted: it says so plainly.
-- [ ] File > New > Disk Image…: the new disk shows its header and how
-      to add files (no "drop them" on Wayland unless `SECTOR64_X11=1`).
 
 ### TOOL-03: real drives (#124, unreleased)
 
@@ -138,23 +111,14 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
 - [ ] Preview a few PETSCII art files from your collection that are
       plain screen dumps (1000, 2000 or 2002 bytes): they should look as
       on the C64, in the right character set once you pick it.
-- [ ] Save one as PETSCII, put it on a disk as a SEQ, and print it in
-      VICE or on a real C64 (e.g. `OPEN1,8,2,"NAME,S":` and a GET# loop
-      printing each byte): the screen should match the preview.
 
 ### DISK-14: BAM editing in the Disk Map (#117, v1.0.20)
 
-- [ ] Tick Edit BAM on a disk of your own, mark a few amber blocks free
-      and a free block used, Save, and check the blocks-free count in VICE
-      (`LOAD"$",8`) matches the map's.
 - [ ] Try the right-click menu on a few blocks, with Edit BAM on and off:
       it should be clear what each click will do.
 
 ### EDIT-15: hex editor for a whole file (#116, v1.0.20)
 
-- [ ] Open a program in Tools > Hex Editor, change a few bytes (a text
-      message, say), Write, Save, and run it in VICE: the change should
-      show, and the disk should validate clean.
 - [ ] Try the keys as you'd expect a hex editor to work (typing hex and
       text, Tab, Insert, Delete, Backspace, PgUp/PgDn, Ctrl+Z inside the
       grid) and note anything that feels wrong.
@@ -185,14 +149,16 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
       file should be listed and converted.
 - [ ] Run `s64val -r` over your whole collection and see that the report
       is readable and the exit status right (1 if any disk has a problem).
+      FAILED 2026-12-08 (automatic run over the samples): every disk
+      checked fine, but each archive in the folder (.ARC, .lnx, .tap,
+      .p00 …) printed "unknown D64 image size" and made the exit status
+      1, so a collection with archives always fails. Bug CLI-13.
 
 ### EDIT-20: make a disk from a folder or a manifest (#111, v1.0.20)
 
 - [ ] Drop a folder of your own files on the window (on X11), and try
       File > New > Disk from Folder…: the disk should list them in name
       order with sensible names and types, and load in VICE.
-- [ ] Use `s64write build` with a manifest in a real build (cc65, KickAss
-      or similar) and run the disk in VICE, boot menu included.
 
 ### DISK-13: re-lay CMD native disks (#110, v1.0.20)
 
@@ -237,8 +203,6 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
       fresh disk, and the same program saved by the C64 itself: they should
       take about as long. (With the stock KERNAL any layout loads at about
       the same speed, as measured in VICE; fast loaders are where it shows.)
-- [ ] Copy a program onto a real 1581 disk image and load it on a C128 with
-      a 1581 (or in VICE), if you have one.
 
 ### DISK-12: G64 duplicates, tracks past 35, half tracks (#103, v1.0.19)
 
@@ -285,6 +249,10 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
       and save it under a new name. Every program should still load and
       run in VICE, and the Disk Map should show the files together near
       the directory.
+      Checked automatically 2026-12-08: hd-utilities (24/24 files
+      identical per `c1541`, validate unchanged, HD-TOOLS.64 loads) and
+      Altered Beast (42/42, AUTOLOAD loads). Still to see: the Disk Map,
+      and a disk of your own.
 - [ ] Re-lay a GEOS disk, then boot it in GEOS: the desktop, its files
       and the border should be as before.
 - [ ] On a real 1541, load a program from a well-used disk before and
@@ -295,12 +263,13 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
 - [ ] Copy a REL file (a database or address book from a real disk) to
       another disk with F5, then use it from the program that made it, in
       VICE or on a real C64. Its records should read and write as before.
+      Checked automatically 2026-12-08: a REL file copied with F5 read
+      back by position (20 records, no errors) in x64sc. Still to try:
+      the program that made it.
 - [ ] With a GEOS boot disk of your own in VICE: copy a GEOS application
       and a geoWrite or geoPaint document onto another GEOS disk with
       Sector64. GEOS should show their icons, the application should run,
       and the document should open whole.
-- [ ] Convert a disk with REL files to a D81 (File > Convert To), then use
-      the REL files from the D81 in VICE with a 1581.
 
 ### DISK-10: disk health report (#90, v1.0.18)
 
@@ -327,6 +296,10 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
 - [ ] After `sh packaging/install.sh`: `man s64val` opens in a new shell,
       and Tab completes options and subcommands (`s64write <Tab>`,
       `s64val --<Tab>`, a file name with spaces) in your own bash.
+      Checked automatically 2026-12-08 in a scratch bash: `man -l`
+      renders the pages; `s64write <Tab>`, `s64val --<Tab>` and a name
+      with a space complete. Still to try: after install.sh, in your own
+      bash.
 - [ ] zsh and fish, if you use them. Neither is installed here, so their
       completions have never been run.
 - [ ] macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
@@ -343,10 +316,6 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
 
 ### FMT-18: D80, D82 and X64 disks (#86, v1.0.17)
 
-- [ ] Make a D80 and a D82 in Sector64 with a few files, and load them in
-      VICE's `xpet` (8050) and `xcbm2` (8250) with a real PET or CBM-II
-      program. (`c1541` agrees with them; a real PET DOS hasn't been
-      tried.)
 - [ ] Open an X64 from an old collection, change it, save it, and check it
       still opens in the program it came from.
 
@@ -377,4 +346,130 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
 
 ## Done
 
-Nothing yet.
+### APP-34: the toolbar (#131, unreleased)
+
+- [x] View > Toolbar hides it; restart: still hidden. Reset Appearance
+      brings it back.
+      ✓ checked automatically 2026-12-08: hidden, restart: still hidden;
+      Reset Appearance brought it back (headless session, settings file
+      checked).
+
+### APP-33: the Settings window (#130, unreleased)
+
+- [x] Edit > Settings… and Ctrl+, open it; Esc and Close shut it.
+      ✓ checked automatically 2026-12-08: Ctrl+, and the menu open it;
+      Esc and Close shut it.
+- [x] Each **Choose…** opens a folder picker and fills its row; **Open**
+      shows the output folder in your file manager; **Clear** empties
+      VICE or OpenCBM.
+      ✓ checked automatically 2026-12-08: Choose… filled Output and VICE
+      from the folder picker; Open handed the folder to the file manager
+      (a recording stand-in); Clear emptied VICE.
+- [x] Pick **Larger** text: the whole window grows at once. Ctrl+- and
+      Ctrl++ change it too, and the Settings box follows. Quit and start
+      again: the size, the preview pane and its mode come back.
+      ✓ checked automatically 2026-12-08: Larger grew the window at
+      once; Ctrl+- / Ctrl++ gave 120% / 130% and Settings followed;
+      size, preview pane and DIS mode came back after a restart.
+- [x] **Reset Appearance** puts back normal text, one pane, no preview,
+      and your Output folder is unchanged.
+      ✓ checked automatically 2026-12-08: normal text, toolbar, one
+      pane, no preview; Output unchanged.
+
+### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
+
+- [x] **Open…** on the start screen opens the file dialog; **New Disk…**
+      the New Disk dialog. Hovering each names its shortcut.
+      ✓ checked automatically 2026-12-08: Open… opened the file dialog
+      (filtered to Commodore disks & archives), New Disk… the New Disk
+      box; hovering names the shortcut.
+- [x] On a first run with a file double-clicked, no update question
+      covers it; the next start (nothing open) asks.
+      ✓ checked automatically 2026-12-08: no update question over a file
+      opened at first start; the next start asked.
+- [x] With `SECTOR64_X11=1` the start screen offers dropping a file;
+      without it (Wayland) it doesn't.
+      ✓ checked automatically 2026-12-08: X11 (Xwayland in a private
+      session) shows "or drop a disk image"; Wayland doesn't.
+
+### APP-29, APP-30: plain open errors, empty disks (#128, unreleased)
+
+Checked from here in screenshots: a cut-short D64, a missing file and a
+`.xyz` file each show the reason in the middle of an empty window; a
+blank D64 shows its header and "No files on this disk yet"; a D64 of
+random bytes says blocks are in use and points to Disk Health and
+Undelete.
+
+- [x] With nothing open, open a damaged file with File > Open…: the
+      reason shows in the middle, and **Open Another…** opens the dialog.
+      ✓ checked automatically 2026-12-08: a cut-short D64 and a junk
+      file: the reason in the middle and Open Another…. (A long notice
+      runs off the left edge: APP-38.)
+- [x] With a disk open, open a damaged file: the disk stays, and the
+      status line and toast say why.
+      ✓ checked automatically 2026-12-08: the disk stayed; status line
+      and notice said why.
+- [x] Pick a recent file you've moved or deleted: it says so plainly.
+      ✓ checked automatically 2026-12-08: "gone.d64 no longer exists
+      (removed from recent files)".
+- [x] File > New > Disk Image…: the new disk shows its header and how
+      to add files (no "drop them" on Wayland unless `SECTOR64_X11=1`).
+      ✓ checked automatically 2026-12-08: a D81: header `0 "BLANK" 01 3D
+      3160 free`, and "Add some with File > Add Files."
+
+### VIEW-12: text-screen dumps in the PIC preview (#118, v1.0.20)
+
+- [x] Save one as PETSCII, put it on a disk as a SEQ, and print it in
+      VICE or on a real C64 (e.g. `OPEN1,8,2,"NAME,S":` and a GET# loop
+      printing each byte): the screen should match the preview.
+      ✓ checked automatically 2026-12-08: a PETSCII SEQ read with GET#
+      in x64sc put back all 999 cells and their colours.
+
+### DISK-14: BAM editing in the Disk Map (#117, v1.0.20)
+
+- [x] Tick Edit BAM on a disk of your own, mark a few amber blocks free
+      and a free block used, Save, and check the blocks-free count in VICE
+      (`LOAD"$",8`) matches the map's.
+      ✓ checked automatically 2026-12-08: 52 blocks free before, 54
+      after on hd-utilities.d64; `LOAD"$",8` in x64sc agreed.
+
+### EDIT-15: hex editor for a whole file (#116, v1.0.20)
+
+- [x] Open a program in Tools > Hex Editor, change a few bytes (a text
+      message, say), Write, Save, and run it in VICE: the change should
+      show, and the disk should validate clean.
+      ✓ checked automatically 2026-12-08: a changed message printed in
+      x64sc; `c1541 -validate` changed nothing.
+
+### EDIT-20: make a disk from a folder or a manifest (#111, v1.0.20)
+
+- [x] Use `s64write build` with a manifest in a real build (cc65, KickAss
+      or similar) and run the disk in VICE, boot menu included.
+      ✓ checked automatically 2026-12-08: a cc65 program on a disk made
+      by `s64write build` with a manifest ran from the boot menu in
+      x64sc.
+
+### EDIT-18: new files laid out as the drive lays them out (#97, v1.0.19)
+
+- [x] Copy a program onto a real 1581 disk image and load it on a C128 with
+      a 1581 (or in VICE), if you have one.
+      ✓ checked automatically 2026-12-08: MILLE BORNE-RB loaded byte for
+      byte on a C64 with a 1581 in VICE (a C128 runs C64 programs in its
+      C64 mode).
+
+### EDIT-08: REL and GEOS files copy between disks (#89, v1.0.18)
+
+- [x] Convert a disk with REL files to a D81 (File > Convert To), then use
+      the REL files from the D81 in VICE with a 1581.
+      ✓ checked automatically 2026-12-08: 20 records read by position
+      with no errors from the converted D81 on a 1581 in VICE.
+
+### FMT-18: D80, D82 and X64 disks (#86, v1.0.17)
+
+- [x] Make a D80 and a D82 in Sector64 with a few files, and load them in
+      VICE's `xpet` (8050) and `xcbm2` (8250) with a real PET or CBM-II
+      program. (`c1541` agrees with them; a real PET DOS hasn't been
+      tried.)
+      ✓ checked automatically 2026-12-08: HELLO ran on xpet 8032 with an
+      8050 and on xcbm2 with an 8250.
+

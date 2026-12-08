@@ -30,6 +30,7 @@ the core plus one front end.
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
+| CLI-13 | Bug: `s64val` on a folder (`-r` on a collection) takes the archives in it too; each prints "unknown D64 image size" and makes the exit status 1, so a collection with any archive always fails. Either leave archives out of s64val's folders, or say "an archive, not a disk: nothing to check" without failing (the user decides) | found 2026-12-08 running `s64val -r` over the samples |
 
 ---
 
