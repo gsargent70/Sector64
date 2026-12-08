@@ -45,17 +45,20 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
   `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating
-  windows and dialogs (one method each, called by `frame_ui`), and `listing`, `preview`,
-  `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `drive`, `drive_ui`,
-  `widgets`, `update`, `update_ui` hold the rest.
+  windows and dialogs (one method each, called by `frame_ui`), and
+  `listing`, `preview`, `tools`, `basic_ui`, `dialogs`, `files`, `vice`,
+  `drive`, `drive_ui`, `widgets`, `update`, `update_ui` hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
   `tests/`, one module per area (`layout`, `previews`, `opening`,
-  `editing`, `tool_windows`, `updating`, `real_drive`); helpers more
-  than one area uses are in `tests/mod.rs`. Test modules mustn't share a
-  name with a crate module (`update`, `drive`, `preview`…): the test
-  module would shadow it in every sibling's `use super::*`. Esc goes through one chain in `frame.rs` (front window
-  first); any listing change goes through `Pane::refresh`, which drops
-  the previews, disk map, marks and rename.
+  `editing`, `tool_windows`, `updating`, `real_drive`); helpers more than
+  one area uses are in `tests/mod.rs`. Test modules mustn't share a name
+  with a crate module (`update`, `drive`, `preview`…): the test module
+  would shadow it in every sibling's `use super::*`. Floating windows are
+  listed once in `windows.rs`: `Win::ESC_ORDER` (front first) and
+  `App::is_open`/`close_window`, which Esc uses; a new window goes there,
+  with its flag in `App::windows` unless it keeps its own state (Health,
+  Real Drive, Updates); any listing change goes through `Pane::refresh`,
+  which drops the previews, disk map, marks and rename.
 - **Update checker (APP-26):** `gui/src/update.rs` is the logic (cadence,
   version compare, GitHub/itch answers, how this copy was installed,
   minisign check, unpacking the .tar.gz/.zip with the core's inflate and

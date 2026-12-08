@@ -484,7 +484,7 @@ impl App {
                     std::mem::swap(&mut self.pane, &mut self.back);
                     self.back.renaming = None;
                     self.focus_right = !self.focus_right;
-                    self.show_validation = false;
+                    self.windows.set(Win::Validation, false);
                 }
             }
             Act::StartRename(i) => {
@@ -504,7 +504,7 @@ impl App {
                     } else {
                         self.sector.jump(disk, t, s);
                         self.sector.source = src;
-                        self.show_sector = true;
+                        self.windows.set(Win::Sector, true);
                     }
                 }
             }
@@ -663,7 +663,8 @@ impl App {
             Act::Health => self.check_health(),
             Act::Relay => self.relay_disk(),
             Act::ToggleGallery => {
-                self.show_gallery = !self.show_gallery;
+                self.windows
+                    .set(Win::Gallery, !self.windows.is_open(Win::Gallery));
                 self.gallery = None;
             }
             Act::ShowPicture(i) => {
@@ -1052,7 +1053,7 @@ impl App {
             },
         );
         self.repair = plan;
-        self.show_validation = true;
+        self.windows.set(Win::Validation, true);
     }
 
     /// Tools > Disk Health: the open disk's health report, in its window.
@@ -1273,7 +1274,9 @@ impl App {
                 .and_then(|c| sector64::search::block_of_offset(&c, len, offset));
             if let Some((t, s, byte)) = block {
                 self.apply(Act::SectorOpen(t, s));
-                if self.show_sector && (self.sector.track, self.sector.sector) == (t, s) {
+                if self.windows.is_open(Win::Sector)
+                    && (self.sector.track, self.sector.sector) == (t, s)
+                {
                     self.sector.place(byte);
                     self.status = format!(
                         "\"{name}\" offset ${offset:04X}: track {t}, sector {s}, byte ${byte:02X}"
@@ -1350,7 +1353,7 @@ impl App {
         if let Some(h) = &self.hex {
             let other = h.source != source || h.index != i || h.name != node.name;
             if h.modified() && other {
-                self.show_hex = true;
+                self.windows.set(Win::Hex, true);
                 self.status = format!("Write or revert the changes to \"{}\" first", h.name);
                 return;
             }
@@ -1374,7 +1377,7 @@ impl App {
         if !same {
             self.hex = Some(HexEditor::open(source, i, node.name.clone(), is_prg, data));
         }
-        self.show_hex = true;
+        self.windows.set(Win::Hex, true);
     }
 
     /// Keep the hex editor on its file: mark it lost when the pane no

@@ -122,26 +122,26 @@ impl App {
         let has_map = self.pane.map_disk().is_some();
         // The disk map and sector editor close when there's no disk to show.
         if !has_map {
-            self.show_map = false;
-            self.show_sector = false;
+            self.windows.set(Win::Map, false);
+            self.windows.set(Win::Sector, false);
         }
-        let find_was_open = self.show_find;
+        let find_was_open = self.windows.is_open(Win::Find);
         // Find results (and the match the preview highlights) belong to the
         // listing they were searched in.
         let find_live = self.find.source == self.sector_source();
-        if self.show_sector {
+        if self.windows.is_open(Win::Sector) {
             self.sector_sync();
         }
         self.hex_sync();
         let mut hex = self.hex.take();
         if hex.is_none() {
-            self.show_hex = false;
+            self.windows.set(Win::Hex, false);
         }
         // The hex editor opens on a readable file that isn't a subdirectory.
         let can_hex = sel_extractable && !sel_dir;
         let can_compare = !self.pane.nodes.is_empty() && !self.back.nodes.is_empty();
         if !can_compare {
-            self.show_compare = false;
+            self.windows.set(Win::Compare, false);
         }
         let can_run = self.vice_plan().is_ok();
         // Reordering works on directory order, so not while sorted.
@@ -596,7 +596,7 @@ impl App {
                     if menu_entry(
                         ui,
                         !self.pane.nodes.is_empty(),
-                        entry(&ic.blank, "Picture Gallery", "Ctrl+G").selected(self.show_gallery),
+                        entry(&ic.blank, "Picture Gallery", "Ctrl+G").selected(self.windows.is_open(Win::Gallery)),
                         "thumbnails of every picture here (Koala Painter, Art Studio, \
                          Advanced Art Studio, Doodle!)",
                         "open a disk or archive to see its pictures",
@@ -616,11 +616,11 @@ impl App {
                     if menu_entry(
                         ui,
                         has_map,
-                        entry(&ic.blank, "Disk Map", "Ctrl+M").selected(self.show_map),
+                        entry(&ic.blank, "Disk Map", "Ctrl+M").selected(self.windows.is_open(Win::Map)),
                         "show which file owns each block",
                         "open a disk image to see its map",
                     ) {
-                        self.show_map = !self.show_map;
+                        self.windows.set(Win::Map, !self.windows.is_open(Win::Map));
                     }
                 });
 
@@ -665,21 +665,21 @@ impl App {
                          back the ones whose blocks are still free",
                         "open a D64, D71, D81 or CMD-native D2M to undelete files on it",
                     ) {
-                        self.show_undelete = true;
+                        self.windows.set(Win::Undelete, true);
                     }
                     if menu_entry(
                         ui,
                         has_map,
-                        entry(&ic.blank, "Sector Editor", "Ctrl+E").selected(self.show_sector),
+                        entry(&ic.blank, "Sector Editor", "Ctrl+E").selected(self.windows.is_open(Win::Sector)),
                         "view and edit any track and sector in hex",
                         "open a disk image to edit its sectors",
                     ) {
-                        self.show_sector = !self.show_sector;
+                        self.windows.set(Win::Sector, !self.windows.is_open(Win::Sector));
                     }
                     if menu_entry(
                         ui,
                         can_hex,
-                        entry(&ic.blank, "Hex Editor", "Ctrl+H").selected(self.show_hex),
+                        entry(&ic.blank, "Hex Editor", "Ctrl+H").selected(self.windows.is_open(Win::Hex)),
                         "edit the selected file's bytes in hex or text, then write them back",
                         "select a file to edit its bytes",
                     ) {
@@ -689,30 +689,30 @@ impl App {
                     if menu_entry(
                         ui,
                         can_compare,
-                        entry(&ic.blank, "Compare Panes", "Ctrl+D").selected(self.show_compare),
+                        entry(&ic.blank, "Compare Panes", "Ctrl+D").selected(self.windows.is_open(Win::Compare)),
                         "list which files match, differ, or are on only one side",
                         "open a disk or archive in each pane (Dual Panes) to compare them",
                     ) {
-                        self.show_compare = !self.show_compare;
+                        self.windows.set(Win::Compare, !self.windows.is_open(Win::Compare));
                     }
                     if menu_entry(
                         ui,
                         true,
-                        entry(&ic.blank, "Find in Files…", "Ctrl+F").selected(self.show_find),
+                        entry(&ic.blank, "Find in Files…", "Ctrl+F").selected(self.windows.is_open(Win::Find)),
                         "look for text or hex bytes inside every file listed",
                         "",
                     ) {
-                        self.show_find = !self.show_find;
+                        self.windows.set(Win::Find, !self.windows.is_open(Win::Find));
                     }
                     ui.separator();
                     if menu_entry(
                         ui,
                         true,
-                        entry(&ic.blank, "BASIC Editor…", "Ctrl+B").selected(self.show_basic),
+                        entry(&ic.blank, "BASIC Editor…", "Ctrl+B").selected(self.windows.is_open(Win::Basic)),
                         "write a BASIC program, or edit the selected one",
                         "",
                     ) {
-                        self.show_basic = !self.show_basic;
+                        self.windows.set(Win::Basic, !self.windows.is_open(Win::Basic));
                     }
                     if menu_entry(
                         ui,
@@ -748,7 +748,7 @@ impl App {
                     ] {
                         if menu_entry(ui, true, entry(&ic.blank, label, keys), "", "") {
                             self.help_page = page;
-                            self.show_help = true;
+                            self.windows.set(Win::Help, true);
                         }
                     }
                     ui.separator();
@@ -1123,40 +1123,10 @@ impl App {
         self.disk_name_window(ctx, &mut acts, is_disk);
         self.file_props_window(ctx, &mut acts, editable);
         self.name_chars_window(ctx, &mut acts, is_disk);
-        // Esc closes the window in front, one per press, in this order. The
-        // New Disk and Disk Name dialogs above have already taken Esc if open; with the
-        // cursor in the BASIC editor's text, Esc leaves the text and closes
-        // nothing.
+        // Esc closes the window in front, one per press. The New Disk and
+        // Disk Name dialogs above have already taken Esc if open.
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            if self.show_help {
-                self.show_help = false;
-            } else if self.updates.show {
-                self.updates.show = false;
-            } else if self.drive.show {
-                self.drive.show = false;
-                self.drive.pending = None;
-            } else if self.show_hex {
-                self.show_hex = false;
-            } else if self.show_sector {
-                self.show_sector = false;
-            } else if self.show_map {
-                self.show_map = false;
-            } else if self.show_compare {
-                self.show_compare = false;
-            } else if self.show_validation {
-                self.show_validation = false;
-            } else if self.health.is_some() {
-                self.health = None;
-            } else if self.show_gallery {
-                self.show_gallery = false;
-                self.gallery = None;
-            } else if self.show_undelete {
-                self.show_undelete = false;
-            } else if self.show_basic {
-                self.show_basic = self.basic.typing;
-            } else {
-                self.show_find = false;
-            }
+            self.esc_closes_front_window();
         }
 
         self.undelete_window(ctx, &mut acts);
@@ -1170,6 +1140,8 @@ impl App {
         self.find_window(ctx, &mut acts);
         self.compare_window(ctx, &mut acts);
         self.basic_window(ctx, &mut acts, editable, is_archive, sel_now);
+        self.drive_poll();
+        self.drive_window_ui(ctx);
         self.update_windows(ctx);
         self.unsaved_window(ctx);
 
@@ -1235,26 +1207,30 @@ impl App {
                 acts.push(Act::ToggleGallery);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::M) && has_map {
-                self.show_map = !self.show_map;
+                self.windows.set(Win::Map, !self.windows.is_open(Win::Map));
             }
             if i.modifiers.command && i.key_pressed(egui::Key::E) && has_map {
-                self.show_sector = !self.show_sector;
+                self.windows
+                    .set(Win::Sector, !self.windows.is_open(Win::Sector));
             }
             if i.modifiers.command && i.key_pressed(egui::Key::F) {
-                self.show_find = !self.show_find;
+                self.windows
+                    .set(Win::Find, !self.windows.is_open(Win::Find));
             }
             if i.modifiers.command && i.key_pressed(egui::Key::H) {
-                if self.show_hex {
-                    self.show_hex = false;
+                if self.windows.is_open(Win::Hex) {
+                    self.windows.set(Win::Hex, false);
                 } else if can_hex {
                     acts.push(Act::HexEdit);
                 }
             }
             if i.modifiers.command && i.key_pressed(egui::Key::D) && can_compare {
-                self.show_compare = !self.show_compare;
+                self.windows
+                    .set(Win::Compare, !self.windows.is_open(Win::Compare));
             }
             if i.modifiers.command && i.key_pressed(egui::Key::B) {
-                self.show_basic = !self.show_basic;
+                self.windows
+                    .set(Win::Basic, !self.windows.is_open(Win::Basic));
             }
             // Ctrl+K opened the Copy window, which Dual Panes replaced.
             if i.modifiers.command && i.key_pressed(egui::Key::K) {
@@ -1287,11 +1263,11 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
             if i.key_pressed(egui::Key::F1) {
-                if self.show_help && self.help_page == HelpPage::Manual {
-                    self.show_help = false;
+                if self.windows.is_open(Win::Help) && self.help_page == HelpPage::Manual {
+                    self.windows.set(Win::Help, false);
                 } else {
                     self.help_page = HelpPage::Manual;
-                    self.show_help = true;
+                    self.windows.set(Win::Help, true);
                 }
             }
             if !typing {
@@ -1373,11 +1349,11 @@ impl App {
         self.pane.rename_focus = rename_focus;
         // Closed, the editor keeps unwritten edits for next time; with none,
         // it lets the file go.
-        self.hex = hex.filter(|h| self.show_hex || h.modified());
-        if self.show_find && !find_was_open {
+        self.hex = hex.filter(|h| self.windows.is_open(Win::Hex) || h.modified());
+        if self.windows.is_open(Win::Find) && !find_was_open {
             self.find.focus = true;
         }
-        if !self.show_compare {
+        if !self.windows.is_open(Win::Compare) {
             self.compare_bytes = None;
         }
         for act in acts {

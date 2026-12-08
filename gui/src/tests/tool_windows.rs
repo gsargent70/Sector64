@@ -97,7 +97,7 @@ fn sector_editor_writes_one_undoable_block() {
     let first = app.pane.map_disk().unwrap().block_map().chains[0][0];
     // Opened from the disk map at the file's first block.
     app.apply(Act::SectorOpen(first.0, first.1));
-    assert!(app.show_sector);
+    assert!(app.windows.is_open(Win::Sector));
     assert_eq!((app.sector.track, app.sector.sector), first);
     app.sector_sync();
     app.sector.place(2);
@@ -128,7 +128,7 @@ fn sector_editor_writes_one_undoable_block() {
 #[test]
 fn sector_editor_drops_edits_for_another_disk_and_is_view_only_on_read_only_ones() {
     let mut app = app_with_disk();
-    app.show_sector = true;
+    app.windows.set(Win::Sector, true);
     app.sector_sync();
     // A fresh editor opens on the header block.
     assert_eq!((app.sector.track, app.sector.sector), (18, 0));
@@ -204,7 +204,7 @@ fn find_searches_names_and_contents_and_shows_matches() {
     app.find.in_sector = true;
     app.apply(Act::FindShow(1, 500));
     let chain = app.pane.map_disk().unwrap().block_map().chains[1].clone();
-    assert!(app.show_sector);
+    assert!(app.windows.is_open(Win::Sector));
     assert_eq!((app.sector.track, app.sector.sector), chain[1]);
     app.sector_sync();
     assert_eq!(app.sector.cursor, 248);
@@ -358,7 +358,7 @@ fn sector_editor_types_text_and_finds_on_the_disk() {
     apply_c64_theme(&ctx);
     let mut app = app_with_disk();
     app.add("NOTES".into(), b"xxxxxxxxxx A SECRET WORD xxxxxxxxxx");
-    app.show_sector = true;
+    app.windows.set(Win::Sector, true);
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 800.0));
     let frame = |app: &mut App, events: Vec<egui::Event>| {
         let input = egui::RawInput {
@@ -500,7 +500,7 @@ fn undelete_window_lists_scratched_files_and_brings_one_back() {
     app.apply(Act::Delete);
     assert_eq!(app.pane.nodes.len(), 1);
 
-    app.show_undelete = true;
+    app.windows.set(Win::Undelete, true);
     let ctx = egui::Context::default();
     let mut out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
     for _ in 0..2 {
@@ -543,7 +543,7 @@ fn undelete_window_lists_scratched_files_and_brings_one_back() {
         },
         |ctx| app.frame_ui(ctx),
     );
-    assert!(!app.show_undelete);
+    assert!(!app.windows.is_open(Win::Undelete));
 }
 
 #[test]
@@ -595,7 +595,7 @@ fn the_hex_editor_writes_a_file_back_as_one_undo_step() {
     app.add("OTHER".into(), &[1, 8, 9]);
     app.apply(Act::Select(0));
     app.apply(Act::HexEdit);
-    assert!(app.show_hex);
+    assert!(app.windows.is_open(Win::Hex));
     let h = app.hex.as_mut().unwrap();
     assert!(h.is_prg && h.address(2) == Some(0x0801));
     h.place(2);
@@ -710,7 +710,7 @@ fn the_disk_map_marks_blocks_used_or_free_as_undo_steps() {
     assert_eq!(blocks_free(&app), before + 1);
 
     // Drawn with Edit BAM on, the map says what a click does.
-    app.show_map = true;
+    app.windows.set(Win::Map, true);
     app.map_bam_edit = true;
     let ctx = egui::Context::default();
     load_c64_font(&ctx);

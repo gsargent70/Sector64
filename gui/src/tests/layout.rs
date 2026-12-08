@@ -492,10 +492,10 @@ fn esc_closes_one_window_per_press_front_first() {
     };
     let open = |app: &App| {
         [
-            ("help", app.show_help),
-            ("sector", app.show_sector),
-            ("map", app.show_map),
-            ("find", app.show_find),
+            ("help", app.windows.is_open(Win::Help)),
+            ("sector", app.windows.is_open(Win::Sector)),
+            ("map", app.windows.is_open(Win::Map)),
+            ("find", app.windows.is_open(Win::Find)),
         ]
         .into_iter()
         .filter(|w| w.1)
@@ -503,7 +503,9 @@ fn esc_closes_one_window_per_press_front_first() {
         .collect::<Vec<_>>()
     };
     let mut app = app_with_disk();
-    (app.show_help, app.show_sector, app.show_map, app.show_find) = (true, true, true, true);
+    for w in [Win::Help, Win::Sector, Win::Map, Win::Find] {
+        app.windows.set(w, true);
+    }
     for left in [
         &["sector", "map", "find"][..],
         &["map", "find"],
@@ -516,13 +518,14 @@ fn esc_closes_one_window_per_press_front_first() {
 
     // With the cursor in the BASIC editor's text, Esc only leaves the text.
     let mut app = app_with_disk();
-    (app.show_basic, app.show_find) = (true, true);
+    app.windows.set(Win::Basic, true);
+    app.windows.set(Win::Find, true);
     app.basic.typing = true;
     esc(&mut app);
-    assert!(app.show_basic && app.show_find);
+    assert!(app.windows.is_open(Win::Basic) && app.windows.is_open(Win::Find));
     app.basic.typing = false;
     esc(&mut app);
-    assert!(!app.show_basic && app.show_find);
+    assert!(!app.windows.is_open(Win::Basic) && app.windows.is_open(Win::Find));
 }
 
 /// Ctrl+Up (Cmd+Up on a Mac, where it leaves a CMD subdirectory) doesn't
@@ -552,4 +555,49 @@ fn a_command_arrow_leaves_the_selection_alone() {
     assert_eq!(app.pane.selected, Some(1));
     press(&mut app, egui::Modifiers::NONE);
     assert_eq!(app.pane.selected, Some(0));
+}
+
+/// Every window in `Win::ESC_ORDER` closes with Esc, one per press, in
+/// that order, wherever its open state is kept.
+#[test]
+fn esc_closes_every_window_in_the_registrys_order() {
+    let ctx = egui::Context::default();
+    let mut app = app_with_disk();
+    app.add("ONE".into(), b"\x01\x08\x00");
+    app.apply(Act::Select(0));
+    // Compare needs a listing on both sides.
+    let mut other = app_with_disk();
+    other.add("TWO".into(), b"\x01\x08\x00");
+    std::mem::swap(&mut app.back, &mut other.pane);
+    app.apply(Act::HexEdit);
+    app.apply(Act::Health);
+    app.updates.show = true;
+    app.drive.show = true;
+    for w in Win::ESC_ORDER {
+        if !app.is_open(w) {
+            app.windows.set(w, true);
+        }
+    }
+    let _ = ctx.run(Default::default(), |ctx| app.frame_ui(ctx));
+    let open = |app: &App| -> Vec<Win> {
+        Win::ESC_ORDER
+            .into_iter()
+            .filter(|&w| app.is_open(w))
+            .collect()
+    };
+    assert_eq!(open(&app), Win::ESC_ORDER, "every window opened");
+    for k in 1..=Win::ESC_ORDER.len() {
+        let input = egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| app.frame_ui(ctx));
+        assert_eq!(open(&app), Win::ESC_ORDER[k..], "after {k} presses");
+    }
 }

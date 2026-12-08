@@ -143,13 +143,13 @@ fn the_gallery_finds_the_pictures_and_shows_one_in_the_preview() {
 
     app.dual = true;
     app.apply(Act::ToggleGallery);
-    assert!(app.show_gallery);
+    assert!(app.windows.is_open(Win::Gallery));
     app.apply(Act::ShowPicture(2));
     assert_eq!(app.pane.selected, Some(2));
     assert!(app.preview_mode == PreviewMode::Pic);
     assert!(app.show_preview && !app.dual);
     app.apply(Act::ToggleGallery);
-    assert!(!app.show_gallery && app.gallery.is_none());
+    assert!(!app.windows.is_open(Win::Gallery) && app.gallery.is_none());
 }
 
 #[test]

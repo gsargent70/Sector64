@@ -85,7 +85,7 @@ fn compare_shows_a_differing_files_bytes_side_by_side() {
     app.apply(Act::Create);
     app.add("CODE".into(), &b);
     app.add("SAME".into(), &[1, 8, 1]);
-    app.show_compare = true;
+    app.windows.set(Win::Compare, true);
     app.compare_bytes = Some((0, 0));
     let ctx = egui::Context::default();
     load_c64_font(&ctx);
@@ -118,7 +118,7 @@ fn compare_shows_a_differing_files_bytes_side_by_side() {
     assert_eq!(app.compare_bytes, None);
     // Closing Compare forgets it too.
     app.compare_bytes = Some((0, 0));
-    app.show_compare = false;
+    app.windows.set(Win::Compare, false);
     let _ = ctx.run(input(), |ctx| app.frame_ui(ctx));
     assert_eq!(app.compare_bytes, None);
 }
@@ -232,7 +232,7 @@ fn validating_offers_repairs_as_one_undo_step() {
     let mut app = app_with_disk();
     app.add("ONE".into(), &[1; 600]);
     app.apply(Act::Validate);
-    assert!(app.show_validation && !app.validation_bad);
+    assert!(app.windows.is_open(Win::Validation) && !app.validation_bad);
     assert!(app.repair.choices.is_empty());
 
     // Break ONE's chain after its first block.

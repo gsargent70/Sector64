@@ -34,6 +34,7 @@ mod update_ui;
 mod vice;
 mod widgets;
 mod windows;
+pub(crate) use windows::Win;
 
 use basic_ui::*;
 use dialogs::*;
@@ -263,9 +264,10 @@ struct App {
     dual: bool,
     /// Whether the focused pane is the right-hand one.
     focus_right: bool,
-    /// Whether the Compare window is open, and whether it lists the files
-    /// that are the same on both sides as well as the differences.
-    show_compare: bool,
+    /// Which floating windows are open (the Esc order is `Win::ESC_ORDER`).
+    windows: windows::Windows,
+    /// Whether Compare lists the files that are the same on both sides as
+    /// well as the differences.
     compare_all: bool,
     /// The Compare window's byte view: the left and right file (by index
     /// in each pane) shown side by side in hex.
@@ -289,10 +291,7 @@ struct App {
     updates: Updates,
     /// A pending confirmation (unsaved changes before open/quit).
     confirm: Option<Confirm>,
-    /// Whether the Disk Map window is open.
-    show_map: bool,
-    /// Whether the Sector Editor window is open, and the block it shows.
-    show_sector: bool,
+    /// The block the Sector Editor shows.
     sector: sector::SectorEditor,
     /// The hex editor (EDIT-15): a whole file's bytes, while it's open.
     hex: Option<HexEditor>,
@@ -300,12 +299,9 @@ struct App {
     screen_lower: bool,
     /// The Disk Map's clicks mark blocks used or free in the BAM.
     map_bam_edit: bool,
-    show_hex: bool,
-    /// Whether the Find window is open, and its search.
-    show_find: bool,
+    /// The Find window's search.
     find: FindState,
-    /// The BASIC editor: whether its window is open, and its program.
-    show_basic: bool,
+    /// The BASIC editor's program.
     /// The New Disk dialog is open.
     show_new_disk: bool,
     /// The Disk Name dialog is open, with the name and ID being typed.
@@ -331,21 +327,14 @@ struct App {
     /// Whether the last check found anything wrong, and the fixes it offers.
     validation_bad: bool,
     repair: RepairPlan,
-    // whether the validation window is showing
-    show_validation: bool,
     /// The Disk Health window's report, while it's open.
     health: Option<sector64::health::HealthReport>,
-    /// The Undelete window is open, and the type it restores files as
-    /// (0 PRG, 1 SEQ, 2 USR).
-    show_undelete: bool,
+    /// The type the Undelete window restores files as (0 PRG, 1 SEQ, 2 USR).
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
     show_preview: bool,
-    /// The Picture Gallery window is open, and its thumbnails once made.
-    show_gallery: bool,
+    /// The Picture Gallery's thumbnails, once made.
     gallery: Option<Gallery>,
-    // whether the Help / user-manual window is open
-    show_help: bool,
     // which page the Help window shows
     help_page: HelpPage,
     // button-icon textures, built lazily on the first frame

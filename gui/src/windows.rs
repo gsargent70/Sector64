@@ -4,7 +4,126 @@
 
 use crate::*;
 
+/// The windows that float over the listing and close with Esc. A new one
+/// goes in `ESC_ORDER` and in the matches below; the Esc key, `is_open`
+/// and `close_window` then follow from them. (The New Disk and Disk Name
+/// dialogs take Esc for themselves, so they aren't here.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Win {
+    Help,
+    Updates,
+    Drive,
+    Hex,
+    Sector,
+    Map,
+    Compare,
+    Validation,
+    Health,
+    Gallery,
+    Undelete,
+    Basic,
+    Find,
+}
+
+impl Win {
+    /// Front first: each Esc press closes the first of these that's open.
+    pub(crate) const ESC_ORDER: [Win; 13] = [
+        Win::Help,
+        Win::Updates,
+        Win::Drive,
+        Win::Hex,
+        Win::Sector,
+        Win::Map,
+        Win::Compare,
+        Win::Validation,
+        Win::Health,
+        Win::Gallery,
+        Win::Undelete,
+        Win::Basic,
+        Win::Find,
+    ];
+
+    fn bit(self) -> u16 {
+        1 << self as u16
+    }
+}
+
+/// Which of the windows that are simply open or closed are open. (Health,
+/// Real Drive and Updates keep their own state; `App::is_open` asks them.)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Windows(u16);
+
+impl Windows {
+    pub(crate) fn is_open(self, w: Win) -> bool {
+        self.0 & w.bit() != 0
+    }
+
+    pub(crate) fn set(&mut self, w: Win, open: bool) {
+        if open {
+            self.0 |= w.bit();
+        } else {
+            self.0 &= !w.bit();
+        }
+    }
+}
+
 impl App {
+    /// Whether `w` is open, wherever its state is kept.
+    pub(crate) fn is_open(&self, w: Win) -> bool {
+        match w {
+            Win::Updates => self.updates.show,
+            Win::Drive => self.drive.show,
+            Win::Health => self.health.is_some(),
+            Win::Help
+            | Win::Hex
+            | Win::Sector
+            | Win::Map
+            | Win::Compare
+            | Win::Validation
+            | Win::Gallery
+            | Win::Undelete
+            | Win::Basic
+            | Win::Find => self.windows.is_open(w),
+        }
+    }
+
+    /// Close `w` as Esc does.
+    pub(crate) fn close_window(&mut self, w: Win) {
+        match w {
+            Win::Updates => self.updates.show = false,
+            Win::Drive => {
+                self.drive.show = false;
+                self.drive.pending = None;
+            }
+            Win::Health => self.health = None,
+            Win::Gallery => {
+                self.windows.set(w, false);
+                self.gallery = None;
+            }
+            // With the cursor in its text, Esc leaves the text and closes
+            // nothing.
+            Win::Basic => self.windows.set(w, self.basic.typing),
+            Win::Help
+            | Win::Hex
+            | Win::Sector
+            | Win::Map
+            | Win::Compare
+            | Win::Validation
+            | Win::Undelete
+            | Win::Find => self.windows.set(w, false),
+        }
+    }
+
+    /// Esc closes the window in front, one per press (`Win::ESC_ORDER`);
+    /// with none open, it closes Find, which may be open but hidden.
+    pub(crate) fn esc_closes_front_window(&mut self) {
+        let front = Win::ESC_ORDER
+            .into_iter()
+            .find(|&w| self.is_open(w))
+            .unwrap_or(Win::Find);
+        self.close_window(front);
+    }
+
     /// New Disk dialog. It takes Esc and Enter for itself, so nothing
     /// behind it closes or extracts while it's open.
     pub(crate) fn new_disk_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
@@ -186,7 +305,7 @@ impl App {
 
     /// Undelete window: the scratched files the directory remembers.
     pub(crate) fn undelete_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
-        if self.show_undelete {
+        if self.windows.is_open(Win::Undelete) {
             let found = self
                 .pane
                 .disk
@@ -205,14 +324,14 @@ impl App {
                     });
             }
             if close {
-                self.show_undelete = false;
+                self.windows.set(Win::Undelete, false);
             }
         }
     }
 
     /// Validation window: what the check found, and the fixes it offers.
     pub(crate) fn validation_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
-        if self.show_validation {
+        if self.windows.is_open(Win::Validation) {
             let screen = ctx.screen_rect();
             let mut close = false;
             egui::Window::new(
@@ -236,7 +355,7 @@ impl App {
                 );
             });
             if close {
-                self.show_validation = false;
+                self.windows.set(Win::Validation, false);
             }
         }
     }
@@ -269,7 +388,7 @@ impl App {
     /// Picture Gallery: the focused pane's pictures as thumbnails, made
     /// again when its listing changes.
     pub(crate) fn gallery_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
-        if self.show_gallery {
+        if self.windows.is_open(Win::Gallery) {
             let names: Vec<String> = self.pane.nodes.iter().map(|n| n.name.clone()).collect();
             if self.gallery.as_ref().is_none_or(|g| g.names != names) {
                 let pics = gallery_pictures(&self.pane.nodes)
@@ -311,7 +430,7 @@ impl App {
                 .show(ctx, |ui| gallery_ui(ui, gallery, self.pane.selected, acts));
             }
             if !open {
-                self.show_gallery = false;
+                self.windows.set(Win::Gallery, false);
                 self.gallery = None;
             }
         }
@@ -320,7 +439,7 @@ impl App {
     /// Help window: the user manual, its keyboard shortcuts, or what this
     /// program is. Esc or the Close button dismisses it.
     pub(crate) fn help_window(&mut self, ctx: &egui::Context) {
-        if self.show_help {
+        if self.windows.is_open(Win::Help) {
             let screen = ctx.screen_rect();
             egui::Window::new(
                 egui::RichText::new("SECTOR64 — HELP")
@@ -346,7 +465,7 @@ impl App {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Close").clicked() {
-                            self.show_help = false;
+                            self.windows.set(Win::Help, false);
                         }
                     });
                 });
@@ -382,7 +501,7 @@ impl App {
         acts: &mut Vec<Act>,
         sel_now: Option<usize>,
     ) {
-        if self.show_map {
+        if self.windows.is_open(Win::Map) {
             if self.pane.map_cache.is_none() {
                 self.pane.map_cache = self.pane.map_disk().map(Disk::block_map);
             }
@@ -414,7 +533,7 @@ impl App {
                             );
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                                 if ui.button("Close").clicked() {
-                                    self.show_map = false;
+                                    self.windows.set(Win::Map, false);
                                 }
                             });
                         });
@@ -462,7 +581,8 @@ impl App {
         acts: &mut Vec<Act>,
         sel_now: Option<usize>,
     ) {
-        if self.show_sector {
+        let mut open = self.windows.is_open(Win::Sector);
+        if self.windows.is_open(Win::Sector) {
             if self.pane.map_cache.is_none() {
                 self.pane.map_cache = self.pane.map_disk().map(Disk::block_map);
             }
@@ -486,10 +606,11 @@ impl App {
                         selected: sel_now,
                         writable,
                     };
-                    sector_ui(ui, &mut self.sector, &view, &mut self.show_sector, acts);
+                    sector_ui(ui, &mut self.sector, &view, &mut open, acts);
                 });
             }
         }
+        self.windows.set(Win::Sector, open);
     }
 
     /// Hex editor window: the whole file's bytes, written back in one step.
@@ -499,7 +620,8 @@ impl App {
         acts: &mut Vec<Act>,
         hex: &mut Option<HexEditor>,
     ) {
-        if let (true, Some(h)) = (self.show_hex, hex.as_mut()) {
+        let mut open = self.windows.is_open(Win::Hex);
+        if let (true, Some(h)) = (self.windows.is_open(Win::Hex), hex.as_mut()) {
             let screen = ctx.screen_rect();
             let view = HexView {
                 writable: self.pane.editable(),
@@ -514,15 +636,15 @@ impl App {
             .max_height(screen.height() - 60.0)
             .pivot(egui::Align2::CENTER_CENTER)
             .default_pos(screen.center())
-            .show(ctx, |ui| {
-                hex_editor_ui(ui, h, &view, &mut self.show_hex, acts)
-            });
+            .show(ctx, |ui| hex_editor_ui(ui, h, &view, &mut open, acts));
         }
+        self.windows.set(Win::Hex, open);
     }
 
     /// Find window: search the listing's files for text or bytes.
     pub(crate) fn find_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
-        if self.show_find {
+        let mut open = self.windows.is_open(Win::Find);
+        if self.windows.is_open(Win::Find) {
             let source = self.sector_source();
             let stale = !self.find.source.is_empty() && self.find.source != source;
             let on_disk = self.pane.map_disk().is_some();
@@ -534,22 +656,17 @@ impl App {
                 .pivot(egui::Align2::RIGHT_TOP)
                 .default_pos(screen.right_top() + egui::vec2(-24.0, 70.0))
                 .show(ctx, |ui| {
-                    find_ui(
-                        ui,
-                        &mut self.find,
-                        stale,
-                        on_disk,
-                        &mut self.show_find,
-                        acts,
-                    );
+                    find_ui(ui, &mut self.find, stale, on_disk, &mut open, acts);
                 });
         }
+        self.windows.set(Win::Find, open);
     }
 
     /// Compare window: the two panes' files side by side, by name. It shows
     /// both panes, so it brings Dual back if Preview had hidden one.
     pub(crate) fn compare_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
-        if self.show_compare {
+        let mut open = self.windows.is_open(Win::Compare);
+        if self.windows.is_open(Win::Compare) {
             if !self.dual {
                 self.dual = true;
                 self.show_preview = false;
@@ -582,11 +699,12 @@ impl App {
                         &rows,
                         &mut self.compare_all,
                         &mut self.compare_bytes,
-                        &mut self.show_compare,
+                        &mut open,
                         acts,
                     );
                 });
         }
+        self.windows.set(Win::Compare, open);
     }
 
     /// BASIC editor window. Esc leaves the text first, then closes it.
@@ -598,7 +716,8 @@ impl App {
         is_archive: bool,
         sel_now: Option<usize>,
     ) {
-        if self.show_basic {
+        let mut open = self.windows.is_open(Win::Basic);
+        if self.windows.is_open(Win::Basic) {
             let screen = ctx.screen_rect();
             let exists = match (&self.pane.disk, &self.pane.archive) {
                 (Some(ed), _) => ed
@@ -631,19 +750,18 @@ impl App {
                         exists,
                         selected: sel_now.is_some(),
                     },
-                    &mut self.show_basic,
+                    &mut open,
                     acts,
                 );
             });
         }
+        self.windows.set(Win::Basic, open);
     }
 
     /// The update checker: the first-run question and its window.
     /// Restart Now closes the window as Quit does, unsaved changes asked
     /// about first; the new copy starts in `on_exit`.
     pub(crate) fn update_windows(&mut self, ctx: &egui::Context) {
-        self.drive_poll();
-        self.drive_window_ui(ctx);
         self.update_question_ui(ctx);
         if self.update_window_ui(ctx) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
