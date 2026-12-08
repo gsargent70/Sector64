@@ -402,6 +402,12 @@ untrusted comment: minisign public key 10CF3B91A5B2F44F
 RWRP9LKlkTvPELIaFR2dFZSZ5RJdHqhiejMEk/PV2UcGHRisqzdj9Y9J
 ```
 
+The GUI's update checker (Help > Check for Updates…) does the same
+check before it installs a new version: it has this key built in, and
+refuses a package whose signature or comment doesn't match. It's off
+until you turn it on (it asks on the first run), and it only asks GitHub
+(or itch.io) for the newest version number.
+
 This only proves a download is the one the release published. It isn't
 Apple or Microsoft code signing, so macOS and Windows still warn about an
 unknown developer the first time.

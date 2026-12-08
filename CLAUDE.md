@@ -45,11 +45,25 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
   `frame.rs` is `App::frame_ui` (one frame), and `listing`, `preview`,
-  `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `widgets` hold the rest.
+  `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `widgets`, `update`,
+  `update_ui` hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
   `tests.rs`. Esc goes through one chain in `frame.rs` (front window
   first); any listing change goes through `Pane::refresh`, which drops
   the previews, disk map, marks and rename.
+- **Update checker (APP-26):** `gui/src/update.rs` is the logic (cadence,
+  version compare, GitHub/itch answers, how this copy was installed,
+  minisign check, unpacking the .tar.gz/.zip with the core's inflate and
+  ZIP reader, installing with rollback); `update_ui.rs` is the windows and
+  background threads. It's the only networking, in the GUI crate only
+  (ureq with rustls and its own roots, serde_json, minisign-verify; the
+  `minisign` dev-dependency signs test releases). `SECTOR64_UPDATE_URL`
+  and `SECTOR64_ITCH_URL` point it at a fake server for hand checks; the
+  signature is still checked against the built-in key, so a live check
+  needs a build with a throwaway key in `packaging/minisign.pub` (never
+  commit one). Tests pass `None` storage, so they never ask or check;
+  `update::tests` has the fake server, a hand-made tar/gzip/zip writer
+  and package helpers.
 - The user manual is `gui/MANUAL.md`, embedded with `include_str!` and shown
   by the Help menu. Update it with GUI changes.
 - **CLI output:** use `outln!` (from `src/bin/common/mod.rs`, pulled in with

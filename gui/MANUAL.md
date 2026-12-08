@@ -175,7 +175,8 @@ the right and the listing makes room for it:
              Compare Panes, Find in Files, BASIC Editor and Run
              in VICE.
     Help     this manual, its keyboard shortcuts on their own,
-             and About (the version you're running).
+             About (the version you're running) and Check for
+             Updates (see 18).
 - Header row: the disk/archive title and, for disks, blocks
   free. Shown as the first line of the listing.
 - Filter box: live name filter.
@@ -1409,11 +1410,50 @@ Between runs Sector64 remembers:
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and
     - whether the window was split into two panes (see 13), and
-    - the program in the BASIC editor (see 15).
+    - the program in the BASIC editor (see 15), and
+    - how often to check for updates, when it last did, and a
+      version you chose to skip (see below).
 
 Note: under a tiling Wayland compositor the window manager
 controls window geometry, so the saved size may be overridden by
 your layout. The output folder is always restored.
+
+CHECKING FOR UPDATES
+
+  Help > Check for Updates… asks for the newest version and says
+  whether there is one, with its release notes. "Check by itself"
+  sets how often Sector64 asks on its own, when it starts: Never,
+  Each time it starts, Once a day, Once a week or Once a month.
+  The first time Sector64 runs it asks whether to check weekly;
+  until you say yes it never checks by itself.
+
+  It asks GitHub for the newest version number (or itch.io, if
+  the itch app installed it). Nothing about you or your files is
+  sent. A check that runs by itself stays quiet unless there's a
+  new version, and Skip This Version keeps it quiet about that
+  one.
+
+  What you can do with a new version depends on how Sector64 was
+  installed:
+
+  - Unpacked from a release package (the Linux .tar.gz, the
+    Windows zip or the Mac zip) into a folder you can write to:
+    Download and Install downloads the package for your system,
+    checks its signature (see the README: every release is signed
+    with minisign), and replaces the files in that folder. Files
+    of your own in the folder are left alone. If anything goes
+    wrong, every file is put back as it was. Restart Now closes
+    Sector64 (asking about unsaved changes first) and starts the
+    new version. A Mac app moved out of its folder, into
+    Applications say, is updated where it is.
+  - Installed by the itch app: update it there (Open itch.io Page
+    opens the page).
+  - Anything else (built from source with install.sh, or a folder
+    it can't write to): Open Download Page, and update it the way
+    you installed it. The window says why it can't update itself.
+
+  A download whose signature doesn't check is never installed:
+  the window says so and nothing changes.
 
 
 ----------------------------------------------------------------

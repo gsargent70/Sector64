@@ -15,6 +15,22 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-26: update checker (unreleased)
+
+- [ ] On Windows (a real one, not Wine), unpack the first signed release
+      after this one ships, wait for the next, and use Help > Check for
+      Updates > Download and Install, then Restart Now: the new version
+      should start, and the folder should have no `.sector64-update-*`
+      folders left a start later.
+- [ ] The same on a Mac, once with Sector64.app in its unpacked folder
+      and once moved to Applications. macOS may ask again whether to open
+      it.
+- [ ] Turn on "Once a day" and start Sector64 on two days: it checks on
+      the second, and stays quiet when there's nothing new.
+- [ ] Read the first-run question and the Check for Updates window as a
+      new user: is it clear what's sent, and why a copy can't update
+      itself when it can't?
+
 ### APP-27: signed releases (#121, unreleased)
 
 - [ ] After the first signed release, download one package and its

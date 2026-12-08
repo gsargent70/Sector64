@@ -25,6 +25,8 @@ mod sector;
 #[cfg(test)]
 mod tests;
 mod tools;
+mod update;
+mod update_ui;
 mod vice;
 mod widgets;
 
@@ -35,6 +37,7 @@ use hexedit::*;
 use listing::*;
 use preview::*;
 use tools::*;
+use update_ui::*;
 use vice::*;
 use widgets::*;
 
@@ -277,6 +280,8 @@ struct App {
     toasts: Vec<Toast>,
     /// Recently opened or saved files, newest first (File ▸ Open Recent).
     recent: Vec<String>,
+    /// The update checker (APP-26).
+    updates: Updates,
     /// A pending confirmation (unsaved changes before open/quit).
     confirm: Option<Confirm>,
     /// Whether the Disk Map window is open.
@@ -368,6 +373,8 @@ struct Loading {
 /// closures free of `&mut self` conflicts).
 enum Act {
     OpenDialog,
+    /// Help > Check for Updates…: open the window and check now.
+    CheckForUpdates,
     Select(usize),
     /// Ctrl-click: toggle this row in the multi-select set.
     ToggleMark(usize),
@@ -663,6 +670,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "dual_pane", &self.dual);
         eframe::set_value(storage, "recent_files", &self.recent);
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
+        self.save_updates(storage);
         let b = &self.basic;
         let dialect = BASIC_DIALECTS
             .iter()
@@ -678,6 +686,12 @@ impl eframe::App for App {
     /// Remove the temporary folders of emulators that have already closed;
     /// a running VICE keeps its disk.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Restart Now after an update: start the new copy as this one goes.
+        if let Some(program) = self.updates.restart.take() {
+            if let Err(e) = update::launch(&program) {
+                eprintln!("couldn't start {}: {e}", program.display());
+            }
+        }
         for (child, dir) in &mut self.vice_runs {
             if !matches!(child.try_wait(), Ok(None)) {
                 let _ = std::fs::remove_dir_all(&*dir);

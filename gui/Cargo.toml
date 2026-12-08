@@ -22,6 +22,17 @@ rfd = "0.15"
 # font (VIEW-17), drawn and saved as a PNG.
 ab_glyph = "0.2"
 png = "0.18"
+# The update checker (APP-26), here and never in the core: HTTPS to GitHub
+# and itch.io (rustls with its own root certificates, so no system TLS
+# library), their JSON answers, and checking a download's minisign
+# signature (APP-27) against the key built into the app.
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+serde_json = "1"
+minisign-verify = "0.2"
+
+[dev-dependencies]
+# Signs the fake releases the update checker's tests download.
+minisign = "0.7"
 
 # Linux: the same winit eframe already uses (no new crates), named directly
 # only to select the X11 back-end when SECTOR64_X11 is set. winit 0.30 has

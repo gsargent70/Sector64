@@ -41,6 +41,7 @@ impl App {
                 app.recent.truncate(RECENT_MAX);
             }
         }
+        app.init_updates(storage);
         if let Some(p) = initial.first() {
             app.open(Path::new(p));
         }
@@ -669,6 +670,10 @@ impl App {
             Act::SaveArchiveAs => self.save_archive(),
             Act::ConvertTo(to) => self.convert_to(to),
             Act::RunVice => self.run_vice(),
+            Act::CheckForUpdates => {
+                self.updates.show = true;
+                self.start_update_check(false);
+            }
         }
     }
 

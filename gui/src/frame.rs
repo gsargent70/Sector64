@@ -12,6 +12,9 @@ impl App {
         if self.poll_loading() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
         }
+        if self.poll_updates() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
         if self.icons.is_none() {
             self.icons = Some(Icons::load(ctx));
         }
@@ -757,6 +760,10 @@ impl App {
                             show_help = true;
                         }
                     }
+                    ui.separator();
+                    if menu_entry(ui, true, entry(&ic.blank, "Check for Updates…", ""), "", "") {
+                        acts.push(Act::CheckForUpdates);
+                    }
                 });
                 let menus_w = help.response.rect.max.x - menus_x;
                 ui.ctx().data_mut(|d| d.insert_temp(menus_id, menus_w));
@@ -1266,6 +1273,8 @@ impl App {
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             if show_help {
                 show_help = false;
+            } else if self.updates.show {
+                self.updates.show = false;
             } else if show_hex {
                 show_hex = false;
             } else if show_sector {
@@ -1702,6 +1711,14 @@ impl App {
             });
         }
 
+        // The update checker: the first-run question and its window.
+        // Restart Now closes the window as Quit does, unsaved changes asked
+        // about first; the new copy starts in `on_exit`.
+        self.update_question_ui(ctx);
+        if self.update_window_ui(ctx) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+
         // Unsaved-changes confirmation (before opening another file or quitting).
         if self.confirm.is_some() {
             let mut action: Option<u8> = None; // 0 discard, 1 cancel, 2 save
@@ -1753,7 +1770,13 @@ impl App {
                     }
                     None => {}
                 },
-                Some(1) => self.confirm = None,
+                Some(1) => {
+                    // Cancelling the quit also cancels a Restart Now.
+                    if matches!(self.confirm, Some(Confirm::Quit)) {
+                        self.updates.restart = None;
+                    }
+                    self.confirm = None;
+                }
                 Some(2) => {
                     if self.pane.is_dirty() {
                         self.save_pane();
