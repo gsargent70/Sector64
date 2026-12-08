@@ -15,7 +15,7 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
-### APP-29, APP-30: plain open errors, empty disks (2026-12 review, unreleased)
+### APP-29, APP-30: plain open errors, empty disks (#128, unreleased)
 
 Checked from here in screenshots: a cut-short D64, a missing file and a
 `.xyz` file each show the reason in the middle of an empty window; a
