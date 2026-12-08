@@ -143,3 +143,62 @@ fn settings_opens_with_ctrl_comma_and_resets_the_look() {
     assert!(!app.dual);
     assert_eq!(app.out_dir, "/tmp/keep");
 }
+
+/// The saved text size wins over the zoom egui keeps in its own memory;
+/// without one (settings from before APP-33), egui's zoom is kept.
+#[test]
+fn the_saved_text_size_wins_over_eguis_own_zoom() {
+    let ctx = egui::Context::default();
+    ctx.set_zoom_factor(1.1); // as egui's memory restores it
+    let mut store = MemStorage::default();
+    eframe::Storage::set_string(&mut store, "text_size", "1.0".into());
+    let mut app = App::new(&[], Some(&store));
+    let _ = frames(&mut app, &ctx);
+    assert!(
+        (ctx.zoom_factor() - 1.0).abs() < 0.001,
+        "{}",
+        ctx.zoom_factor()
+    );
+    assert_eq!(app.text_size.size, 1.0);
+
+    let ctx = egui::Context::default();
+    ctx.set_zoom_factor(1.3);
+    let mut app = App::new(&[], Some(&MemStorage::default()));
+    let _ = frames(&mut app, &ctx);
+    assert!((app.text_size.size - 1.3).abs() < 0.001, "kept egui's");
+}
+
+/// Settings stays on the screen in a small window at a large text size
+/// (600×400 points is a 900×600 window at 150%): its folder rows pushed it
+/// past both edges.
+#[test]
+fn settings_fits_a_small_window_at_a_large_text_size() {
+    for (w, h) in [(600.0, 400.0), (450.0, 300.0), (1280.0, 800.0)] {
+        let ctx = egui::Context::default();
+        load_c64_font(&ctx);
+        apply_c64_theme(&ctx);
+        let mut app = App {
+            out_dir: "/home/someone/a/long/output/folder/name".into(),
+            ..Default::default()
+        };
+        app.windows.set(Win::Settings, true);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h));
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| app.frame_ui(ctx));
+        }
+        let rect = ctx
+            .memory(|m| m.area_rect(egui::Id::new("SETTINGS")))
+            .expect("the Settings window");
+        assert!(
+            rect.min.x >= -0.5
+                && rect.max.x <= w + 0.5
+                && rect.min.y >= -0.5
+                && rect.max.y <= h + 0.5,
+            "{w}×{h}: the window is at {rect:?}"
+        );
+    }
+}

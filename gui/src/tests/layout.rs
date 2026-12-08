@@ -668,3 +668,75 @@ fn the_toolbar_buttons_work_and_it_can_be_hidden() {
         "the toolbar's Open icon is gone"
     );
 }
+
+/// Picking an entry from a File submenu (New ▸, Open Recent ▸) closes the
+/// whole File menu, as picking one of its own entries does; it stayed
+/// open over the window.
+#[test]
+fn picking_from_a_submenu_closes_the_file_menu() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = App::default();
+    click_text(&ctx, &mut app, "File");
+    click_text(&ctx, &mut app, "New ▸");
+    click_text(&ctx, &mut app, "Empty Archive");
+    let out = ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1000.0, 700.0),
+            )),
+            ..Default::default()
+        },
+        |ctx| app.frame_ui(ctx),
+    );
+    let texts: Vec<String> = drawn_texts(&out).into_iter().map(|(t, _)| t).collect();
+    assert!(
+        texts.iter().any(|t| t.contains("New archive")),
+        "the pick didn't happen: {texts:?}"
+    );
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t == "Open Recent ▸" || t == "Export Directory ▸"),
+        "the File menu is still open"
+    );
+}
+
+/// Ctrl+Q asks the window to close (on Linux and Windows), and the frame
+/// comes back: sending the command from inside `ctx.input` deadlocked
+/// the window, so it froze instead of quitting.
+#[test]
+fn ctrl_q_closes_the_window_without_freezing_it() {
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let ctx = egui::Context::default();
+        let mut app = App::default();
+        let _ = frames(&mut app, &ctx);
+        let input = egui::RawInput {
+            modifiers: egui::Modifiers::COMMAND,
+            events: vec![egui::Event::Key {
+                key: egui::Key::Q,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::COMMAND,
+            }],
+            ..Default::default()
+        };
+        let out = ctx.run(input, |ctx| app.frame_ui(ctx));
+        let close = out
+            .viewport_output
+            .values()
+            .any(|v| v.commands.contains(&egui::ViewportCommand::Close));
+        let _ = tx.send(close);
+    });
+    let close = rx
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the frame froze on Ctrl+Q");
+    assert!(close, "Ctrl+Q didn't ask the window to close");
+}

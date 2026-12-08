@@ -180,6 +180,9 @@ impl App {
                 let menus_x = ui.cursor().min.x;
 
                 ui.menu_button("File", |ui| {
+                    // A submenu's close_menu only closes the submenu; the
+                    // File menu closes itself after a pick in one.
+                    let before = (acts.len(), self.show_new_disk);
                     ui.set_min_width(180.0);
                     // Grow the menu to fit rather than wrap an item's name.
                     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
@@ -393,6 +396,9 @@ impl App {
                         if menu_entry(ui, true, entry(&ic.blank, "Quit", "Ctrl+Q"), "", "") {
                             quit = true;
                         }
+                    }
+                    if (acts.len(), self.show_new_disk) != before {
+                        ui.close_menu();
                     }
                 });
 
@@ -1196,6 +1202,7 @@ impl App {
         // field has focus; Ctrl combos always apply.
         // Single keys wait while the Name Characters dialog has the
         // keyboard, or while a file is opening.
+        let mut quit_key = false;
         let typing =
             ctx.wants_keyboard_input() || self.name_edit.is_some() || self.loading.is_some();
         let n = self.pane.nodes.len();
@@ -1275,9 +1282,11 @@ impl App {
             if i.modifiers.command && i.key_pressed(egui::Key::P) {
                 self.toggle_preview();
             }
-            // A Mac's application menu handles Cmd+Q itself.
+            // A Mac's application menu handles Cmd+Q itself. The window
+            // closes after this closure: `ctx.input` holds the context's
+            // lock, and sending a command from inside it never returns.
             if !cfg!(target_os = "macos") && i.modifiers.command && i.key_pressed(egui::Key::Q) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                quit_key = true;
             }
             if i.key_pressed(egui::Key::F1) {
                 if self.windows.is_open(Win::Help) && self.help_page == HelpPage::Manual {
@@ -1347,6 +1356,9 @@ impl App {
                 }
             }
         });
+        if quit_key {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
 
         // A file opening in the background: after a moment (so quick opens
         // don't flash), cover the window with its progress and a Cancel, so
