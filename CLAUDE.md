@@ -81,12 +81,20 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     symbol: keyctl` on stderr though it works; the console hides it.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
     bus, so Cancel and quitting send that first.
+  - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a
+    directory or command step fails on a drive status of 20 and up
+    (not 73), read from the end of its output. A 1541 that has just
+    failed to read a blank floppy answers `N0:` with `00, ok` but
+    leaves track 18 unwritten (then `74,drive not ready`); `UJ` first
+    fixes it.
   Tests run fake tools (shell scripts printing d64copy's real output
   format) from a chosen folder; they're Unix-only. The user's hardware:
   a ZoomFloppy and a JiffyDOS 1541 as drive 8, no parallel cable.
   Detect, Status, Directory and reads are safe to run on it; **never
   write to the drive or send a DOS command that changes the disk
-  without the user's OK for that disk.** OpenCBM is installed from a
+  without the user's OK for that disk** (they gave it for a scratch
+  floppy on 2026-12-07; check the directory first, since floppies
+  change). OpenCBM is installed from a
   locally fixed AUR package (the AUR one doesn't build with GCC 16).
 - The user manual is `gui/MANUAL.md`, embedded with `include_str!` and shown
   by the Help menu. Update it with GUI changes.

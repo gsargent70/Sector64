@@ -16,6 +16,15 @@ pub(crate) struct Shared {
     pub(crate) progress: Option<f32>,
 }
 
+/// How a job that worked ended.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Ended {
+    /// The drive's last status, when the job read it.
+    pub(crate) drive: Option<String>,
+    /// The disk image read in, to open.
+    pub(crate) open: Option<PathBuf>,
+}
+
 /// What to do once a job has worked.
 pub(crate) enum After {
     Nothing,
@@ -47,7 +56,8 @@ pub(crate) struct Job {
     pub(crate) title: String,
     shared: Arc<Mutex<Shared>>,
     cancel: Arc<AtomicBool>,
-    done: Receiver<Result<(), String>>,
+    /// How it ended: Ok with the drive's last status, if it gave one.
+    done: Receiver<Result<Option<String>, String>>,
     after: After,
     /// Its temporary folder, removed when it ends.
     temp: Option<PathBuf>,
@@ -164,11 +174,16 @@ impl DriveState {
         let (tx, rx) = std::sync::mpsc::channel();
         let (sh, c) = (shared.clone(), cancel.clone());
         std::thread::spawn(move || {
-            let mut result = Ok(());
+            // Ok with the drive's last status, when a step printed one.
+            let mut result = Ok(None);
             for (step, exe) in steps.iter().zip(&programs) {
-                result = run_step(step, exe, &cwd, tracks, &sh, &c, ctx.as_ref());
-                if result.is_err() {
-                    break;
+                match run_step(step, exe, &cwd, tracks, &sh, &c, ctx.as_ref()) {
+                    Ok(None) => {}
+                    Ok(Some(status)) => result = Ok(Some(status)),
+                    Err(e) => {
+                        result = Err(e);
+                        break;
+                    }
                 }
             }
             let _ = tx.send(result);
@@ -187,9 +202,10 @@ impl DriveState {
         Ok(())
     }
 
-    /// Whether the running job has ended: its title and how it went, and
-    /// what to open (a disk read in). Cleans up after it.
-    pub(crate) fn poll(&mut self) -> Option<(String, Result<Option<PathBuf>, String>)> {
+    /// Whether the running job has ended: its title and how it went (the
+    /// drive's last status, if it gave one, and a disk read in to open).
+    /// Cleans up after it.
+    pub(crate) fn poll(&mut self) -> Option<(String, Result<Ended, String>)> {
         let job = self.job.as_ref()?;
         let result = match job.done.try_recv() {
             Ok(r) => r,
@@ -197,14 +213,19 @@ impl DriveState {
             Err(TryRecvError::Disconnected) => Err("the job stopped unexpectedly".into()),
         };
         let job = self.job.take()?;
-        let result = result.and_then(|()| match &job.after {
-            After::Nothing => Ok(None),
-            After::Open { read, to } => match std::fs::metadata(read) {
-                Ok(m) if m.len() > 0 => std::fs::copy(read, to)
-                    .map(|_| Some(to.clone()))
-                    .map_err(|e| format!("can't save {}: {e}", to.display())),
-                _ => Err("no disk image was made".into()),
-            },
+        let result = result.and_then(|drive| {
+            let open = match &job.after {
+                After::Nothing => None,
+                After::Open { read, to } => match std::fs::metadata(read) {
+                    Ok(m) if m.len() > 0 => Some(
+                        std::fs::copy(read, to)
+                            .map(|_| to.clone())
+                            .map_err(|e| format!("can't save {}: {e}", to.display()))?,
+                    ),
+                    _ => return Err("no disk image was made".into()),
+                },
+            };
+            Ok(Ended { drive, open })
         });
         if let Some(t) = &job.temp {
             let _ = std::fs::remove_dir_all(t);
@@ -228,7 +249,7 @@ fn run_step(
     shared: &Arc<Mutex<Shared>>,
     cancel: &AtomicBool,
     ctx: Option<&egui::Context>,
-) -> Result<(), String> {
+) -> Result<Option<String>, String> {
     shared
         .lock()
         .unwrap()
@@ -325,9 +346,15 @@ fn run_step(
             None => format!("{} was stopped", step.program),
         });
     }
-    match drive::failure(step.program, &all) {
-        Some(why) => Err(why),
-        None => Ok(()),
+    if let Some(why) = drive::failure(step.program, &all) {
+        return Err(why);
+    }
+    let status = drive::drive_status(&all);
+    match status {
+        Some((code, line)) if step.drive_error_fails && drive::is_drive_error(code) => {
+            Err(format!("the drive says {line}"))
+        }
+        _ => Ok(status.map(|(_, line)| line)),
     }
 }
 
@@ -499,9 +526,12 @@ impl App {
             return;
         };
         match result {
-            Ok(None) => self.status = format!("{title}: done"),
-            Ok(Some(path)) => {
-                self.status = format!("{title}: done");
+            Ok(Ended { drive, open }) => {
+                self.status = match drive {
+                    Some(answer) => format!("{title}: {answer}"),
+                    None => format!("{title}: done"),
+                };
+                let Some(path) = open else { return };
                 if self.pane.is_dirty() {
                     self.confirm = Some(Confirm::OpenFile(path));
                 } else {

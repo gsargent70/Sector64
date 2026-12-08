@@ -146,13 +146,46 @@ pub(crate) fn write_format(
 pub(crate) struct Step {
     pub(crate) program: &'static str,
     pub(crate) args: Vec<String>,
+    /// The step fails when the drive's status at the end of its output is
+    /// an error (a directory that can't be read, a command the drive
+    /// refused). The Status button only shows it.
+    pub(crate) drive_error_fails: bool,
 }
 
 fn step(program: &'static str, args: &[&str]) -> Step {
     Step {
         program,
         args: args.iter().map(|s| s.to_string()).collect(),
+        drive_error_fails: false,
     }
+}
+
+fn checked(mut s: Step) -> Step {
+    s.drive_error_fails = true;
+    s
+}
+
+/// The last drive status in some output (`00, ok,00,00`,
+/// `74,drive not ready,00,00`): its code and the line as the drive gave it.
+pub(crate) fn drive_status(output: &str) -> Option<(u8, String)> {
+    output.lines().rev().find_map(|l| {
+        let l = l.trim();
+        let parts: Vec<&str> = l.split(',').collect();
+        let two_digits =
+            |s: &str| s.trim().len() == 2 && s.trim().bytes().all(|b| b.is_ascii_digit());
+        if parts.len() == 4 && two_digits(parts[0]) && two_digits(parts[2]) && two_digits(parts[3])
+        {
+            Some((parts[0].trim().parse().ok()?, l.to_string()))
+        } else {
+            None
+        }
+    })
+}
+
+/// Whether a drive status code is an error: 20 and up, except 73, the
+/// drive's name and DOS version it gives after a reset.
+pub(crate) fn is_drive_error(code: u8) -> bool {
+    code >= 20 && code != 73
 }
 
 /// The steps that write `image` (a file of `format`) to drive `unit`.
@@ -193,7 +226,7 @@ pub(crate) fn status_steps(unit: u8) -> Vec<Step> {
     vec![step(CBMCTRL, &["status", &unit.to_string()])]
 }
 pub(crate) fn dir_steps(unit: u8) -> Vec<Step> {
-    vec![step(CBMCTRL, &["dir", &unit.to_string()])]
+    vec![checked(step(CBMCTRL, &["dir", &unit.to_string()]))]
 }
 pub(crate) fn reset_steps() -> Vec<Step> {
     vec![step(CBMCTRL, &["reset"])]
@@ -209,7 +242,7 @@ pub(crate) fn command_steps(unit: u8, command: &str) -> Vec<Step> {
             CBMCTRL,
             &["command", "--", &u, &command.trim().to_ascii_uppercase()],
         ),
-        step(CBMCTRL, &["status", &u]),
+        checked(step(CBMCTRL, &["status", &u])),
     ]
 }
 
@@ -558,6 +591,29 @@ mod tests {
         assert!(failure(NIBREAD, no_cable).unwrap().contains("XP1541"));
         assert_eq!(failure(NIBREAD, "17.0: (1:3 ...\n"), None);
         assert_eq!(failure(CBMCTRL, " 8: 1541\n"), None);
+    }
+
+    #[test]
+    fn the_drives_last_status_is_found_and_errors_told_apart() {
+        // As the JiffyDOS 1541 gave them.
+        let dir = "0 .\"test            \" 01 2a\n664 blocks free.             \n00, ok,00,00\n";
+        assert_eq!(drive_status(dir), Some((0, "00, ok,00,00".into())));
+        assert_eq!(
+            drive_status("74,drive not ready,00,00\n"),
+            Some((74, "74,drive not ready,00,00".into()))
+        );
+        assert_eq!(
+            drive_status("21,read error,18,00"),
+            Some((21, "21,read error,18,00".into()))
+        );
+        assert_eq!(drive_status(" 8: JiffyDOS 1541\n"), None);
+        assert_eq!(drive_status("2    \"   directory   \"  seq\n"), None);
+        assert!(is_drive_error(74) && is_drive_error(21) && is_drive_error(31));
+        assert!(!is_drive_error(0) && !is_drive_error(1) && !is_drive_error(73));
+        assert!(dir_steps(8)[0].drive_error_fails);
+        assert!(!status_steps(8)[0].drive_error_fails);
+        let c = command_steps(8, "i0");
+        assert!(!c[0].drive_error_fails && c[1].drive_error_fails);
     }
 
     #[test]

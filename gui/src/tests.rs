@@ -4233,3 +4233,50 @@ fn the_real_drive_window_opens_from_tools_and_closes_with_esc() {
     let _ = ctx.run(input, |ctx| app.frame_ui(ctx));
     assert!(!app.drive.show);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_drive_error_fails_directory_and_commands_but_status_just_shows_it() {
+    // Replies as the real drive gave them; `cbmctrl` exits with 0.
+    let (tools, temp) = fake_drive_tools(
+        "drive-dos",
+        &[(
+            "cbmctrl",
+            "case \"$1\" in\n\
+             dir) echo '74,drive not ready,00,00' ;;\n\
+             command) ;;\n\
+             status) cat \"$(dirname \"$0\")/status\" ;;\n\
+             esac",
+        )],
+    );
+    let run = |app: &mut App, title: &str, steps: Vec<drive::Step>| {
+        app.drive_run(title.into(), steps, None);
+        finish_drive_job(app);
+    };
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    std::fs::write(tools.join("status"), "21,read error,18,00\n").unwrap();
+    run(&mut app, "Status of drive 8", drive::status_steps(8));
+    assert_eq!(app.status, "Status of drive 8: 21,read error,18,00");
+    run(&mut app, "Directory of drive 8", drive::dir_steps(8));
+    assert_eq!(
+        app.status,
+        "Directory of drive 8: failed: the drive says 74,drive not ready,00,00"
+    );
+    std::fs::write(tools.join("status"), "31,syntax error,00,00\n").unwrap();
+    run(&mut app, "Sending X", drive::command_steps(8, "x"));
+    assert_eq!(
+        app.status,
+        "Sending X: failed: the drive says 31,syntax error,00,00"
+    );
+    std::fs::write(tools.join("status"), "00, ok,00,00\n").unwrap();
+    run(
+        &mut app,
+        "Sending N0:TEST,01",
+        drive::command_steps(8, "n0:test,01"),
+    );
+    assert_eq!(app.status, "Sending N0:TEST,01: 00, ok,00,00");
+    let log = app.drive.console.lock().unwrap().console.text();
+    assert!(log.ends_with("00, ok,00,00\nDone."), "{log}");
+}

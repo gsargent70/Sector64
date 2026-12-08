@@ -1311,6 +1311,15 @@ as it runs.
                  that can change the disk (anything but I, UI, UJ
                  and M-R) ask before they're sent.
 
+The status line shows the drive's answer ("00, ok,00,00"). A
+Directory or DOS command that gets an error back (20 and up, such
+as "74,drive not ready") counts as failed.
+
+A brand-new, never-formatted floppy: send UJ (resets the drive)
+before N0:NAME,ID. A drive that has just failed to read a blank
+floppy can answer the format with "00, ok" without writing the
+directory, and then says "74,drive not ready".
+
 WRITE TO DRIVE
 
   Write to Drive writes the open disk over the whole floppy in the
