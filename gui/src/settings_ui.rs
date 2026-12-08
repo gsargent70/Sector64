@@ -320,8 +320,7 @@ impl App {
                     // The preview and Dual Panes take turns, as in View.
                     let mut on = self.show_preview;
                     if ui.checkbox(&mut on, "Show the preview pane").changed() {
-                        self.show_preview = on;
-                        self.dual &= !on;
+                        self.toggle_preview();
                     }
                     egui::ComboBox::from_id_salt("settings_preview_mode")
                         .selected_text(self.preview_mode.name())
@@ -335,8 +334,7 @@ impl App {
                 ui.label("Panes");
                 let mut on = self.dual;
                 if ui.checkbox(&mut on, "Two disks side by side").changed() {
-                    self.dual = on;
-                    self.show_preview &= !on;
+                    self.toggle_dual();
                 }
                 ui.end_row();
                 ui.label("Toolbar");
