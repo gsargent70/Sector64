@@ -199,7 +199,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `MINISIGN_PASSWORD`; the user made it and keeps the only other copy.
   Never change `minisign.pub` without the user: the update checker (APP-26)
   has it built in, and a new key means older versions refuse updates. PR
-  builds try the script with a throwaway key.
+  builds try the script with a throwaway key (job `sign-check`). Both run
+  on `ubuntu-24.04`: 22.04 has no `minisign` package.
 - To cut a release:
   1. In a PR, bump `version` in **both** `Cargo.toml` and `gui/Cargo.toml`.
   2. After merging, tag the merge commit `vX.Y.Z` and push the tag.
