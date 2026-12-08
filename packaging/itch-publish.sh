@@ -76,6 +76,17 @@ if grep -qF "$mac" "$work/SHA256SUMS"; then
     fetch "$mac"
 fi
 (cd "$work" && sha256sum -c SHA256SUMS)
+# Releases from 1.0.21 on are signed (APP-27): check SHA256SUMS's signature
+# against the key in the repo, so the sums above are the ones we published.
+if curl -fsSL -o "$work/SHA256SUMS.minisig" "$url/SHA256SUMS.minisig" 2>/dev/null; then
+    if ! command -v minisign >/dev/null 2>&1; then
+        echo "error: the release is signed but minisign isn't installed to check it" >&2
+        exit 1
+    fi
+    minisign -V -q -p packaging/minisign.pub -m "$work/SHA256SUMS"
+    rm "$work/SHA256SUMS.minisig"
+    echo "SHA256SUMS: signature OK"
+fi
 
 # unpack_zip <zip> <channel>: a zip holds a single top-level folder; push its
 # contents.

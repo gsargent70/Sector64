@@ -191,15 +191,26 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   22.04 (glibc 2.35), Windows with MinGW and macOS, and attaches them plus
   `SHA256SUMS` to the release (creating it with generated notes). PRs that
   touch packaging or build files run the build without publishing.
+- **Signed releases (APP-27):** the publish job runs
+  `packaging/sign-release.sh`, which gives every package and `SHA256SUMS` a
+  minisign `.minisig` with the trusted comment `sector64 <tag> <file>`, then
+  checks each against `packaging/minisign.pub`. The key lives in the
+  repository secrets `MINISIGN_SECRET_KEY` (the key file's text) and
+  `MINISIGN_PASSWORD`; the user made it and keeps the only other copy.
+  Never change `minisign.pub` without the user: the update checker (APP-26)
+  has it built in, and a new key means older versions refuse updates. PR
+  builds try the script with a throwaway key.
 - To cut a release:
   1. In a PR, bump `version` in **both** `Cargo.toml` and `gui/Cargo.toml`.
   2. After merging, tag the merge commit `vX.Y.Z` and push the tag.
   3. Once the workflow finishes, replace the generated notes with
      hand-written ones (`gh release edit --notes-file`).
-  4. Download the assets and check them against `SHA256SUMS`.
+  4. Download the assets and check them against `SHA256SUMS`, and
+     `SHA256SUMS` against its signature
+     (`minisign -V -p packaging/minisign.pub -m SHA256SUMS`).
   5. Publish to itch.io: `sh packaging/itch-publish.sh` (page
      `gsargent/sector64`, channels `linux`/`windows`/`mac`). It downloads the
-     release, checks `SHA256SUMS`, adds an `.itch.toml` so the itch app
+     release, checks `SHA256SUMS` and its signature, adds an `.itch.toml` so the itch app
      launches the GUI, and pushes with butler (`--if-changed`). It needs
      butler on `PATH` or in `$BUTLER`, logged in (`butler login`, run by the
      user). Try `--dry-run` first.

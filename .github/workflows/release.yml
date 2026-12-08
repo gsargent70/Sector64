@@ -46,6 +46,14 @@ jobs:
         run: cargo test --release -p sector64 -p sector64-gui
       - name: Build package
         run: sh packaging/build-linux.sh
+      # The signing script, tried on every build with a throwaway key (a
+      # tagged release signs with the real one in the publish job).
+      - name: Try the signing script
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: |
+          sudo apt-get install -y minisign
+          minisign -G -W -p "$RUNNER_TEMP/try.pub" -s "$RUNNER_TEMP/try.key"
+          sh packaging/sign-release.sh dist v0.0.0 "$RUNNER_TEMP/try.key" "$RUNNER_TEMP/try.pub"
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -119,6 +127,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # For the signing script and the public key it checks against.
+      - uses: actions/checkout@v4
+        with:
+          path: src
       - uses: actions/download-artifact@v4
         with:
           # Not the macOS screenshots.
@@ -128,6 +140,22 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum * | tee SHA256SUMS
+      # APP-27: a minisign signature for every package and SHA256SUMS. The
+      # key is the repository secret MINISIGN_SECRET_KEY (the key file's
+      # text) with its password in MINISIGN_PASSWORD; the script checks each
+      # signature against src/packaging/minisign.pub before anything is
+      # uploaded.
+      - name: Sign
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          test -n "$MINISIGN_SECRET_KEY" || { echo "the MINISIGN_SECRET_KEY secret isn't set"; exit 1; }
+          sudo apt-get update && sudo apt-get install -y minisign
+          key="$RUNNER_TEMP/sector64.key"
+          (umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" >"$key")
+          sh src/packaging/sign-release.sh dist "$GITHUB_REF_NAME" "$key"
+          rm -f "$key"
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}

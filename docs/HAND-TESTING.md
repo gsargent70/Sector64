@@ -15,6 +15,13 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-27: signed releases (unreleased)
+
+- [ ] After the first signed release, download one package and its
+      `.minisig` on another machine (or Windows/macOS with minisign
+      installed) and check it as the README says: it should verify, with
+      the comment naming that version and file.
+
 ### VIEW-12: text-screen dumps in the PIC preview (#118, v1.0.20)
 
 - [ ] Preview a few PETSCII art files from your collection that are

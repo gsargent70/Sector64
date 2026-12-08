@@ -385,6 +385,26 @@ archive as…** a `.t64/.lnx/.lbr/.p00`.
   signed, so macOS blocks it until you allow it; `README-MACOS.txt` inside
   says how.
 
+**Checking a download.** From v1.0.21 on, every package and `SHA256SUMS`
+has a [minisign](https://jedisct1.github.io/minisign/) signature beside it
+(`<file>.minisig`). With minisign installed, and the public key below saved
+as `minisign.pub` (it's also `packaging/minisign.pub` in this repo):
+
+```sh
+minisign -V -p minisign.pub -m sector64-<ver>-x86_64-linux.tar.gz
+```
+
+It should say `Signature and comment signature verified`, with the trusted
+comment `sector64 v<ver> <file name>`. The public key:
+
+```
+PUBLIC-KEY-PENDING
+```
+
+This only proves a download is the one the release published. It isn't
+Apple or Microsoft code signing, so macOS and Windows still warn about an
+unknown developer the first time.
+
 They're built by the `release` GitHub Actions workflow when a `v*` tag is
 pushed. To build them yourself, run `sh packaging/build-linux.sh`,
 `sh packaging/build-windows.sh` to cross-compile from Linux with MinGW-w64, or
