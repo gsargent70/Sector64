@@ -212,6 +212,7 @@ Checking and inspecting a disk's structure.
 | APP-32 | The first-run "check for updates?" question waits for the start screen instead of popping up over the first file opened | S | Done (unreleased, #129) | from the 2026-12 review |
 | APP-33 | Edit > Settings… (Ctrl+,): Folders (Output with Open, VICE, OpenCBM), Updates (schedule, Check Now), Appearance (text size, kept; the preview pane and its mode, kept; panes), Reset Appearance that leaves folders and schedules alone | M | Done (unreleased, #130) | from the 2026-12 review: settings were spread over the Output row, View menu, Help and Real Drive, and text size couldn't be kept |
 | APP-34 | A small icon toolbar under the menus: Open, Save, New Disk, Extract, Preview, Dual Panes, in the C64 pixel-icon style, with names and shortcuts on hover; View > Toolbar (and Settings) hide it, kept, Reset Appearance brings it back | S | Done (unreleased, #131) | from the 2026-12 review: every action needed a menu or a shortcut |
+| APP-35 | Bug: Ctrl+Q froze the window instead of quitting (Linux and Windows, since #54): the shortcut sent Close from inside egui's input closure, which holds the context lock | S | Done (unreleased, #132) | found 2026-12-08 while automating hand checks |
 
 ---
 
