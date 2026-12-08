@@ -36,6 +36,14 @@ impl App {
             if let Some(dir) = eframe::get_value::<String>(s, "vice_dir") {
                 app.vice_dir = dir;
             }
+            if let Some(u) = eframe::get_value::<u8>(s, "drive_unit") {
+                if drive::UNITS.contains(&u) {
+                    app.drive.unit = u;
+                }
+            }
+            if let Some(dir) = eframe::get_value::<String>(s, "drive_dir") {
+                app.drive.dir = dir;
+            }
             if let Some(list) = eframe::get_value::<Vec<String>>(s, "recent_files") {
                 app.recent = list;
                 app.recent.truncate(RECENT_MAX);

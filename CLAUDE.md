@@ -45,8 +45,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
   `frame.rs` is `App::frame_ui` (one frame), and `listing`, `preview`,
-  `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `widgets`, `update`,
-  `update_ui` hold the rest.
+  `tools`, `basic_ui`, `dialogs`, `files`, `vice`, `drive`, `drive_ui`,
+  `widgets`, `update`, `update_ui` hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
   `tests.rs`. Esc goes through one chain in `frame.rs` (front window
   first); any listing change goes through `Pane::refresh`, which drops
@@ -64,6 +64,30 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   commit one). Tests pass `None` storage, so they never ask or check;
   `update::tests` has the fake server, a hand-made tar/gzip/zip writer
   and package helpers.
+- **Real drives (TOOL-03):** `gui/src/drive.rs` is the logic (finding
+  OpenCBM's and nibtools' programs, each job's command lines, the console
+  that redraws a line on `\r`, progress and failure from the output);
+  `drive_ui.rs` is the Real Drive window and the background jobs. It only
+  runs those GPL programs as separate processes: never copy or link
+  their code. Quirks it relies on:
+  - `d64copy` and `imgcopy` exit with 0 when the copy fails; only
+    `N blocks copied.` says it worked. nibtools exit with 0 on most
+    errors too. `cbmctrl`'s exit code is right (1 for a missing drive).
+  - `nibread` only writes NIB; a G64 read is `nibread` then `nibconv`.
+    It asks before overwriting a file (so each job gets a fresh temp
+    folder), and nibtools need an XP1541 parallel cable on a 1541
+    ("Failed port transfer test" without one).
+  - With systemd 262, every OpenCBM tool prints `libudev.so.1: undefined
+    symbol: keyctl` on stderr though it works; the console hides it.
+  - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
+    bus, so Cancel and quitting send that first.
+  Tests run fake tools (shell scripts printing d64copy's real output
+  format) from a chosen folder; they're Unix-only. The user's hardware:
+  a ZoomFloppy and a JiffyDOS 1541 as drive 8, no parallel cable.
+  Detect, Status, Directory and reads are safe to run on it; **never
+  write to the drive or send a DOS command that changes the disk
+  without the user's OK for that disk.** OpenCBM is installed from a
+  locally fixed AUR package (the AUR one doesn't build with GCC 16).
 - The user manual is `gui/MANUAL.md`, embedded with `include_str!` and shown
   by the Help menu. Update it with GUI changes.
 - **CLI output:** use `outln!` (from `src/bin/common/mod.rs`, pulled in with

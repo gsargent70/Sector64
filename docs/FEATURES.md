@@ -28,7 +28,8 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
-| _(empty: new ideas go here first)_ | | |
+| TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
+| TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
 
 ---
 
@@ -151,7 +152,7 @@ Checking and inspecting a disk's structure.
 |---|---|---|---|---|
 | TOOL-01 | Run in VICE: start the disk or selected program (x64sc / x128) | M | Done v1.0.8 | runs a temp copy |
 | TOOL-02 | Drag files out of the list to the file manager | M | Idea | blocked until winit supports dragging out |
-| TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M | Planned | a launcher only, as Run in VICE is for VICE: find the tools on PATH, save the disk to a temp image, run the tool, show its output and progress; never copy or link their code (OpenCBM and nibtools are GPL); confirm before writing, since it overwrites the real disk |
+| TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M | Done (unreleased, #124) | GUI Tools > Real Drive… (`gui/src/drive.rs` logic, `drive_ui.rs` window and jobs): a launcher only, as Run in VICE is for VICE; finds the tools on PATH, in a chosen folder or the usual places; writes a temp copy (unsaved edits included) with `d64copy` (D64, 40 tracks with `-e 40`; D71 `-2 --no-warp`), `imgcopy` (D81) or `nibwrite` (an open G64); reads with the same, G64 with `nibread` + `nibconv`, then saves and opens the image; Detect, Status, Directory, Reset Bus and DOS commands with `cbmctrl`; confirms writes and commands that can change the disk; output and progress live; Cancel sends Ctrl+C so the tools reset the bus; failures found in the output, since d64copy, imgcopy and nibtools exit with 0 when they fail; tested with fake tools, and read-only on a real JiffyDOS 1541 through a ZoomFloppy (the D64 read matches `c1541`); nibtools need an XP1541 parallel cable, which the test drive lacks, so G64 and D71/D81 are hand checks; never copies or links their code (OpenCBM and nibtools are GPL) |
 | TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M | Idea | needs the device to test on |
 | TOOL-05 | Run in VICE reuses a VICE that's already running (attach and autostart through its remote monitor) instead of starting a new one | S | Idea | follow-up to TOOL-01 |
 | TOOL-06 | Export for SD2IEC, Pi1541 and Kung Fu Flash: a folder of images with names those devices take, and optionally a file browser PRG | S | Idea | |
@@ -218,7 +219,7 @@ Checking and inspecting a disk's structure.
 7. **Larger features:** EDIT-09 (BASIC renumber and find/replace), DISK-07 (repair broken REL and GEOS files), CLI-10 (`s64sh` shell), EDIT-21 (unpack crunched programs in a 6502 emulator), FMT-28 (turbo tape loaders).
 8. **Platform, reach and polish:** APP-22 (text size, themes, remembered layout), APP-25 (tabs), APP-08 (window fits its content), APP-23 (browser build for the itch page), APP-24 (Flatpak and AppImage; AUR once the account exists), CLI-12 (the core on crates.io); for macOS APP-10 (open from Finder), APP-11 (signing, once there's an Apple Developer account), APP-12 (Mac GUI tests in CI); TOOL-02 when winit can drag out.
 
-Next, for the 2026-12-11 release (the user's call, 2026-12-07): TOOL-03 (OpenCBM; needs the ZoomFloppy and a real drive working). Still waiting on hardware: TOOL-04 (needs a 1541 Ultimate or Ultimate 64). FMT-24 in group 5 is ready for TOOL-03 when it comes back.
+Next, for the 2026-12-11 release (the user's call, 2026-12-07): TOOL-03 (OpenCBM), built in #124. Still waiting on hardware: TOOL-04 (needs a 1541 Ultimate or Ultimate 64). FMT-24 in group 5 is ready for TOOL-03 when it comes back.
 
 Releases: groups 1, 2 and 3 went out together as v1.0.20; APP-27 and APP-26 as v1.0.21. From now on a release goes out every Friday with whatever is merged (the user's choice, 2026-12-07); group 4 follows TOOL-03.
 

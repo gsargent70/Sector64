@@ -744,6 +744,16 @@ impl App {
                     ) {
                         acts.push(Act::RunVice);
                     }
+                    if menu_entry(
+                        ui,
+                        true,
+                        entry(&ic.blank, "Real Drive…", "").selected(self.drive.show),
+                        "write the open disk to a real 1541, 1571 or 1581, read a disk in, \
+                         or send the drive commands, through OpenCBM and a ZoomFloppy",
+                        "",
+                    ) {
+                        self.drive.show = !self.drive.show;
+                    }
                 });
 
                 ui.separator();
@@ -1275,6 +1285,9 @@ impl App {
                 show_help = false;
             } else if self.updates.show {
                 self.updates.show = false;
+            } else if self.drive.show {
+                self.drive.show = false;
+                self.drive.pending = None;
             } else if show_hex {
                 show_hex = false;
             } else if show_sector {
@@ -1714,6 +1727,8 @@ impl App {
         // The update checker: the first-run question and its window.
         // Restart Now closes the window as Quit does, unsaved changes asked
         // about first; the new copy starts in `on_exit`.
+        self.drive_poll();
+        self.drive_window_ui(ctx);
         self.update_question_ui(ctx);
         if self.update_window_ui(ctx) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);

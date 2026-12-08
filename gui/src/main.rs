@@ -14,6 +14,8 @@ mod actions;
 mod basic_ui;
 mod dialogs;
 mod dirpng;
+mod drive;
+mod drive_ui;
 mod files;
 mod frame;
 mod hexedit;
@@ -350,6 +352,8 @@ struct App {
     /// Emulators started by Run in VICE, with the temporary folder each runs
     /// from (removed at exit once that emulator has closed).
     vice_runs: Vec<(std::process::Child, PathBuf)>,
+    /// The Real Drive window and its jobs (TOOL-03).
+    drive: drive_ui::DriveState,
     /// A file being opened in the background.
     loading: Option<Loading>,
 }
@@ -670,6 +674,8 @@ impl eframe::App for App {
         eframe::set_value(storage, "dual_pane", &self.dual);
         eframe::set_value(storage, "recent_files", &self.recent);
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
+        eframe::set_value(storage, "drive_unit", &self.drive.unit);
+        eframe::set_value(storage, "drive_dir", &self.drive.dir);
         self.save_updates(storage);
         let b = &self.basic;
         let dialect = BASIC_DIALECTS
@@ -690,6 +696,15 @@ impl eframe::App for App {
         if let Some(program) = self.updates.restart.take() {
             if let Err(e) = update::launch(&program) {
                 eprintln!("couldn't start {}: {e}", program.display());
+            }
+        }
+        // A drive job is stopped as Cancel stops it, so the bus is reset.
+        if self.drive.busy() {
+            self.drive.cancel();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            while self.drive.busy() && std::time::Instant::now() < until {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                let _ = self.drive.poll();
             }
         }
         for (child, dir) in &mut self.vice_runs {

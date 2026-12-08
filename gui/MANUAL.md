@@ -39,11 +39,12 @@ This manual describes every feature of the graphical browser
  12. Copying between disks
  13. Two disks side by side
  14. Running in VICE
- 15. The BASIC editor
- 16. Status line and toast messages
- 17. Keyboard shortcuts
- 18. Settings that persist
- 19. Tips and troubleshooting
+ 15. Real drives
+ 16. The BASIC editor
+ 17. Status line and toast messages
+ 18. Keyboard shortcuts
+ 19. Settings that persist
+ 20. Tips and troubleshooting
 
 
 ----------------------------------------------------------------
@@ -176,7 +177,7 @@ the right and the listing makes room for it:
              in VICE.
     Help     this manual, its keyboard shortcuts on their own,
              About (the version you're running) and Check for
-             Updates (see 18).
+             Updates (see 19).
 - Header row: the disk/archive title and, for disks, blocks
   free. Shown as the first line of the listing.
 - Filter box: live name filter.
@@ -220,7 +221,7 @@ OPENING FILES BY DOUBLE-CLICKING
       leaves types you open with another program as they are;
       "Open with" offers Sector64 for those.
       unregister-file-types.cmd undoes it.
-    - Mac: not yet (see section 19).
+    - Mac: not yet (see section 20).
 
 Open Recent lists the last 10 files you opened or saved, newest
 first. Hover over a name to see its full path; when two files
@@ -237,7 +238,7 @@ disk of its files (see "A DISK FROM A FOLDER" in 8), or, onto an
 open disk, adds them.
 
 On Linux, drag-and-drop works only when Sector64 runs on X11; see
-"Drag-and-drop on Linux (Wayland)" in section 19.
+"Drag-and-drop on Linux (Wayland)" in section 20.
 
 Files open in the background. A big image or archive, or one on
 a slow or network drive, shows an OPENING window over the rest
@@ -488,7 +489,7 @@ file. Use the toggle in its header to switch views:
          draws the screen when printed on a C64: put it on a
          disk as a SEQ and print it, or open it in a PETSCII
          viewer. This needs the C64 Pro Mono font
-         (section 19).
+         (section 20).
 
   SID    A SID music file's header (PSID or RSID, versions 1
          to 4): the title, author and release; how many songs
@@ -570,7 +571,7 @@ C64 lists it after LOAD"$",8 and LIST: the header in reverse,
 each file's blocks, name and type, and the blocks free.
   - Picture (PNG)…: a picture of the C64 screen, light blue on
     blue in the C64 font, ending with READY., ready to share. It
-    needs the C64 Pro Mono font (see "The PETSCII font" in 19).
+    needs the C64 Pro Mono font (see "The PETSCII font" in 20).
   - PETSCII File…: the bytes the drive sends and the C64 prints,
     reverse-video codes included, for a PETSCII editor (or to
     put on a disk as a SEQ).
@@ -616,7 +617,7 @@ ADDING FILES
 
   With a disk open, either:
     - Drag host files onto the window (on Linux this needs X11;
-      see section 19), or
+      see section 20), or
     - File > Add Files ▸ > Add Files… and pick one or more
       files (Ctrl-click or Shift-click to pick several).
   Each file's name says what it becomes:
@@ -753,7 +754,7 @@ THE UNSAVED-CHANGES GUARD
 
   1. File > New ▸ > Empty Archive.
   2. Add files by dragging them in (on Linux this needs X11; see
-     section 19), or File > Add Files ▸.
+     section 20), or File > Add Files ▸.
   3. File > Save As… and choose a container format by
      the extension you type:
          .t64   tape image
@@ -1281,7 +1282,81 @@ names that differ only there may load the wrong one.
 
 
 ----------------------------------------------------------------
- 15. THE BASIC EDITOR
+ 15. REAL DRIVES
+----------------------------------------------------------------
+
+Choose Tools > Real Drive... to use a real 1541, 1571 or 1581:
+write the open disk to a floppy, read a floppy into a disk image,
+or send the drive its own commands. The drive connects to the
+computer through a ZoomFloppy or another XUM1541 adapter.
+
+Sector64 doesn't talk to the drive itself. It runs the free
+OpenCBM tools (cbmctrl, d64copy and imgcopy), and nibtools
+(nibread, nibwrite and nibconv) for G64 images, which you install
+separately. It looks for them on your PATH and in the usual
+places; if they're somewhere else, click Choose Folder... and
+pick the folder they're in. The window shows each tool's output
+as it runs.
+
+  Drive          the drive's number, 8 to 11.
+  Detect Drives  lists the drives on the bus (cbmctrl detect).
+  Status         reads the drive's status, such as "00, ok,00,00"
+                 or a read error.
+  Directory      lists the floppy in the drive.
+  Reset Bus      resets every drive on the bus.
+  DOS command    sends a command to the drive, as OPEN 15,8,15
+                 would on a C64, then shows the drive's status.
+                 Type it as you would on a C64 (I0, V0,
+                 N0:NAME,ID...); it's sent in capitals. Commands
+                 that can change the disk (anything but I, UI, UJ
+                 and M-R) ask before they're sent.
+
+WRITE TO DRIVE
+
+  Write to Drive writes the open disk over the whole floppy in the
+  drive, after asking: everything on that floppy is lost. It
+  writes a copy, so unsaved edits are included.
+
+    D64     with d64copy (a 40-track D64 writes all 40 tracks)
+    D71     with d64copy, both sides, on a 1571
+    D81     with imgcopy, on a 1581
+    G64     with nibwrite, track by track, for copy-protected
+            disks (needs a parallel cable; see below)
+
+  CMD native disks and 8050/8250 disks can't be written.
+
+READ FROM DRIVE
+
+  Pick what to make in the list, click Read from Drive, and choose
+  where to save the image. When the read has worked, Sector64 saves
+  the image there and opens it (asking first if the open disk has
+  unsaved changes).
+
+    D64            a 1541 disk, 35 tracks
+    D64, 40 tracks for disks formatted to 40 tracks
+    D71            a 1571 disk, both sides
+    D81            a 1581 disk
+    G64            nibread reads it track by track as the head
+                   sees it, copy protection included, and nibconv
+                   makes the G64
+
+  A disk with read errors is still read; the errors are kept in
+  the D64's error table, and Tools > Disk Health shows them.
+
+  Cancel stops the tool as Ctrl+C would, so it resets the drive.
+  A write that's cancelled leaves the floppy half written. A job
+  keeps running if you close the window; the status line says
+  when it's done.
+
+nibtools need a parallel cable: on a 1541, an XP1541 cable from
+the drive to the ZoomFloppy as well as the serial cable. Without
+one, nibread and nibwrite stop with "Failed port transfer test",
+and Sector64 says a parallel cable is needed. D64, D71 and D81
+need only the serial cable.
+
+
+----------------------------------------------------------------
+ 16. THE BASIC EDITOR
 ----------------------------------------------------------------
 
 Choose Tools > BASIC Editor... (or press Ctrl+B) to write a BASIC
@@ -1340,7 +1415,7 @@ Esc leaves the text, and a second Esc closes the window.
 
 
 ----------------------------------------------------------------
- 16. STATUS LINE AND TOAST MESSAGES
+ 17. STATUS LINE AND TOAST MESSAGES
 ----------------------------------------------------------------
 
 The status line at the bottom always shows the result of your
@@ -1356,10 +1431,10 @@ early. The most recent few are shown at once.
 
 
 ----------------------------------------------------------------
- 17. KEYBOARD SHORTCUTS
+ 18. KEYBOARD SHORTCUTS
 ----------------------------------------------------------------
 
-On a Mac, use Cmd for Ctrl (see "On a Mac" in section 19).
+On a Mac, use Cmd for Ctrl (see "On a Mac" in section 20).
 
     Ctrl+N      New disk image (opens the New Disk dialog)
     Ctrl+O      Open a file
@@ -1400,7 +1475,7 @@ field (the filter box or a rename).
 
 
 ----------------------------------------------------------------
- 18. SETTINGS THAT PERSIST
+ 19. SETTINGS THAT PERSIST
 ----------------------------------------------------------------
 
 Between runs Sector64 remembers:
@@ -1409,8 +1484,10 @@ Between runs Sector64 remembers:
     - the Output folder you last chose, and
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and
+    - the drive number and OpenCBM folder of the Real Drive
+      window (see 15), and
     - whether the window was split into two panes (see 13), and
-    - the program in the BASIC editor (see 15), and
+    - the program in the BASIC editor (see 16), and
     - how often to check for updates, when it last did, and a
       version you chose to skip (see below).
 
@@ -1457,7 +1534,7 @@ CHECKING FOR UPDATES
 
 
 ----------------------------------------------------------------
- 19. TIPS AND TROUBLESHOOTING
+ 20. TIPS AND TROUBLESHOOTING
 ----------------------------------------------------------------
 
 THE PETSCII FONT

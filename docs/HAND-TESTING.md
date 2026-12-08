@@ -15,6 +15,35 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### TOOL-03: real drives (#124, unreleased)
+
+Already checked from here, read-only, on the JiffyDOS 1541 through the
+ZoomFloppy: Detect, Status, Directory, and Read from Drive as a D64 (the
+image matches the drive's directory in `c1541`, and validates clean). The
+G64 read stopped at "Failed port transfer test": nibtools need an XP1541
+parallel cable, and the message says so.
+
+- [ ] Open Tools > Real Drive… and look it over: is it clear what each
+      button does, does the output scroll along as a tool runs, and does
+      the progress bar move during a read?
+- [ ] With a floppy you don't mind losing in drive 8, open a D64, add a
+      file without saving, and Write to Drive 8: it asks first, then
+      writes; Directory lists the new file, and the C64 loads it.
+- [ ] Read that floppy back in as a D64 and compare it with the file you
+      wrote (Dual Panes > Compare Panes): they should match.
+- [ ] DOS command: `I0` goes straight through; `V0` and `N0:TEST,01` ask
+      first; after `N0:TEST,01` the Directory shows an empty disk named
+      TEST.
+- [ ] Start a write and click Cancel partway: the tool stops, the status
+      line says it was cancelled, and Status then reads the drive again
+      (73 or 00) without unplugging anything.
+- [ ] A floppy with a bad sector (or a copy-protected one) read as a D64:
+      it finishes, and Tools > Disk Health shows the read errors.
+- [ ] If you have them: D71 on a 1571, D81 on a 1581, and G64 read and
+      write with an XP1541 parallel cable.
+- [ ] Unplug the ZoomFloppy and click Status: it says it failed, in words
+      you can act on.
+
 ### APP-26: update checker (#122, v1.0.21)
 
 - [ ] On Windows (a real one, not Wine), unpack the first signed release
