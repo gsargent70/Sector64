@@ -32,34 +32,6 @@ fn the_update_question_comes_once_and_the_answer_is_kept() {
     assert!(!app.updates.ask_now && !app.updates.busy());
 }
 
-/// Run frames, clicking the text `label` where it's drawn.
-fn click_text(ctx: &egui::Context, app: &mut App, label: &str) {
-    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
-    let frame = |app: &mut App, events: Vec<egui::Event>| {
-        let input = egui::RawInput {
-            screen_rect: Some(screen),
-            events,
-            ..Default::default()
-        };
-        ctx.run(input, |ctx| app.frame_ui(ctx))
-    };
-    frame(app, vec![]);
-    let out = frame(app, vec![]);
-    let (_, at) = drawn_texts(&out)
-        .into_iter()
-        .find(|(t, _)| t == label)
-        .unwrap_or_else(|| panic!("no \"{label}\" on screen"));
-    let pos = at.center();
-    let button = |pressed| egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: egui::Modifiers::NONE,
-    };
-    frame(app, vec![egui::Event::PointerMoved(pos), button(true)]);
-    frame(app, vec![button(false)]);
-}
-
 /// Run frames until the update checker's background work is done.
 fn settle_updates(ctx: &egui::Context, app: &mut App) -> Vec<String> {
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
@@ -224,4 +196,27 @@ fn update_check_failures_and_copies_that_cant_update_say_so() {
         texts.iter().any(|t| t == "Sector64 99.0.1 is out."),
         "{texts:?}"
     );
+}
+
+/// The first-run question waits for the start screen: never over a file
+/// that has just opened, as on a first run with a file double-clicked.
+#[test]
+fn the_update_question_waits_while_a_file_is_open() {
+    let store = MemStorage::default();
+    let dir = scratch("ask-later");
+    let disk = dir.join("game.d64");
+    std::fs::write(&disk, Disk::format("GAME", "01").as_bytes()).unwrap();
+    let ctx = egui::Context::default();
+    let shown = |app: &mut App| {
+        let out = frames(app, &ctx);
+        drawn_texts(&out)
+            .iter()
+            .any(|(t, _)| t == "CHECK FOR UPDATES?")
+    };
+    let mut app = App::new(&[disk.display().to_string()], Some(&store));
+    assert!(app.updates.ask_now && app.pane.disk.is_some());
+    assert!(!shown(&mut app), "asked over the file");
+    assert!(app.updates.ask_now, "still to ask");
+    let mut app = App::new(&[], Some(&store));
+    assert!(shown(&mut app), "asked on the start screen");
 }

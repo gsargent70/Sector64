@@ -158,3 +158,31 @@ impl eframe::Storage for MemStorage {
     }
     fn flush(&mut self) {}
 }
+
+/// Run frames, clicking the text `label` where it's drawn.
+fn click_text(ctx: &egui::Context, app: &mut App, label: &str) {
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 700.0));
+    let frame = |app: &mut App, events: Vec<egui::Event>| {
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            events,
+            ..Default::default()
+        };
+        ctx.run(input, |ctx| app.frame_ui(ctx))
+    };
+    frame(app, vec![]);
+    let out = frame(app, vec![]);
+    let (_, at) = drawn_texts(&out)
+        .into_iter()
+        .find(|(t, _)| t == label)
+        .unwrap_or_else(|| panic!("no \"{label}\" on screen"));
+    let pos = at.center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame(app, vec![egui::Event::PointerMoved(pos), button(true)]);
+    frame(app, vec![button(false)]);
+}

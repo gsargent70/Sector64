@@ -375,6 +375,8 @@ struct Loading {
 /// closures free of `&mut self` conflicts).
 enum Act {
     OpenDialog,
+    /// File > New > Disk Image… (Ctrl+N): the New Disk dialog.
+    NewDiskDialog,
     /// Help > Check for Updates…: open the window and check now.
     CheckForUpdates,
     Select(usize),
@@ -507,6 +509,12 @@ impl Pane {
             .as_ref()
             .map(|e| &e.disk)
             .or(self.ro_disk.as_ref())
+    }
+
+    /// Whether nothing is open in this pane: no disk, archive or listing,
+    /// even an empty one.
+    fn nothing_open(&self) -> bool {
+        !self.editable() && !self.read_only_disk && self.opened_path.is_none()
     }
 
     /// Whether the open disk has unsaved edits, or the new archive has files

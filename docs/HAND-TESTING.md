@@ -15,6 +15,21 @@ change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
 
 ## To test
 
+### APP-31, APP-32: start screen buttons, the update question (2026-12 review, unreleased)
+
+Checked from here in screenshots: the start screen with and without
+recent files, and "42 files in …" after opening; tests click New Disk…
+and check the question waits while a file is open.
+
+- [ ] **Open…** on the start screen opens the file dialog; **New Disk…**
+      the New Disk dialog. Hovering each names its shortcut.
+- [ ] The look: does Open… read as the main button, and does the line
+      under SECTOR64 say what it's for?
+- [ ] On a first run with a file double-clicked, no update question
+      covers it; the next start (nothing open) asks.
+- [ ] With `SECTOR64_X11=1` the start screen offers dropping a file;
+      without it (Wayland) it doesn't.
+
 ### APP-29, APP-30: plain open errors, empty disks (#128, unreleased)
 
 Checked from here in screenshots: a cut-short D64, a missing file and a

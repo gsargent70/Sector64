@@ -386,11 +386,19 @@ impl App {
         remember_recent(&mut self.recent, path);
         // Select the first entry so the preview pane shows something at once.
         self.pane.selected = (!self.pane.nodes.is_empty()).then_some(0);
-        self.status = format!("{} item(s) loaded", self.pane.nodes.len());
+        let n = self.pane.nodes.len();
+        let name = path.file_name().map_or_else(
+            || path.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        );
+        // The count first: a long name runs off the end of the line.
+        let files = if n == 1 { "file" } else { "files" };
+        self.status = format!("{n} {files} in {name}");
     }
 
     pub(crate) fn apply(&mut self, act: Act) {
         match act {
+            Act::NewDiskDialog => self.show_new_disk = true,
             Act::OpenDialog => {
                 let dlg = open_dialog(
                     "Commodore disks & archives",

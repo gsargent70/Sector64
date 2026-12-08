@@ -60,6 +60,11 @@ You can also open a file straight away by passing its path:
     sector64-gui disk.d64
     sector64-gui "MY ARCHIVE.ARC"
 
+With nothing open, the start screen has two buttons: Open… to
+pick a disk image or archive (Ctrl+O), and New Disk… to make a
+blank one (Ctrl+N), then your recent files. Where drag-and-drop
+works, it says you can also drop a file on the window.
+
 The window remembers its size, your chosen output folder and
 your recent files between runs, so it comes back the way you
 left it.
@@ -140,7 +145,7 @@ Default layout (the preview pane is hidden until you turn it on):
   +----------------------------------------------------------+
   | Open:   /path/to/the/file/you/opened.d64                 |  <- opened path
   | Output: /path/to/your/extract/folder                     |  <- output folder
-  | 24 item(s) loaded                                        |  <- status line
+  | 24 files in games.d64                                    |  <- status line
   +----------------------------------------------------------+
 
 With the preview pane turned on (View > Preview, or Ctrl+P), it opens on
@@ -157,7 +162,7 @@ the right and the listing makes room for it:
   +----------------------------------------------------------+
   | Open:   /path/to/the/file/you/opened.d64                 |
   | Output: /path/to/your/extract/folder                     |
-  | 24 item(s) loaded                                        |
+  | 24 files in games.d64                                    |
   +----------------------------------------------------------+
 
 - Menu bar (top):
@@ -1526,8 +1531,10 @@ CHECKING FOR UPDATES
   whether there is one, with its release notes. "Check by itself"
   sets how often Sector64 asks on its own, when it starts: Never,
   Each time it starts, Once a day, Once a week or Once a month.
-  The first time Sector64 runs it asks whether to check weekly;
-  until you say yes it never checks by itself.
+  The first time Sector64 runs it asks whether to check weekly,
+  on the start screen (if it starts with a file open, it asks on
+  the start screen next time); until you say yes it never checks
+  by itself.
 
   It asks GitHub for the newest version number (or itch.io, if
   the itch app installed it). Nothing about you or your files is

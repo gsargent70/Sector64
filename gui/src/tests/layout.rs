@@ -601,3 +601,26 @@ fn esc_closes_every_window_in_the_registrys_order() {
         assert_eq!(open(&app), Win::ESC_ORDER[k..], "after {k} presses");
     }
 }
+
+/// The start screen says what Sector64 is for and has its two first
+/// steps as buttons: Open… (the main one) and New Disk…, which opens the
+/// New Disk dialog.
+#[test]
+fn the_start_screen_has_open_and_new_disk_buttons() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = App::default();
+    let out = frames(&mut app, &ctx);
+    let texts: Vec<String> = drawn_texts(&out).into_iter().map(|t| t.0).collect();
+    assert!(
+        texts
+            .iter()
+            .any(|t| t.contains("Commodore disk images and archives")),
+        "{texts:?}"
+    );
+    assert!(texts.iter().any(|t| t == "Open…"), "{texts:?}");
+    assert!(!app.show_new_disk);
+    click_text(&ctx, &mut app, "New Disk…");
+    assert!(app.show_new_disk, "New Disk… opens the dialog");
+}

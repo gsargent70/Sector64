@@ -101,7 +101,7 @@ fn a_file_opens_in_the_background_and_lands_in_its_pane() {
     assert!(app.status.starts_with("Loading game.d64"), "{}", app.status);
     finish_loading(&mut app);
     assert!(app.pane.disk.is_some(), "{}", app.status);
-    assert!(app.status.ends_with("item(s) loaded"), "{}", app.status);
+    assert_eq!(app.status, "1 file in game.d64");
     assert_eq!(app.recent.first().map(String::as_str), path.to_str());
 
     // In dual view, switching panes while it loads doesn't move it.
