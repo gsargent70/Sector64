@@ -33,23 +33,24 @@ pub(crate) mod c64 {
     pub const OK: Color32 = Color32::from_rgb(0x8c, 0xc0, 0x70);
 }
 
-/// Install the "C64 Pro Mono" PETSCII font as the UI typeface when it is
-/// present on the system. The font is loaded from the user's installed copy at
-/// runtime (not bundled), so when it is absent the app keeps the built-in
-/// monospace. Returns true if the PETSCII font was installed.
-/// The C64 Pro Mono font is loaded, so PETSCII graphics can be drawn.
-pub(crate) static C64_FONT: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+/// Sector64's own C64 font (APP-40), made by `tools/c64-font/make_font.py`
+/// from Viznut's public-domain Unscii: the same metrics and PETSCII code
+/// points as C64 Pro Mono, so it stands in for it everywhere.
+pub(crate) const BUILTIN_FONT: &[u8] = include_bytes!("../assets/sector64-c64.ttf");
 
-pub(crate) fn load_c64_font(ctx: &egui::Context) -> bool {
-    let Some(bytes) = find_c64_font() else {
-        return false;
+/// Make the C64 font the interface's typeface: an installed C64 Pro Mono,
+/// unless `builtin` asks for the built-in font or there is none. egui's
+/// own fonts stay behind it for characters it hasn't got (⚠). Returns
+/// whether C64 Pro Mono was used.
+pub(crate) fn load_font(ctx: &egui::Context, builtin: bool) -> bool {
+    let installed = if builtin { None } else { find_c64_font() };
+    let pro_mono = installed.is_some();
+    let data = match installed {
+        Some(bytes) => egui::FontData::from_owned(bytes),
+        None => egui::FontData::from_static(BUILTIN_FONT),
     };
-    C64_FONT.store(true, std::sync::atomic::Ordering::Relaxed);
     let mut fonts = egui::FontDefinitions::default();
-    fonts
-        .font_data
-        .insert("c64".to_owned(), egui::FontData::from_owned(bytes));
+    fonts.font_data.insert("c64".to_owned(), data);
     for family in [egui::FontFamily::Monospace, egui::FontFamily::Proportional] {
         fonts
             .families
@@ -58,7 +59,25 @@ pub(crate) fn load_c64_font(ctx: &egui::Context) -> bool {
             .insert(0, "c64".to_owned());
     }
     ctx.set_fonts(fonts);
-    true
+    pro_mono
+}
+
+/// The C64 font as a new install has it: C64 Pro Mono when it's installed.
+#[cfg(test)]
+pub(crate) fn load_c64_font(ctx: &egui::Context) -> bool {
+    load_font(ctx, false)
+}
+
+/// The bytes of the font the interface is drawn in (`builtin`: the
+/// built-in one), for drawing PETSCII into pictures (the directory PNG,
+/// text screens).
+pub(crate) fn c64_font_bytes(builtin: bool) -> std::borrow::Cow<'static, [u8]> {
+    if !builtin {
+        if let Some(b) = find_c64_font() {
+            return b.into();
+        }
+    }
+    BUILTIN_FONT.into()
 }
 
 /// The C64 Pro Mono glyph for PETSCII byte `b` in the C64's upper-case and
@@ -70,13 +89,10 @@ pub(crate) fn petscii_glyph(b: u8) -> Option<char> {
         .flatten()
 }
 
-/// A directory name drawn with its graphics characters, when the C64 font
-/// is loaded and the name has any (bytes plain text shows as `.`); `None`
-/// when the plain name already shows it.
+/// A directory name drawn with its graphics characters, when it has any
+/// (bytes plain text shows as `.`); `None` when the plain name already
+/// shows it.
 pub(crate) fn glyph_name(raw: &[u8; 16]) -> Option<String> {
-    if !C64_FONT.load(std::sync::atomic::Ordering::Relaxed) {
-        return None;
-    }
     let end = raw
         .iter()
         .position(|&b| b == sector64::petscii::PAD)

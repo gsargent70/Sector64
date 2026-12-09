@@ -240,7 +240,6 @@ fn graphics_names_draw_with_the_c64_fonts_glyphs() {
     raw[..4].copy_from_slice(&[b'H', 0x60, 0xB0, b'.']);
     assert_eq!(petscii_glyph(0x60), Some('\u{E060}'));
     assert_eq!(petscii_glyph(0x05), None, "a control code");
-    C64_FONT.store(true, std::sync::atomic::Ordering::Relaxed);
     assert_eq!(glyph_name(&raw).as_deref(), Some("H\u{E060}\u{E0B0}."));
     // GEOS's mixed-case names (ASCII lower case, $61-$7A) are letters,
     // not graphics, in the listing.
@@ -252,9 +251,9 @@ fn graphics_names_draw_with_the_c64_fonts_glyphs() {
     plain[..2].copy_from_slice(b"OK");
     assert_eq!(glyph_name(&plain), None, "nothing to draw differently");
     // The picker draws the upper-case set: $C1-$DA are graphics there.
-    assert_eq!(name_cell_text(b'A', true), "A");
-    assert_eq!(name_cell_text(0xC1, true), "\u{E0C1}");
-    assert_eq!(name_cell_text(0xC1, false), "C1", "hex without the font");
+    assert_eq!(name_cell_text(b'A'), "A");
+    assert_eq!(name_cell_text(0xC1), "\u{E0C1}");
+    assert_eq!(name_cell_text(0x85), "85", "a control code shows as hex");
 }
 
 /// A GEOS VLIR file lists at its whole size and extracts as NAME.cvt (it
@@ -364,43 +363,68 @@ fn a_crt_lists_its_banks_and_shows_its_hardware() {
     assert_eq!(bank, vec![0xA0; 0x2000]);
 }
 
-/// C64 Pro Mono's screen-code glyphs are the PETSCII ones: U+EE00 plus a
+/// The C64 font's screen-code glyphs are the PETSCII ones: U+EE00 plus a
 /// screen code draws what the PETSCII code that prints it draws, and the
-/// codes from $80 are the same, reversed. Skipped without the font.
+/// codes from $80 are the same, reversed. Checked for the built-in font
+/// (pixel for pixel) and for C64 Pro Mono when it's installed.
 #[test]
 fn the_fonts_screen_codes_match_its_petscii() {
-    let Some(bytes) = find_c64_font() else {
-        eprintln!("skipping: the C64 font isn't installed");
-        return;
-    };
-    let font = ab_glyph::FontRef::try_from_slice(&bytes).unwrap();
-    // Outlines rasterise a pixel or two differently at the edges of a
-    // shape, so glyphs match when at most two pixels differ.
-    let near = |a: [[bool; 8]; 8], b: [[bool; 8]; 8]| {
-        a.iter()
-            .flatten()
-            .zip(b.iter().flatten())
-            .filter(|(x, y)| x != y)
-            .count()
-            <= 2
-    };
-    for code in 0u8..0x80 {
-        let p = sector64::screendump::screen_to_petscii(code);
-        let want = crate::dirpng::glyph_bits(&font, petscii_glyph(p).unwrap());
-        let normal = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(code, false));
-        assert!(near(normal, want), "screen code {code:02X}");
-        let reversed =
-            crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(code | 0x80, false));
-        let inverse = want.map(|row| row.map(|b| !b));
-        assert!(near(reversed, inverse), "screen code {:02X}", code | 0x80);
+    let mut fonts = vec![(BUILTIN_FONT.to_vec(), 0)];
+    match find_c64_font() {
+        // Its outlines rasterise a pixel or two differently at the edges
+        // of a shape, so its glyphs match when at most two pixels differ.
+        Some(b) => fonts.push((b, 2)),
+        None => eprintln!("C64 Pro Mono isn't installed: checking the built-in font only"),
     }
-    // The lower-case set has the small letters where the upper-case set
-    // has capitals.
-    let a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(1, false));
-    let small_a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(1, true));
-    assert_ne!(a, small_a);
-    let big_a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(0x41, true));
-    assert_eq!(a, big_a);
+    for (bytes, slack) in fonts {
+        let font = ab_glyph::FontRef::try_from_slice(&bytes).unwrap();
+        let near = |a: [[bool; 8]; 8], b: [[bool; 8]; 8]| {
+            a.iter()
+                .flatten()
+                .zip(b.iter().flatten())
+                .filter(|(x, y)| x != y)
+                .count()
+                <= slack
+        };
+        for code in 0u8..0x80 {
+            let p = sector64::screendump::screen_to_petscii(code);
+            let want = crate::dirpng::glyph_bits(&font, petscii_glyph(p).unwrap());
+            let normal = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(code, false));
+            assert!(near(normal, want), "screen code {code:02X}");
+            let reversed =
+                crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(code | 0x80, false));
+            let inverse = want.map(|row| row.map(|b| !b));
+            assert!(near(reversed, inverse), "screen code {:02X}", code | 0x80);
+        }
+        // The lower-case set has the small letters where the upper-case set
+        // has capitals.
+        let a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(1, false));
+        let small_a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(1, true));
+        assert_ne!(a, small_a);
+        let big_a = crate::dirpng::glyph_bits(&font, crate::dirpng::screen_glyph(0x41, true));
+        assert_eq!(a, big_a);
+    }
+}
+
+/// APP-40: the built-in font draws Unscii's pixels exactly, at the same
+/// place in the cell as C64 Pro Mono (rows from unscii-8.hex).
+#[test]
+fn the_built_in_font_draws_unsciis_pixels() {
+    let font = ab_glyph::FontRef::try_from_slice(BUILTIN_FONT).unwrap();
+    let bits = |rows: [u8; 8]| rows.map(|r| std::array::from_fn(|x| r & (0x80 >> x) != 0));
+    let a = bits([0x18, 0x3C, 0x66, 0x66, 0x7E, 0x66, 0x66, 0x00]); // U+0041
+    let ball = bits([0x00, 0x3C, 0x7E, 0x7E, 0x7E, 0x7E, 0x3C, 0x00]); // U+25CF
+    let shade = bits([0xCC, 0xCC, 0x33, 0x33, 0xCC, 0xCC, 0x33, 0x33]); // our own
+    use crate::dirpng::{glyph_bits, screen_glyph};
+    assert_eq!(glyph_bits(&font, 'A'), a);
+    assert_eq!(glyph_bits(&font, screen_glyph(0x01, false)), a);
+    assert_eq!(glyph_bits(&font, petscii_glyph(0xD1).unwrap()), ball);
+    assert_eq!(glyph_bits(&font, screen_glyph(0x66, false)), shade);
+    // The interface's own symbols are there (⚠ comes from egui's font).
+    use ab_glyph::Font as _;
+    for c in "…—·▸×•→–π✓◀▶▲▼⌘£≤►°".chars() {
+        assert_ne!(font.glyph_id(c).0, 0, "{c} is missing");
+    }
 }
 
 #[test]
@@ -426,10 +450,6 @@ fn a_screen_dump_previews_as_a_screen() {
     let texts = drawn_texts(&frames(&mut app, &ctx));
     let has = |want: &str| texts.iter().any(|(t, _)| t.contains(want));
     let view = app.pane.pic_cache.as_ref().unwrap();
-    if find_c64_font().is_none() {
-        assert!(has("needs the C64 Pro Mono font"), "{texts:?}");
-        return;
-    }
     let (shown, _) = view.pic.as_ref().unwrap();
     assert!(has(
         "Text screen: screen codes and colours, border and background"

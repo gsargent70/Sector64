@@ -49,6 +49,21 @@ and check the question waits while a file is open.
 - [ ] The look: does Open… read as the main button, and does the line
       under SECTOR64 say what it's for?
 
+### APP-40: the built-in C64 font (#140, unreleased)
+
+Checked from here: screenshots of the window in both fonts (the same
+size and layout; Unscii's 1 has a base) and of Settings; every PETSCII
+glyph pixel for pixel; the choice kept and reset by tests.
+
+- [ ] Tick Edit > Settings > Use the built-in C64 font: the window
+      redraws in it straight away, and the line under says "Drawn in
+      the built-in C64 font." Untick it: back to C64 Pro Mono.
+- [ ] With the built-in font, look at a disk with directory art (a
+      demo or a game disk): the graphics characters look right.
+- [ ] On a computer without C64 Pro Mono (or the Windows zip on a
+      fresh machine), the window is in the C64 font, and File >
+      Export Directory > Picture (PNG) works.
+
 ### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
 
 Checked by tests from the drawn layout (the text's position on screen),

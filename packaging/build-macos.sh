@@ -140,8 +140,9 @@ Good to know
 ------------
 
   - Wherever the manual says Ctrl, use Cmd.
-  - The C64 Pro Mono font isn't included, for licensing reasons. Open the
-    .ttf in Font Book to install it and Sector64 will use it.
+  - Sector64 has a C64 font built in. If you install the "C64 Pro Mono"
+    font (open the .ttf in Font Book), Sector64 uses it instead; its
+    licence doesn't allow including it.
   - Opening a disk image by double-clicking it in Finder isn't supported yet.
     Use File > Open, or drag the file onto the Sector64 window.
 EOF

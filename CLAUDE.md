@@ -313,7 +313,16 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   archives or disk images; tests read them from `$SECTOR64_SAMPLES`. The only
   DirMaster mention is the README provenance line, kept deliberately.
 - Fonts and ROMs (e.g. C64 Pro Mono for the GUI) are loaded at runtime,
-  never bundled. On Windows the font is also found next to `Sector64.exe`.
+  never bundled; on Windows C64 Pro Mono is also found next to
+  `Sector64.exe`. The one exception is the built-in C64 font (APP-40),
+  `gui/assets/sector64-c64.ttf`, generated from Viznut's public-domain
+  Unscii-8 by `tools/c64-font/make_font.py` (fontTools in a throwaway
+  venv; never unscii-16-full, which is GPL). It has C64 Pro Mono's
+  metrics and PETSCII code points (U+E000/U+E100 + PETSCII, U+EE00/
+  U+EF00 + screen code), so it stands in for it everywhere. An installed
+  C64 Pro Mono wins unless Settings > Use the built-in C64 font is on
+  (the user's choice). `App::font_builtin` says which the window uses;
+  pictures (`c64_font_bytes`) follow it.
 - Reverse-engineering work: use the `retro-binary-cleanroom` skill. For 6502
   code in encrypted overlays, emulate it to decode rather than reading it
   statically.

@@ -395,6 +395,7 @@ pub(crate) fn pic_failure(data: &[u8], format: Option<PicFormat>) -> String {
 /// colour where it has one, scaled to fit the pane. Hovering shows the
 /// pixel's position and colour (a screen's cell and character). A screen
 /// dump gets a choice of character set and a way to save it as PETSCII.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn pic_ui(
     ui: &mut egui::Ui,
     cache: &mut Option<PicView>,
@@ -402,6 +403,7 @@ pub(crate) fn pic_ui(
     data: &[u8],
     format: Option<PicFormat>,
     lower: &mut bool,
+    builtin_font: bool,
     acts: &mut Vec<Act>,
 ) {
     use sector64::picture::{self, HEIGHT, WIDTH};
@@ -427,21 +429,16 @@ pub(crate) fn pic_ui(
                 })
             }
             (None, None) => match screendump::detect(data) {
-                Some(dump) => match find_c64_font() {
-                    Some(font) => {
-                        crate::dirpng::screen_pixels(&font, &dump, *lower).map(|pixels| Shown {
+                Some(dump) => {
+                    crate::dirpng::screen_pixels(&c64_font_bytes(builtin_font), &dump, *lower).map(
+                        |pixels| Shown {
                             what: format!("Text screen: {}", dump.describe()),
                             pixels,
                             border: Some(dump.border.unwrap_or(DEFAULT_BORDER)),
                             screen: Some(dump),
-                        })
-                    }
-                    None => Err(
-                        "(a text-screen dump: drawing it needs the C64 Pro Mono font, \
-                                 which isn't installed)"
-                            .to_string(),
-                    ),
-                },
+                        },
+                    )
+                }
                 None => Err(pic_failure(data, format)),
             },
             (None, Some(_)) => Err(pic_failure(data, format)),

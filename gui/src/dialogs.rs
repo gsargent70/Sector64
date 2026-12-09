@@ -248,12 +248,12 @@ pub(crate) fn typed_name_byte(c: char) -> Option<u8> {
 /// How one PETSCII code is drawn in the dialog, as the C64 shows it in its
 /// upper-case and graphics set: plain text for `$20`-`$5F`, the C64 font's
 /// glyph for the rest (so `$C1`-`$DA` are graphics, not letters), or the hex
-/// code without the font.
-pub(crate) fn name_cell_text(b: u8, font: bool) -> String {
+/// code for a control code.
+pub(crate) fn name_cell_text(b: u8) -> String {
     if (0x20..=0x5F).contains(&b) {
         return char::from(b).to_string();
     }
-    match petscii_glyph(b).filter(|_| font) {
+    match petscii_glyph(b) {
         Some(g) => g.to_string(),
         None => format!("{b:02X}"),
     }
@@ -264,7 +264,6 @@ pub(crate) fn name_cell_text(b: u8, font: bool) -> String {
 /// and OK / Cancel. Typing, arrows, Backspace and Delete are handled by the
 /// caller.
 pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool, close: &mut bool) {
-    let font = C64_FONT.load(std::sync::atomic::Ordering::Relaxed);
     ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
     ui.label(
         egui::RichText::new(
@@ -278,7 +277,7 @@ pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool,
         ui.label("\"");
         for i in 0..16 {
             let text = if i < ed.len {
-                name_cell_text(ed.bytes[i], font)
+                name_cell_text(ed.bytes[i])
             } else {
                 " ".into()
             };
@@ -316,14 +315,6 @@ pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool,
         ui.label(format!("{} of 16", ed.len));
     });
     ui.add_space(6.0);
-    if !font {
-        ui.label(
-            egui::RichText::new(
-                "The C64 Pro Mono font isn't installed, so graphics show as hex codes.",
-            )
-            .color(c64::WARN),
-        );
-    }
     // Every printable code: $20-$7F, then $A1-$FF ($A0 pads the name).
     egui::Grid::new("petscii_chars")
         .spacing([2.0, 2.0])
@@ -339,7 +330,7 @@ pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool,
                         continue;
                     }
                     let cell =
-                        egui::Button::new(egui::RichText::new(name_cell_text(b, font)).monospace())
+                        egui::Button::new(egui::RichText::new(name_cell_text(b)).monospace())
                             .min_size(egui::vec2(22.0, 22.0));
                     if ui.add(cell).on_hover_text(format!("${b:02X}")).clicked() {
                         ed.put(b);

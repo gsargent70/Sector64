@@ -509,8 +509,7 @@ file. Use the toggle in its header to switch views:
          code and colour. Save as PETSCII writes a file that
          draws the screen when printed on a C64: put it on a
          disk as a SEQ and print it, or open it in a PETSCII
-         viewer. This needs the C64 Pro Mono font
-         (section 20).
+         viewer.
 
   SID    A SID music file's header (PSID or RSID, versions 1
          to 4): the title, author and release; how many songs
@@ -591,8 +590,7 @@ File > Export Directory ▸ saves the open disk's directory as a
 C64 lists it after LOAD"$",8 and LIST: the header in reverse,
 each file's blocks, name and type, and the blocks free.
   - Picture (PNG)…: a picture of the C64 screen, light blue on
-    blue in the C64 font, ending with READY., ready to share. It
-    needs the C64 Pro Mono font (see "The PETSCII font" in 20).
+    blue in the C64 font, ending with READY., ready to share.
   - PETSCII File…: the bytes the drive sends and the C64 prints,
     reverse-video codes included, for a PETSCII editor (or to
     put on a disk as a SEQ).
@@ -709,8 +707,7 @@ EDITING THE DIRECTORY
         cursor; typing, the arrows, Backspace and Delete work too
         (Delete edits the name, not the disk). Enter or OK writes
         it, Esc or Cancel doesn't. The characters are drawn as
-        the C64's upper-case and graphics set shows them; without
-        the C64 Pro Mono font, graphics show as hex codes. Names
+        the C64's upper-case and graphics set shows them. Names
         with graphics show their glyphs in the listing too.
     Lock / Unlock (Ctrl+Shift+L)
         Lock the selected files, so the drive won't scratch
@@ -1541,10 +1538,15 @@ three headings:
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
                 Ctrl+- change it too), whether the preview pane
                 shows and which mode it starts in, one or two
-                panes, and the toolbar.
+                panes, the toolbar, and whether to use the
+                built-in C64 font even when C64 Pro Mono is
+                installed (the line under it says which font
+                the window is drawn in; see "The PETSCII font"
+                in 20).
 
-Reset Appearance puts back normal text, the toolbar, one pane
-and no preview (HEX when it's turned on). It leaves the folders, the update
+Reset Appearance puts back normal text, the toolbar, one pane,
+no preview (HEX when it's turned on) and C64 Pro Mono when it's
+installed. It leaves the folders, the update
 schedule, your recent files and the BASIC program alone. Each
 setting is also still where it was before: the Output row, the
 View menu, Help > Check for Updates…, the Real Drive window.
@@ -1553,7 +1555,7 @@ Between runs Sector64 remembers:
     - the window size (and position, where the window manager
       allows it), and
     - the text size, whether the toolbar and the preview pane
-      were showing, and the preview's mode, and
+      were showing, the preview's mode and the font choice, and
     - the Output folder you last chose, and
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and
@@ -1614,11 +1616,23 @@ CHECKING FOR UPDATES
 
 THE PETSCII FONT
 
-  Sector64 renders in the authentic "C64 Pro Mono" PETSCII font
-  if it is installed on your system; otherwise it falls back to
-  your default monospace font. The font is not bundled (its
-  licence does not allow redistribution). To get the genuine
-  look, install C64 Pro Mono from Style's website and restart.
+  Sector64 draws everything in a C64 font, and has one built in:
+  made from Viznut's public-domain Unscii font, with every
+  character of both C64 character sets, graphics included, so
+  directory art, the Name Characters picker, directory pictures
+  and text-screen previews all work without installing anything.
+
+  If the "C64 Pro Mono" font (by Style) is installed, Sector64
+  uses it instead: it traces the C64's own characters exactly,
+  where the built-in font's letters are close but not identical.
+  Its licence doesn't let Sector64 include it, so install it
+  yourself and restart (on Windows you can also put
+  C64_Pro_Mono-STYLE.ttf next to Sector64.exe). To keep the
+  built-in font with C64 Pro Mono installed, tick Edit >
+  Settings > Use the built-in C64 font. Pictures (the directory
+  PNG, text screens) are drawn in whichever font the window uses.
+  A few symbols neither font has (such as the warning sign) come
+  from egui's own font.
 
 NOTHING HAPPENS WHEN I EXTRACT
 

@@ -56,6 +56,9 @@ impl App {
             if let Some(h) = eframe::get_value::<bool>(s, "hide_toolbar") {
                 app.hide_toolbar = h;
             }
+            if let Some(b) = eframe::get_value::<bool>(s, "builtin_font") {
+                app.builtin_font = b;
+            }
             if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
                 .as_deref()
                 .and_then(PreviewMode::from_name)
@@ -304,13 +307,7 @@ impl App {
                 text.into_bytes()
             }
             DirExport::Png => {
-                let Some(font) = find_c64_font() else {
-                    self.status = "A picture needs the C64 Pro Mono font installed \
-                                   (see \"The PETSCII font\" in the manual, section 19)"
-                        .into();
-                    return;
-                };
-                match crate::dirpng::directory_png(&font, &lines, 2) {
+                match crate::dirpng::directory_png(&c64_font_bytes(self.font_builtin), &lines, 2) {
                     Ok(b) => b,
                     Err(e) => {
                         self.status = format!("Can't draw the directory: {e}");

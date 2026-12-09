@@ -556,3 +556,9 @@ against a real disk.
 
 Dual-licensed under either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),
 at your option.
+
+The GUI's built-in C64 font (`gui/assets/sector64-c64.ttf`) is made by
+`tools/c64-font/make_font.py` from [Unscii](http://viznut.fi/unscii/) by
+Viznut, who put it in the public domain. When the
+[C64 Pro Mono](https://style64.org/c64-truetype) font is installed, the GUI
+uses it instead; it isn't included.

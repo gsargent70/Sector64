@@ -59,9 +59,10 @@ unregister-file-types.cmd undoes it.
 The s64*.exe files are the command-line tools (see CLI.md). Run them from
 Command Prompt or PowerShell inside this folder, or add the folder to PATH.
 
-Optional retro font: Sector64 uses the "C64 Pro Mono" TrueType font when it
-can find it. It is not included for licensing reasons. Install it for your
-user, or drop C64_Pro_Mono-STYLE.ttf into this folder next to Sector64.exe.
+Fonts: Sector64 has a C64 font built in. If it finds the "C64 Pro Mono"
+TrueType font, it uses that instead; its licence doesn't allow including
+it. Install it for your user, or drop C64_Pro_Mono-STYLE.ttf into this
+folder next to Sector64.exe.
 EOF
 
 (cd dist && zip -qr "$NAME.zip" "$NAME")

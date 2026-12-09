@@ -342,6 +342,15 @@ struct App {
     show_preview: bool,
     /// The icon row under the menus is hidden (View > Toolbar; kept).
     hide_toolbar: bool,
+    /// Draw in the built-in C64 font even when C64 Pro Mono is installed
+    /// (Settings; kept). APP-40.
+    builtin_font: bool,
+    /// The `builtin_font` the fonts were last loaded for, so a change
+    /// reloads them.
+    font_loaded: Option<bool>,
+    /// The interface is drawn in the built-in font (chosen, or no C64 Pro
+    /// Mono installed); pictures of PETSCII use the same one.
+    font_builtin: bool,
     /// The Picture Gallery's thumbnails, once made.
     gallery: Option<Gallery>,
     // which page the Help window shows
@@ -691,6 +700,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "text_size", &self.text_size.size);
         eframe::set_value(storage, "preview_pane", &self.show_preview);
         eframe::set_value(storage, "hide_toolbar", &self.hide_toolbar);
+        eframe::set_value(storage, "builtin_font", &self.builtin_font);
         eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;
@@ -800,9 +810,11 @@ fn main() -> eframe::Result<()> {
         Box::new(move |cc| {
             #[cfg(target_os = "macos")]
             mac::guard_quit(&cc.egui_ctx);
-            load_c64_font(&cc.egui_ctx);
+            let mut app = App::new(&initial, cc.storage);
+            app.font_builtin = !load_font(&cc.egui_ctx, app.builtin_font);
+            app.font_loaded = Some(app.builtin_font);
             apply_c64_theme(&cc.egui_ctx);
-            Ok(Box::new(App::new(&initial, cc.storage)))
+            Ok(Box::new(app))
         }),
     )
 }

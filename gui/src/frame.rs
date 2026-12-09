@@ -8,6 +8,15 @@ impl App {
     pub(crate) fn frame_ui(&mut self, ctx: &egui::Context) {
         let mut acts: Vec<Act> = Vec::new();
         self.text_size.sync(ctx);
+        // A new font choice (Settings, Reset Appearance) takes effect on the
+        // next frame.
+        if self.font_loaded != Some(self.builtin_font) {
+            self.font_builtin = !load_font(ctx, self.builtin_font);
+            self.font_loaded = Some(self.builtin_font);
+            // A text screen in the preview is drawn again in the new font.
+            self.pane.pic_cache = None;
+            ctx.request_repaint();
+        }
         // A file opening in the background: take it if it's ready, else look
         // again shortly (the loader thread can't wake the window itself).
         if self.poll_loading() {
@@ -1039,6 +1048,7 @@ impl App {
                                 data,
                                 self.pic_format,
                                 &mut self.screen_lower,
+                                self.font_builtin,
                                 &mut acts,
                             );
                         } else if self.preview_mode == PreviewMode::Dis {

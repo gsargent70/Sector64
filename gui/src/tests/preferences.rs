@@ -15,13 +15,14 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     app.preview_mode = PreviewMode::Dis;
     app.dual = true;
     app.hide_toolbar = true;
+    app.builtin_font = true;
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice/bin".into();
     app.drive.dir = "/opt/opencbm".into();
     eframe::App::save(&mut app, &mut store);
     let app = App::new(&[], Some(&store));
     assert_eq!(app.text_size.size, 1.3);
-    assert!(app.show_preview && app.dual && app.hide_toolbar);
+    assert!(app.show_preview && app.dual && app.hide_toolbar && app.builtin_font);
     assert!(app.preview_mode == PreviewMode::Dis);
     assert_eq!(
         (
@@ -39,6 +40,7 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     assert_eq!(app.text_size, settings_ui::TextSize::default());
     assert!(!app.show_preview && app.preview_mode == PreviewMode::Hex);
     assert!(!app.hide_toolbar, "the toolbar shows");
+    assert!(!app.builtin_font, "an installed C64 Pro Mono wins");
     assert_eq!(app.out_dir, "/tmp");
 
     // Nonsense: a NaN size, an unknown mode. Each falls back alone.
@@ -65,6 +67,7 @@ fn reset_appearance_leaves_folders_and_schedules_alone() {
     app.preview_mode = PreviewMode::Gfx;
     app.dual = true;
     app.hide_toolbar = true;
+    app.builtin_font = true;
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice".into();
     app.drive.dir = "/opt/cbm".into();
@@ -74,6 +77,7 @@ fn reset_appearance_leaves_folders_and_schedules_alone() {
     app.reset_appearance();
     assert_eq!(app.text_size.size, 1.0);
     assert!(!app.show_preview && !app.dual && !app.hide_toolbar);
+    assert!(!app.builtin_font);
     assert!(app.preview_mode == PreviewMode::Hex);
     assert_eq!(app.out_dir, "/tmp/out");
     assert_eq!(app.vice_dir, "/opt/vice");
@@ -201,4 +205,29 @@ fn settings_fits_a_small_window_at_a_large_text_size() {
             "{w}×{h}: the window is at {rect:?}"
         );
     }
+}
+
+/// APP-40: the font choice takes effect on the next frame, both ways,
+/// and the pictures use the font the interface is drawn in.
+#[test]
+fn the_built_in_font_can_be_chosen_and_unchosen() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let mut app = App {
+        builtin_font: true,
+        ..App::default()
+    };
+    frames(&mut app, &ctx);
+    assert!(app.font_builtin);
+    assert_eq!(&*c64_font_bytes(app.font_builtin), BUILTIN_FONT);
+    // Back to C64 Pro Mono, when it's installed.
+    app.builtin_font = false;
+    frames(&mut app, &ctx);
+    let installed = find_c64_font();
+    assert_eq!(app.font_builtin, installed.is_none());
+    match installed {
+        Some(b) => assert_eq!(&*c64_font_bytes(app.font_builtin), &b[..]),
+        None => assert_eq!(&*c64_font_bytes(app.font_builtin), BUILTIN_FONT),
+    }
+    assert_eq!(app.font_loaded, Some(false));
 }

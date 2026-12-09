@@ -30,7 +30,6 @@ the core plus one front end.
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
-| APP-40 | A built-in C64 font, so C64 Pro Mono needn't be installed: a TTF generated from Viznut's public-domain Unscii-8 (as NightCarrier's built-in Commodore font), with the PETSCII sets at C64 Pro Mono's code points (U+E000 + PETSCII, U+EE00/U+EF00 + screen code), embedded in the GUI | user's idea 2026-12-08; precedence over an installed C64 Pro Mono to decide |
 
 ---
 
@@ -219,6 +218,7 @@ Checking and inspecting a disk's structure.
 | APP-37 | Bug: picking from a File submenu (New ▸, Open Recent ▸, Convert To ▸, Add Files ▸, Export Directory ▸) left the File menu open over the window: a submenu's close only closes itself | S | Done (unreleased, #134) | found 2026-12-08 while automating hand checks |
 | APP-38 | Bug: a long notice at the top right (e.g. the error for a cut-short D64) ran off the window's left edge instead of wrapping | S | Done (unreleased, #138) | found 2026-12-08 while automating hand checks; the notice is at most 360 wide, never wider than the window allows, and wraps |
 | APP-39 | Bug: with nothing open and the preview pane on, the start screen's Open… and New Disk… ran under the preview pane at a large text size, or below the bottom panel | S | Done (unreleased, #138) | found 2026-12-08 while automating hand checks; the buttons stack when there's no room side by side, and the start screen fits its height or scrolls |
+| APP-40 | A built-in C64 font, so C64 Pro Mono needn't be installed | M | Done (unreleased, #140) | user's idea and choice 2026-12-08: an installed C64 Pro Mono wins, Settings > Use the built-in C64 font switches; `gui/assets/sector64-c64.ttf` made by `tools/c64-font/make_font.py` from Viznut's public-domain Unscii-8 (as NightCarrier's built-in Commodore font, same shapes and shades), each pixel a square, C64 Pro Mono's metrics and PETSCII code points (U+E000/U+E100 + PETSCII, U+EE00/U+EF00 + screen code); directory pictures and text-screen previews no longer need C64 Pro Mono; all 512 screen-code glyphs checked pixel for pixel against NightCarrier's table; egui's font covers what Unscii lacks (⚠) |
 
 ---
 

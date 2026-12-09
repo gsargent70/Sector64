@@ -114,6 +114,7 @@ impl App {
         self.preview_mode = PreviewMode::Hex;
         self.dual = false;
         self.hide_toolbar = false;
+        self.builtin_font = false;
         self.status = "Appearance reset: normal text, the toolbar, one pane, no preview".into();
     }
 
@@ -360,6 +361,19 @@ impl App {
         if ui.checkbox(&mut shown, "Show the toolbar").changed() {
             self.hide_toolbar = !shown;
         }
+        ui.checkbox(&mut self.builtin_font, "Use the built-in C64 font")
+            .on_hover_text(
+                "Sector64's own font, from Viznut's public-domain Unscii; \
+                 without this, C64 Pro Mono is used when it's installed",
+            );
+        hint(
+            ui,
+            if self.font_builtin {
+                "Drawn in the built-in C64 font."
+            } else {
+                "Drawn in C64 Pro Mono, which is installed."
+            },
+        );
         hint(
             ui,
             &format!(

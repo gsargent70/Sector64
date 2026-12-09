@@ -567,9 +567,9 @@ fn the_directory_exports_as_petscii_text_and_a_picture() {
         "{text}"
     );
 
-    // The picture needs the C64 font; without it, it says so.
+    // The picture is drawn in the C64 font: C64 Pro Mono or the built-in one.
     app.export_directory(DirExport::Png, &dir.join("d.png"));
-    if find_c64_font().is_some() {
+    {
         let png = std::fs::read(dir.join("d.png")).unwrap();
         // To look at it: S64_KEEP_PNG=/some/file.png.
         if let Ok(keep) = std::env::var("S64_KEEP_PNG") {
@@ -581,8 +581,6 @@ fn the_directory_exports_as_petscii_text_and_a_picture() {
         // 40 columns and a 4-character border each side, 2 pixels a pixel;
         // the header, one file, blocks free and READY., plus the border.
         assert_eq!((info.width, info.height), ((40 + 8) * 16, (4 + 8) * 16));
-    } else {
-        assert!(app.status.contains("C64 Pro Mono"), "{}", app.status);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
