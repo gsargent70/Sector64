@@ -62,7 +62,12 @@ cable, and the message says so. On a 1571 (drive 8, scratch floppy):
 `U0>M1` + `N0:TEST,01` formatted both sides (1328 blocks free), a D71
 with a file running onto side 2 wrote (188 s) and read back identical,
 and a G64 read (24 s, progress moving) written back with nibwrite left
-the whole D71 identical: nibtools need no parallel cable on a 1571.
+the whole D71 identical: nibtools need no parallel cable on a 1571. On a
+JiffyDOS 1581 (drive 8, scratch disk, 2026-12-08): `N0:SECTOR64 D81,81`
+(97 s), a whole-disk D81 write (25 min) read back identical (29 min),
+then a different D81 written with `-b` (399 blocks, 2 min 21 s): every
+used block read back as the new image's, every free block kept the old
+disk's bytes.
 
 - [ ] Open Tools > Real Drive… and look it over: is it clear what each
       button does, does the output scroll along as a tool runs, and does
@@ -78,8 +83,12 @@ the whole D71 identical: nibtools need no parallel cable on a 1571.
 - [ ] The 1571's scratch floppy holds "SECTOR64 D71" with HELLO and BIG
       (788 blocks, on both sides): on a C64 or C128, `LOAD"HELLO",8` and
       `RUN` prints HELLO FROM SECTOR64 ON A 1571.
-- [ ] If you have them: D81 on a 1581, and G64 on a 1541 with an XP1541
-      parallel cable.
+- [ ] The 1581's scratch disk holds "SECTOR64 -B" with HELLO and NEW
+      (394 blocks): on a C64 or C128, `LOAD"HELLO",8` and `RUN` prints
+      HELLO FROM SECTOR64 ON A 1581, WRITTEN WITH -B. Then, in the Real
+      Drive window, Write to Drive with a D81 open: the progress counts
+      only the disk's used blocks.
+- [ ] If you have one: G64 on a 1541 with an XP1541 parallel cable.
 - [ ] Unplug the ZoomFloppy and click Status: it says it failed, in words
       you can act on.
 

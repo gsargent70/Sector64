@@ -196,7 +196,12 @@ pub(crate) fn write_steps(format: Format, image: &str, unit: u8) -> Vec<Step> {
         Format::D64(t) => step(D64COPY, &["-e", &t.to_string(), image, &u]),
         // d64copy can't use warp mode on both sides of a 1571 disk.
         Format::D71 => step(D64COPY, &["-2", "--no-warp", image, &u]),
-        Format::D81 => step(IMGCOPY, &[image, &u]),
+        // Without -d, imgcopy takes a drive it can't identify for an 8050
+        // and refuses a D81 ("invalid imagetype for this drive type").
+        // -b writes only the blocks the image's BAM uses (the header, BAM and
+        // directory among them): a whole 1581 disk takes about 25 minutes through
+        // imgcopy, and free blocks just keep what the floppy held before.
+        Format::D81 => step(IMGCOPY, &["-b", "-d", "1581", image, &u]),
         Format::G64 => step(NIBWRITE, &[&format!("-D{u}"), image]),
     }]
 }
@@ -210,7 +215,9 @@ pub(crate) fn read_steps(format: Format, image: &str, nib: &str, unit: u8) -> Ve
         Format::D64(35) => vec![step(D64COPY, &[&u, image])],
         Format::D64(t) => vec![step(D64COPY, &["-e", &t.to_string(), &u, image])],
         Format::D71 => vec![step(D64COPY, &["-2", "--no-warp", &u, image])],
-        Format::D81 => vec![step(IMGCOPY, &[&u, image])],
+        // imgcopy reads in warp mode by default, which isn't there for a
+        // 1581: it calls a missing function and crashes at once.
+        Format::D81 => vec![step(IMGCOPY, &["--no-warp", "-d", "1581", &u, image])],
         Format::G64 => vec![
             step(NIBREAD, &[&format!("-D{u}"), nib]),
             step(NIBCONV, &[nib, image]),
@@ -431,7 +438,7 @@ mod tests {
         );
         assert_eq!(
             args(&write_steps(Format::D81, "a.d81", 10)),
-            ["imgcopy a.d81 10"]
+            ["imgcopy -b -d 1581 a.d81 10"]
         );
         assert_eq!(
             args(&write_steps(Format::G64, "a.g64", 8)),
@@ -451,7 +458,7 @@ mod tests {
         );
         assert_eq!(
             args(&read_steps(Format::D81, "d.d81", "d.nib", 11)),
-            ["imgcopy 11 d.d81"]
+            ["imgcopy --no-warp -d 1581 11 d.d81"]
         );
         assert_eq!(
             args(&read_steps(Format::G64, "d.g64", "d.nib", 8)),
@@ -559,6 +566,9 @@ mod tests {
         let p = progress("17: ****-**            50%   340/683", 0.0).unwrap();
         assert!((p - 340.0 / 683.0).abs() < 1e-6);
         assert_eq!(progress(" 1: *               0%     0/683", 0.0), Some(0.0));
+        // imgcopy writing a D81 to a real 1581.
+        let p = progress("43: ********-------- 53%  1704/3200", 0.0).unwrap();
+        assert!((p - 0.5325).abs() < 1e-4);
         let p = progress("17.0: (1:3", 41.0).unwrap();
         assert!((p - 17.0 / 41.0).abs() < 1e-6);
         assert_eq!(progress("41.0: (0", 35.0), Some(1.0));
@@ -577,6 +587,13 @@ mod tests {
             Some("drive not present")
         );
         assert!(failure(IMGCOPY, "").unwrap().contains("didn't finish"));
+        // What imgcopy printed on a real 1581 when it wasn't given -d.
+        let refused = "[Warning] invalid imagetype for this drive type\n\
+                       [Fatal] invalid imagetype for this drive type\n";
+        assert_eq!(
+            failure(IMGCOPY, refused).as_deref(),
+            Some("invalid imagetype for this drive type")
+        );
         assert_eq!(
             failure(NIBREAD, "Floppy drive initialization failed\n").as_deref(),
             Some("Floppy drive initialization failed")

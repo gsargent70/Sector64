@@ -201,6 +201,36 @@ fn a_drive_job_fails_on_the_tools_messages_even_when_they_exit_with_0() {
     assert!(log.contains("99, driver error,00,00"), "{log}");
 }
 
+/// imgcopy 0.4.99.104 segfaulted reading a real 1581 in warp mode; a tool
+/// that crashes says so, rather than "was stopped" as Cancel does.
+#[cfg(unix)]
+#[test]
+fn a_crashing_tool_is_reported_as_a_crash() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-crash",
+        &[(
+            "imgcopy",
+            "echo '[Info] copying tracks 1-80'; kill -SEGV $$",
+        )],
+    );
+    let to = temp.parent().unwrap().join("never.d81");
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp.clone();
+    app.drive.read_format = drive::Format::D81;
+    app.drive_read(to.clone(), None);
+    finish_drive_job(&mut app);
+    assert!(
+        app.status
+            .ends_with("failed: imgcopy crashed: that's a fault in the tool, not the disk"),
+        "{}",
+        app.status
+    );
+    assert!(!to.exists());
+    let args = std::fs::read_to_string(tools.join("imgcopy.args")).unwrap();
+    assert!(args.starts_with("--no-warp -d 1581 8 "), "{args}");
+}
+
 #[cfg(unix)]
 #[test]
 fn cancel_interrupts_the_tool_so_it_can_reset_the_bus() {

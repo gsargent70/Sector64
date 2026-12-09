@@ -343,6 +343,10 @@ fn run_step(
         return Err(match status.code() {
             Some(c) if last.is_empty() => format!("{} failed (exit code {c})", step.program),
             Some(c) => format!("{} failed (exit code {c}): {last}", step.program),
+            None if crashed(&status) => format!(
+                "{} crashed: that's a fault in the tool, not the disk",
+                step.program
+            ),
             None => format!("{} was stopped", step.program),
         });
     }
@@ -381,6 +385,22 @@ fn unbuffered(exe: &Path) -> std::process::Command {
         }
     }
     std::process::Command::new(exe)
+}
+
+/// Whether a tool died of a fault (a segfault, an abort) rather than being
+/// stopped: imgcopy 0.4.99.104 segfaults reading a 1581 in warp mode.
+fn crashed(status: &std::process::ExitStatus) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt as _;
+        // SIGILL, SIGABRT, SIGBUS, SIGFPE, SIGSEGV.
+        matches!(status.signal(), Some(4 | 6 | 7 | 8 | 11))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = status;
+        false
+    }
 }
 
 /// Ask a tool to stop as Ctrl+C would, so it resets the drive bus.

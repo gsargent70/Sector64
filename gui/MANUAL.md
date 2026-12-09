@@ -1350,12 +1350,24 @@ WRITE TO DRIVE
 
     D64     with d64copy (a 40-track D64 writes all 40 tracks)
     D71     with d64copy, both sides, on a 1571
-    D81     with imgcopy, on a 1581
+    D81     with imgcopy, on a 1581: only the blocks the disk
+            uses (see below)
     G64     with nibwrite, track by track, for copy-protected
             disks (a 1571, or a 1541 with a parallel cable; see
             below)
 
   CMD native disks and 8050/8250 disks can't be written.
+
+  A 1581 is slow to copy through a ZoomFloppy: imgcopy has no
+  fast mode for it, and a whole disk (3200 blocks) takes about 25
+  minutes to write and 30 to read. So a D81 is always written with
+  imgcopy's -b option, which writes only the blocks the disk's BAM
+  marks as used, the directory among them. The files on the floppy
+  are exactly those of the image; the free blocks keep whatever the
+  floppy held before, which nothing reads (though an undelete tool
+  could find old files there). A disk using 400 blocks writes in
+  under two and a half minutes. Reading always reads the whole disk, so deleted files
+  and read errors come along.
 
 READ FROM DRIVE
 

@@ -93,6 +93,17 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     buffered C stand-in to check it (skipped without `cc`).
   - With systemd 262, every OpenCBM tool prints `libudev.so.1: undefined
     symbol: keyctl` on stderr though it works; the console hides it.
+  - `imgcopy` (0.4.99.104) needs `-d 1581`: without it a drive it
+    can't identify counts as an 8050 and it refuses a D81 ("invalid
+    imagetype for this drive type", exit 0). Reading also needs
+    `--no-warp`: warp mode has no 1581 code and segfaults at once (a
+    crashed tool is reported as a crash, not "stopped"). On the user's
+    JiffyDOS 1581 a whole-disk write took 25 min and a read about 30
+    (all 3200 blocks; there is no faster mode for a 1581 in imgcopy),
+    so D81 writes use `-b`, only the blocks the image's BAM uses (the
+    user's choice, 2026-12-08; 399 blocks took 2 min 21 s; free blocks
+    keep the floppy's old bytes). Say so in the manual and release
+    notes. After a write, `I0` makes the drive re-read the new BAM.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
     bus, so Cancel and quitting send that first.
   - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a
@@ -103,13 +114,14 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     fixes it.
   Tests run fake tools (shell scripts printing d64copy's real output
   format) from a chosen folder; they're Unix-only. The user's hardware:
-  a ZoomFloppy, a JiffyDOS 1541 (no parallel cable) and a 1571, one at
-  a time as drive 8. A 1571 starts in 1541 mode: `U0>M1` before a
+  a ZoomFloppy, a JiffyDOS 1541 (no parallel cable), a 1571 and a
+  JiffyDOS 1581, one at a time as drive 8. A 1571 starts in 1541 mode: `U0>M1` before a
   double-sided format.
   Detect, Status, Directory and reads are safe to run on it; **never
   write to the drive or send a DOS command that changes the disk
   without the user's OK for that disk** (they gave it for a scratch
-  floppy on 2026-12-07; check the directory first, since floppies
+  floppy on 2026-12-07, and a scratch 1581 disk on 2026-12-08; check
+  the directory first, since floppies
   change). OpenCBM is installed from a
   locally fixed AUR package (the AUR one doesn't build with GCC 16).
 - **Screenshots without clicks:** debug builds read `SECTOR64_DEBUG`
