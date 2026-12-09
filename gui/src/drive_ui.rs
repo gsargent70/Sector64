@@ -275,19 +275,56 @@ fn run_step(
             .map(|e| Box::new(e) as Box<dyn std::io::Read + Send>),
     ]
     .into_iter()
-    .flatten()
-    .map(|mut pipe| {
+    .enumerate()
+    .filter_map(|(i, pipe)| pipe.map(|p| (i == 1, p)))
+    .map(|(is_stderr, mut pipe)| {
         let (sh, all, ctx) = (shared.clone(), all.clone(), ctx.cloned());
         std::thread::spawn(move || {
             let mut buf = [0u8; 4096];
-            while let Ok(n) = pipe.read(&mut buf) {
-                if n == 0 {
-                    break;
+            // Both streams are read at once. stdout goes on as it comes, so
+            // a progress line redrawn with \r shows live; stderr's messages
+            // (written in pieces: "[Fatal] ", the text, "\n") go on as whole
+            // lines above it, so neither breaks up the other's lines.
+            let mut partial: Vec<u8> = Vec::new();
+            loop {
+                let n = pipe.read(&mut buf).unwrap_or(0);
+                if !is_stderr {
+                    if n == 0 {
+                        break;
+                    }
+                    let text = String::from_utf8_lossy(&buf[..n]);
+                    all.lock().unwrap().push_str(&text);
+                    sh.lock().unwrap().console.feed(&text);
+                } else {
+                    partial.extend_from_slice(&buf[..n]);
+                    let end = if n == 0 {
+                        partial.len()
+                    } else {
+                        match partial.iter().rposition(|&b| b == b'\n') {
+                            Some(e) => e + 1,
+                            None => continue,
+                        }
+                    };
+                    let whole: Vec<u8> = partial.drain(..end).collect();
+                    let text = String::from_utf8_lossy(&whole);
+                    {
+                        let mut all = all.lock().unwrap();
+                        let mut sh = sh.lock().unwrap();
+                        for line in text.lines() {
+                            let line = line.trim_end_matches('\r');
+                            if !all.is_empty() && !all.ends_with('\n') {
+                                all.push('\n');
+                            }
+                            all.push_str(line);
+                            all.push('\n');
+                            sh.console.insert_line(line);
+                        }
+                    }
+                    if n == 0 {
+                        break;
+                    }
                 }
-                let text = String::from_utf8_lossy(&buf[..n]);
-                all.lock().unwrap().push_str(&text);
                 let mut sh = sh.lock().unwrap();
-                sh.console.feed(&text);
                 let latest = if sh.console.current.is_empty() {
                     sh.console.lines.last().cloned().unwrap_or_default()
                 } else {

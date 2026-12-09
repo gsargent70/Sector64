@@ -313,6 +313,17 @@ impl Console {
         }
     }
 
+    /// A whole line from the tool's other stream (stderr), put above the
+    /// line being written (a progress line on stdout) without breaking it.
+    pub(crate) fn insert_line(&mut self, line: &str) {
+        if !is_noise(line) {
+            self.lines.push(line.to_string());
+        }
+        if self.lines.len() > MAX_LINES {
+            self.lines.drain(..self.lines.len() - MAX_LINES);
+        }
+    }
+
     /// A line of Sector64's own (what it runs, how it went).
     pub(crate) fn note(&mut self, text: &str) {
         if !self.current.is_empty() {

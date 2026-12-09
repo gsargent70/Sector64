@@ -104,6 +104,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     user's choice, 2026-12-08; 399 blocks took 2 min 21 s; free blocks
     keep the floppy's old bytes). Say so in the manual and release
     notes. After a write, `I0` makes the drive re-read the new BAM.
+  - stdout and stderr are read at once: stdout goes to the console as it
+    comes (progress is `\r` then text, no line end until the next), and
+    stderr only as whole lines put above the line being written
+    (`Console::insert_line`; OpenCBM writes `[Fatal] `, the text and
+    `\n` separately). Feeding both raw garbled lines ("9c9, driver
+    error") and made a test flaky.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
     bus, so Cancel and quitting send that first.
   - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a

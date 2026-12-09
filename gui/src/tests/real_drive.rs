@@ -416,3 +416,29 @@ int main(int c, char **v) {
     finish_drive_job(&mut app);
     assert_eq!(std::fs::read_to_string(&to).unwrap(), "NIB");
 }
+
+/// A tool's stdout and stderr are read at once; a line written in pieces
+/// on one isn't broken up by the other (the log once showed "9c9, driver
+/// error" with "cbmctrl" split around it).
+#[cfg(unix)]
+#[test]
+fn lines_from_stdout_and_stderr_stay_whole() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-lines",
+        &[(
+            "cbmctrl",
+            "printf '9'; sleep 0.05; printf 'c' >&2; sleep 0.05; \
+             printf '9, driver error,00,00\\n'; sleep 0.05; \
+             printf 'bmctrl: status: busy\\n' >&2; sleep 0.05; printf 'no newline'",
+        )],
+    );
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive_run("Status of drive 9".into(), drive::status_steps(9), None);
+    finish_drive_job(&mut app);
+    let log = app.drive.console.lock().unwrap().console.text();
+    assert!(log.contains("99, driver error,00,00\n"), "{log}");
+    assert!(log.contains("cbmctrl: status: busy\n"), "{log}");
+    assert!(log.contains("no newline"), "the last piece is kept: {log}");
+}
