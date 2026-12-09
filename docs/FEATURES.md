@@ -230,7 +230,7 @@ Written 2026-12-08, after v1.0.22 was finished (cut Fri 2026-12-11). One set
 a release, one release every Friday. Call a set by its letter ("start set
 A"); each feature in it is its own PR, stacked, merged together. A set that
 runs late ships on the following Friday with whatever is merged, and the
-rest moves up. Dec 25 and Jan 1 are Fridays: say if those weeks are off.
+rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08).
 
 | Set | Release | Theme | Features |
 |---|---|---|---|
