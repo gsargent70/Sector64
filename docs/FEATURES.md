@@ -28,7 +28,6 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
-| FMT-30 | Make an EasyFlash cartridge: many PRGs (picked, or all of a disk's programs) into one EasyFlash CRT (up to 1 MB) with a start menu that lists them and runs the one picked | the user's idea, 2026-12-08; FMT-29's big brother: needs our own clean-room menu and a small file system in the flash banks (no EasyFlash or EasyProg code); the CRT reader already knows the EasyFlash type (32); check with `cartconv` and by running it in `x64sc` (`-cartcrt`) |
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 
 ---
@@ -69,6 +68,7 @@ ends).
 | FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M | Idea | the reverse of FMT-15; check by loading in VICE |
 | FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Idea | FMT-15 reports turbo parts but can't read them |
 | FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M | Idea | check with cartconv and x64sc |
+| FMT-30 | Make an EasyFlash cartridge: many PRGs (picked, or all of a disk's programs) into one EasyFlash CRT (up to 1 MB) with a start menu that lists them and runs the one picked | M | Idea | set E; the user's idea, 2026-12-08; FMT-29's big brother: needs our own clean-room menu and a small file system in the flash banks (no EasyFlash or EasyProg code); the CRT reader already knows the EasyFlash type (32); check with `cartconv` and by running it in `x64sc` (`-cartcrt`) |
 
 ## 2. Browse and preview (VIEW)
 
@@ -237,7 +237,7 @@ rest moves up. Dec 25 and Jan 1 are Fridays: say if those weeks are off.
 | B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29 |
 | C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16 |
 | D | v1.0.26 (Jan 8) | Fix and edit | EDIT-09, DISK-07, FMT-25 |
-| E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12 |
+| E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
   while the hardware is on the desk.
@@ -275,6 +275,8 @@ rest moves up. Dec 25 and Jan 1 are Fridays: say if those weeks are off.
     are already in Settings (APP-33).
   - APP-08: the window grows to fit the preview.
   - CLI-12: the core crate on crates.io.
+  - FMT-30: an EasyFlash cartridge holding many PRGs, with a start
+    menu (follows FMT-29 in set B).
 
 **After these** (larger, or waiting on something):
 - Larger features, a set of their own:
