@@ -469,7 +469,7 @@ fn a_screen_dump_previews_as_a_screen() {
         .all(|(i, &c)| c == if i % 320 < 16 { c } else { 0 }));
 
     // Saved as PETSCII, it's what the core makes.
-    let dir = std::env::temp_dir().join(format!("s64-screen-{}", std::process::id()));
+    let dir = crate::test_temp::dir("s64-screen");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("screen.seq");
     app.save_screen_petscii(&path);

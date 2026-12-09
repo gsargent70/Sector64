@@ -77,7 +77,7 @@ fn vice_runs_the_selected_program_or_else_the_first() {
 
 #[test]
 fn vice_is_found_in_the_chosen_folder_or_its_bin() {
-    let d = std::env::temp_dir().join(format!("s64-vice-find-{}", std::process::id()));
+    let d = crate::test_temp::dir("s64-vice-find");
     let bin = d.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     let exe = bin.join(format!("x128{}", std::env::consts::EXE_SUFFIX));
@@ -550,7 +550,7 @@ fn undelete_window_lists_scratched_files_and_brings_one_back() {
 fn the_directory_exports_as_petscii_text_and_a_picture() {
     let mut app = app_with_disk();
     app.add("HELLO".into(), b"\x01\x08hi");
-    let dir = std::env::temp_dir().join(format!("s64-dirx-{}", std::process::id()));
+    let dir = crate::test_temp::dir("s64-dirx");
     std::fs::create_dir_all(&dir).unwrap();
 
     app.export_directory(DirExport::Petscii, &dir.join("d.seq"));

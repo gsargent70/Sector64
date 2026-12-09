@@ -240,7 +240,7 @@ fn cancel_interrupts_the_tool_so_it_can_reset_the_bus() {
             "d64copy",
             "trap 'touch \"$(dirname \"$0\")/interrupted\"; exit 1' INT\n\
              printf '\\r 1: *   0%%     0/683'\n\
-             while true; do sleep 0.05; done",
+             i=0; while [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done",
         )],
     );
     let mut app = app_with_disk();

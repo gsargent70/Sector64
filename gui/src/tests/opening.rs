@@ -304,7 +304,7 @@ fn a_zip_of_several_lists_them_and_opens_one_on_double_click() {
 
 #[test]
 fn d80_d82_and_x64_disks_open_editable() {
-    let dir = std::env::temp_dir().join(format!("s64-d80-{}", std::process::id()));
+    let dir = crate::test_temp::dir("s64-d80");
     std::fs::create_dir_all(&dir).unwrap();
     let mut d80 = Disk::format_d80("PET DISK", "80");
     d80.write_file("HELLO", FileType::Prg, &[1, 4, 0, 0])
@@ -695,10 +695,7 @@ fn a_file_that_wont_open_says_why_in_plain_words() {
     }
     // A folder opened as a file (open_path, not the folder-to-disk route).
     let err = files::open_path(&dir).err().unwrap();
-    assert!(
-        err.contains("why-not-") && err.contains(" is a folder"),
-        "{err}"
-    );
+    assert!(err.contains("why-not is a folder"), "{err}");
 }
 
 /// What an empty window shows: why the last file didn't open, with Open

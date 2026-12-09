@@ -665,7 +665,7 @@ mod tests {
 
     #[test]
     fn tools_are_found_in_the_chosen_folder_or_its_bin() {
-        let d = std::env::temp_dir().join(format!("s64-drive-find-{}", std::process::id()));
+        let d = crate::test_temp::dir("s64-drive-find");
         let bin = d.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let exe = bin.join(format!("nibconv{}", std::env::consts::EXE_SUFFIX));

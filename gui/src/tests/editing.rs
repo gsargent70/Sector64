@@ -403,7 +403,7 @@ fn host_files_take_their_type_from_their_name_or_pc64_header() {
 
 #[test]
 fn adding_several_files_is_one_undo_step_and_reports_what_failed() {
-    let dir = std::env::temp_dir().join(format!("s64-add-files-{}", std::process::id()));
+    let dir = crate::test_temp::dir("s64-add-files");
     std::fs::create_dir_all(&dir).unwrap();
     let paths: Vec<PathBuf> = ["intro.prg", "readme.seq", "data.rel"]
         .iter()
@@ -572,7 +572,7 @@ fn failed_edits_are_not_recorded_and_history_is_capped() {
 
 #[test]
 fn undo_after_save_marks_the_disk_unsaved() {
-    let dir = std::env::temp_dir().join(format!("s64-undo-{}", std::process::id()));
+    let dir = crate::test_temp::dir("s64-undo");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("u.d64");
     let mut app = app_with_disk();
@@ -1167,7 +1167,7 @@ fn rel_and_geos_files_go_into_a_new_archive_whole() {
 
 #[test]
 fn a_folder_becomes_a_disk_or_goes_onto_the_open_one() {
-    let dir = std::env::temp_dir().join(format!("s64-folder-{}", std::process::id()));
+    let dir = crate::test_temp::dir("s64-folder");
     let _ = std::fs::remove_dir_all(&dir);
     let src = dir.join("my games");
     std::fs::create_dir_all(src.join("sub")).unwrap();

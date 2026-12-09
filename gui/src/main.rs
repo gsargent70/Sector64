@@ -28,6 +28,8 @@ mod preview;
 mod sector;
 mod settings_ui;
 #[cfg(test)]
+mod test_temp;
+#[cfg(test)]
 mod tests;
 mod toolbar;
 mod tools;

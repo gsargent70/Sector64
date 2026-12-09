@@ -76,12 +76,9 @@ fn names(app: &App) -> Vec<String> {
     app.pane.nodes.iter().map(|n| n.name.clone()).collect()
 }
 
-/// A fresh, empty scratch folder under the system temp dir.
-fn scratch(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("s64gui-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
+/// A fresh, empty scratch folder for one test, inside this run's root.
+pub(crate) fn scratch(tag: &str) -> PathBuf {
+    crate::test_temp::dir(tag)
 }
 
 fn sample_d64() -> Vec<u8> {

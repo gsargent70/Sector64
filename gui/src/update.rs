@@ -944,14 +944,7 @@ pub(crate) mod tests {
 
     /// A fresh, empty folder for one test.
     pub(crate) fn temp_dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "sector64-update-{name}-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+        crate::test_temp::dir(&format!("update-{name}-{:?}", std::thread::current().id()))
     }
 
     /// A key pair for signing test releases: (public key file text,
