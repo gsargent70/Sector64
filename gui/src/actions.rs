@@ -735,10 +735,15 @@ impl App {
     pub(crate) fn create_disk(&mut self) {
         self.sector.source.clear();
         let (disk, kind) = match self.new_fmt {
-            1 => (Disk::format_d71(&self.new_name, &self.new_id), "D71"),
-            2 => (Disk::format_d81(&self.new_name, &self.new_id), "D81"),
-            3 => (Disk::format_d80(&self.new_name, &self.new_id), "D80"),
-            4 => (Disk::format_d82(&self.new_name, &self.new_id), "D82"),
+            1..=3 => {
+                let dos = [DosFormat::Speed, DosFormat::Dolphin, DosFormat::Cbm][self.new_fmt - 1];
+                let disk = Disk::format_40(&self.new_name, &self.new_id, dos);
+                (disk, "40-track D64")
+            }
+            4 => (Disk::format_d71(&self.new_name, &self.new_id), "D71"),
+            5 => (Disk::format_d81(&self.new_name, &self.new_id), "D81"),
+            6 => (Disk::format_d80(&self.new_name, &self.new_id), "D80"),
+            7 => (Disk::format_d82(&self.new_name, &self.new_id), "D82"),
             _ => (Disk::format(&self.new_name, &self.new_id), "D64"),
         };
         self.pane.clear_history();

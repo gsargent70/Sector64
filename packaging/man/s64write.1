@@ -4,7 +4,7 @@
 s64write \- create and edit disk images
 .SH SYNOPSIS
 .nf
-s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]
+s64write format    <image> <disk name> <id> [d64|d64\-40|speeddos|dolphindos|d71|d81|d80|d82]
 s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 s64write delete    <image> <entry>
 s64write rename    <image> <entry> <new name>
@@ -26,7 +26,7 @@ s64write build     <image> <folder|manifest> [\-\-force]
 .PP
 Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD\-native D2M images and X64 files can be edited too; an X64 keeps its header). Edits are written back to the same file.
 .IP \(bu 2
-\fBformat\fR writes a fresh, empty image (a D64 unless you say \fBd71\fR, \fBd81\fR, \fBd80\fR or \fBd82\fR). It won't replace an existing file.
+\fBformat\fR writes a fresh, empty image (a D64 unless you say \fBd71\fR, \fBd81\fR, \fBd80\fR or \fBd82\fR). It won't replace an existing file. A 40\-track D64 is \fBspeeddos\fR or \fBdolphindos\fR, with tracks 36\-40 in the BAM where that DOS keeps them (749 blocks free), or \fBd64\-40\fR, the extra tracks outside the BAM as a stock 1541 formats them (664 free).
 .IP \(bu 2
 \fBadd\fR stores a host file's raw bytes as a new directory entry (type defaults to \fBprg\fR; for a PRG the bytes include the two\-byte load address). With \fBtext\fR, a host text file is converted to PETSCII and stored as a SEQ.
 .IP \(bu 2

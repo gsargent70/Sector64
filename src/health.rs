@@ -4,7 +4,7 @@
 //! - **Read errors:** the error table some images carry after the disk (a
 //!   byte per block; a G64 gets one from the sectors that didn't decode),
 //!   with the file each bad block belongs to.
-//! - **Tracks 36 to 40** of a 40-track disk: data there, and whether a file
+//! - **Tracks 36 to 40** (or 42) of a longer disk: data there, and whether a file
 //!   or the BAM knows of it.
 //! - **Lost blocks:** marked used in the BAM, but no file has them.
 //! - **Interleave:** how far apart each file's blocks are on a track, next
@@ -233,7 +233,7 @@ impl Disk {
         }
         checks.push(check);
 
-        // Tracks 36 to 40 of a 40-track disk.
+        // Tracks 36 to 40 (or 42) of a 40- or 42-track disk.
         if let Geometry::Cbm1541 { tracks } = geom {
             let mut check = HealthCheck {
                 title: "Tracks 36-40",
@@ -283,12 +283,18 @@ impl Disk {
                         }
                     }
                 }
-                let bam = match self.dos() {
-                    DosFormat::Cbm => "the BAM covers tracks 1-35 only",
-                    DosFormat::Dolphin => "the BAM covers them (DolphinDOS)",
-                    DosFormat::Speed => "the BAM covers them (SpeedDOS)",
+                let bam = match (self.dos(), tracks > 40) {
+                    (DosFormat::Cbm, _) => "the BAM covers tracks 1-35 only",
+                    (DosFormat::Dolphin, false) => "the BAM covers them (DolphinDOS)",
+                    (DosFormat::Speed, false) => "the BAM covers them (SpeedDOS)",
+                    (DosFormat::Dolphin, true) => {
+                        "the BAM covers 36-40 (DolphinDOS), but no DOS's BAM has 41-42"
+                    }
+                    (DosFormat::Speed, true) => {
+                        "the BAM covers 36-40 (SpeedDOS), but no DOS's BAM has 41-42"
+                    }
                 };
-                check.summary = format!("40 tracks; {bam}");
+                check.summary = format!("{tracks} tracks; {bam}");
                 if in_files > 0 {
                     check.level = Level::Note;
                     check

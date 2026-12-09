@@ -12,7 +12,8 @@
 //! For 40-track images the extra tracks 36–40 are stored in the tail of the
 //! same sector, but **where** depends on the DOS that wrote the disk:
 //! DolphinDOS puts them at `$AC`, SpeedDOS at `$C0`, each as five more 4-byte
-//! entries in the same format.
+//! entries in the same format. Neither has room for tracks 41 and 42 of a
+//! 42-track image: those are outside the BAM whatever the DOS.
 //!
 //! The extended offsets here are taken from the documented formats, not
 //! verified against hardware-written images, so the [`DosFormat`] is explicit
@@ -24,6 +25,9 @@ use crate::geometry::DIRECTORY_TRACK;
 
 /// Highest track in the standard BAM region.
 pub const BAM_TRACKS: u8 = 35;
+
+/// Highest track the SpeedDOS and DolphinDOS extensions cover.
+pub const EXTENDED_BAM_TRACKS: u8 = 40;
 
 /// How a disk stores its BAM. For 35-track images this is always [`Cbm`].
 ///
@@ -81,8 +85,10 @@ impl Bam {
         }
         let base = if track <= BAM_TRACKS {
             4 + (track as usize - 1) * 4
-        } else {
+        } else if track <= EXTENDED_BAM_TRACKS {
             self.dos.extended_base()? + (track as usize - 36) * 4
+        } else {
+            return None;
         };
         self.sector.get(base..base + 4)
     }

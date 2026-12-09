@@ -58,7 +58,7 @@ use sector64::repair::{Fix, RepairPlan};
 use sector64::tokenize::{tokenize, TextProblem, Tokenized};
 use sector64::{
     write_lbr, write_lnx, write_p00, write_t64, BamState, BasicDialect, BlockMap, BlockStatus,
-    Disk, FileType, GfxKind, GfxSheet, ImportFile, Owner, PicFormat,
+    Disk, DosFormat, FileType, GfxKind, GfxSheet, ImportFile, Owner, PicFormat,
 };
 
 /// One listed item: name, a short type badge, a detail line, and its decoded
@@ -280,7 +280,7 @@ struct App {
     /// in each pane) shown side by side in hex.
     compare_bytes: Option<(usize, usize)>,
     // new-image controls
-    new_fmt: usize, // 0=d64, 1=d71, 2=d81, 3=d80, 4=d82
+    new_fmt: usize, // an index into NEW_DISK_FORMATS
     new_name: String,
     new_id: String,
     // editing

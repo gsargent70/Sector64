@@ -497,6 +497,15 @@ mod tests {
             write_format(Some(Geometry::Cbm1541 { tracks: 40 }), false),
             Ok(Format::D64(40))
         );
+        // FMT-26: d64copy's end track goes to 42.
+        assert_eq!(
+            write_format(Some(Geometry::Cbm1541 { tracks: 42 }), false),
+            Ok(Format::D64(42))
+        );
+        assert_eq!(
+            args(&write_steps(Format::D64(42), "a.d64", 8))[0],
+            "d64copy -e 42 a.d64 8"
+        );
         assert_eq!(
             write_format(Some(Geometry::Cbm1571), false),
             Ok(Format::D71)

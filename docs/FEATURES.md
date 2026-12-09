@@ -65,7 +65,7 @@ ends).
 | FMT-23 | Read NIB/NBZ (nibtools raw images): decode to a D64 as a G64 is, with the same health report | M | Idea | most preserved protected disks are NIBs; follow-up to DISK-12 |
 | FMT-24 | Write a G64 from a D64, the error table's bad sectors written as bad GCR, for emulators and `nibwrite` | M | Idea | pairs with TOOL-03 |
 | FMT-25 | More CMD images: D1M and D4M, and DHD hard-drive images with several partitions | M | Idea | follow-up to FMT-03 |
-| FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S | Idea | DISK-10 only reports tracks 36-40 today |
+| FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S | Done (unreleased, #141) | started 2026-12-08: new 40-track disks in SpeedDOS ($C0), DolphinDOS ($AC) or stock layout (`Disk::format_40`, `s64write format … speeddos/dolphindos/d64-40`, New Disk's D64/40); files run onto 36-40 under SpeedDOS/DolphinDOS; 42-track D64s (205,312/206,114 bytes) open, and 41-42 are never written (no DOS's BAM has them); `c1541` reads back files written across 36-40 (it knows neither extended BAM, so the layouts come from the published format); a disk with 36-40 all full can't show its DOS and opens as stock |
 | FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M | Idea | the reverse of FMT-15; check by loading in VICE |
 | FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Idea | FMT-15 reports turbo parts but can't read them |
 | FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M | Idea | check with cartconv and x64sc |

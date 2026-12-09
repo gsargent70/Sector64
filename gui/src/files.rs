@@ -594,8 +594,9 @@ fn disk_kind(ext: &str) -> Option<(&'static str, &'static str)> {
     Some(match ext {
         "d64" => (
             "D64",
-            "174,848 bytes (35 tracks), 196,608 (40 tracks), or either with \
-             error bytes (175,531 or 197,376)",
+            "174,848 bytes (35 tracks), 196,608 (40 tracks) or 205,312 (42 \
+             tracks), or any of them with error bytes (175,531, 197,376 or \
+             206,114)",
         ),
         "d71" => ("D71", "349,696 bytes, or 351,062 with error bytes"),
         "d81" => ("D81", "819,200 bytes, or 822,400 with error bytes"),

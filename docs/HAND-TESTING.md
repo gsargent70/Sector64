@@ -49,6 +49,26 @@ and check the question waits while a file is open.
 - [ ] The look: does Open… read as the main button, and does the line
       under SECTOR64 say what it's for?
 
+### FMT-26: 40- and 42-track D64s (#141, unreleased)
+
+Checked from here: VICE's `c1541` reads back files Sector64 wrote across
+tracks 36-40 under both layouts, and on 42-track images; the New Disk
+dialog's choices and sizes by tests. `c1541` knows neither extended BAM,
+so the layouts come from the published format: only a real SpeedDOS or
+DolphinDOS drive can say they're right.
+
+- [ ] If you have a SpeedDOS or DolphinDOS drive (or a ROM for one in
+      VICE): File > New > Disk Image…, D64/40 in that DOS, add files
+      past 664 blocks, write it to a floppy (or attach it in VICE),
+      and LOAD"$",8: it shows 749 less what you used, and the files
+      on tracks 36-40 load.
+- [ ] The other way: a floppy formatted to 40 tracks by that DOS, with
+      files on it, read with Read from Drive as "D64, 40 tracks": Disk
+      Health's Tracks 36-40 names the DOS, and a file added in
+      Sector64 loads on the drive.
+- [ ] New Disk dialog: the three D64/40 choices sit indented under
+      "D64/40  40 tracks:", and hovering over each explains it.
+
 ### APP-40: the built-in C64 font (#140, unreleased)
 
 Checked from here: screenshots of the window in both fonts (the same

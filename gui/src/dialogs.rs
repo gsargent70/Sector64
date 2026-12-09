@@ -53,8 +53,13 @@ pub(crate) fn manual_section(title: &str) -> &'static str {
 /// What the unsaved-changes prompt says, given which disks have unsaved
 /// changes (e.g. "the open disk").
 /// The disk formats File > New > Disk Image offers, by `new_fmt`.
-pub(crate) const NEW_DISK_FORMATS: [(&str, &str); 5] = [
+/// The three 40-track D64s (FMT-26, `D64/40`) come straight after the
+/// 35-track one.
+pub(crate) const NEW_DISK_FORMATS: [(&str, &str); 8] = [
     ("D64", "1541, 664 blocks free"),
+    ("D64/40", "SpeedDOS, 749 blocks free"),
+    ("D64/40", "Dolphin, 749 blocks free"),
+    ("D64/40", "stock, 664 blocks free"),
     ("D71", "1571, 1328 blocks free"),
     ("D81", "1581, 3160 blocks free"),
     ("D80", "8050, 2052 blocks free"),
@@ -100,7 +105,28 @@ pub(crate) fn new_disk_ui(
     ui.add_space(8.0);
     ui.label("Format");
     for (i, (label, about)) in NEW_DISK_FORMATS.iter().enumerate() {
-        ui.radio_value(fmt, i, format!("{label}  {about}"));
+        // The 40-track kinds go under one heading, indented, so the
+        // dialog stays narrow.
+        if *label != "D64/40" {
+            ui.radio_value(fmt, i, format!("{label}  {about}"));
+            continue;
+        }
+        if NEW_DISK_FORMATS[i - 1].0 != "D64/40" {
+            ui.label("D64/40  40 tracks:");
+        }
+        let r = ui
+            .indent(("new_disk_40", i), |ui| ui.radio_value(fmt, i, *about))
+            .inner;
+        {
+            r.on_hover_text(if about.starts_with("stock") {
+                "40 tracks; 36-40 are outside the BAM, as a stock 1541 formats \
+                 them: only programs that know they're there use them"
+            } else {
+                "40 tracks, with 36-40 in the BAM where SpeedDOS or DolphinDOS \
+                 keeps them, so files can use them. Needs a drive that steps \
+                 past track 35"
+            });
+        }
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {

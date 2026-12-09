@@ -1,7 +1,7 @@
 //! `s64write` — create and edit D64 images from the shell.
 //!
 //! ```text
-//! s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]
+//! s64write format    <image> <disk name> <id> [d64|d64-40|speeddos|dolphindos|d71|d81|d80|d82]
 //! s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 //! s64write delete    <image> <entry>
 //! s64write rename    <image> <entry> <new name>
@@ -32,11 +32,12 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 
+use sector64::bam::DosFormat;
 use sector64::{Disk, FileType};
 
 const ABOUT: &str = "create and edit disk images";
 const USAGE: &str = "usage:\n  \
-    s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]\n  \
+    s64write format    <image> <disk name> <id> [d64|d64-40|speeddos|dolphindos|d71|d81|d80|d82]\n  \
     s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]\n  \
     s64write delete    <image> <entry>\n  \
     s64write rename    <image> <entry> <new name>\n  \
@@ -134,11 +135,20 @@ fn cmd_format(image: &str, name: &str, id: &str, kind: Option<&str>) -> Result<S
     }
     let disk = match kind.map(str::to_ascii_lowercase).as_deref() {
         None | Some("d64") => Disk::format(name, id),
+        // 40 tracks: stock (36-40 outside the BAM), or the BAM where
+        // SpeedDOS or DolphinDOS keeps them (FMT-26).
+        Some("d64-40") => Disk::format_40(name, id, DosFormat::Cbm),
+        Some("speeddos") => Disk::format_40(name, id, DosFormat::Speed),
+        Some("dolphindos") => Disk::format_40(name, id, DosFormat::Dolphin),
         Some("d71") => Disk::format_d71(name, id),
         Some("d81") => Disk::format_d81(name, id),
         Some("d80") => Disk::format_d80(name, id),
         Some("d82") => Disk::format_d82(name, id),
-        Some(other) => return Err(format!("unknown disk kind '{other}' (use d64, d71, d81, d80 or d82)")),
+        Some(other) => {
+            return Err(format!(
+                "unknown disk kind '{other}' (use d64, d64-40, speeddos, dolphindos, d71, d81, d80 or d82)"
+            ))
+        }
     };
     save(image, &disk)?;
     Ok(format!(
@@ -316,12 +326,17 @@ fn cmd_unzip(out_image: &str, base: &str) -> Result<String, String> {
     let mut data = Vec::new();
     for i in 1..=4u8 {
         let path = parent.join(format!("{i}!{name}"));
-        data.push(std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?);
+        data.push(
+            std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?,
+        );
     }
     let d64 = sector64::parse_zipcode([&data[0], &data[1], &data[2], &data[3]])
         .map_err(|e| format!("decoding zipcode '{base}': {e}"))?;
     std::fs::write(out_image, &d64).map_err(|e| format!("cannot write {out_image}: {e}"))?;
-    Ok(format!("unzipped {base} to {out_image} ({} bytes)", d64.len()))
+    Ok(format!(
+        "unzipped {base} to {out_image} ({} bytes)",
+        d64.len()
+    ))
 }
 
 fn cmd_rename(image: &str, entry: &str, new: &str) -> Result<String, String> {

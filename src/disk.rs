@@ -83,7 +83,7 @@ const SIDE_SECTOR_POINTER_BASE: usize = 16;
 impl Disk {
     /// Load an image from raw bytes, inferring geometry from the length.
     ///
-    /// Accepts the four standard sizes (35/40 tracks, with or without the
+    /// Accepts the standard sizes (35, 40 or 42 tracks, with or without the
     /// trailing per-block error map). The error map, when present, is ignored
     /// for data reads.
     pub fn load(bytes: impl Into<Vec<u8>>) -> Result<Disk> {
@@ -109,6 +109,7 @@ impl Disk {
         let geom = match data.len() - base {
             174848 | 175531 => Geometry::Cbm1541 { tracks: 35 },
             196608 | 197376 => Geometry::Cbm1541 { tracks: 40 },
+            205312 | 206114 => Geometry::Cbm1541 { tracks: 42 },
             349696 | 351062 => Geometry::Cbm1571,
             819200 | 822400 => Geometry::Cbm1581,
             533248 | 535331 => Geometry::Cbm8050,
@@ -145,7 +146,8 @@ impl Disk {
             g64,
             cwd: None,
         };
-        // For 1541 40-track images, guess the extended-BAM format from the sector.
+        // For 1541 40- and 42-track images, guess the extended-BAM format
+        // from the sector.
         if matches!(geom, Geometry::Cbm1541 { tracks } if tracks > bam::BAM_TRACKS) {
             if let Ok(sector) = disk.block(DIRECTORY_TRACK, 0) {
                 disk.dos = bam::detect_dos(sector, disk.track_count);
@@ -214,6 +216,30 @@ impl Disk {
         // Reserve the BAM and the first directory sector.
         disk.bam_set(DIRECTORY_TRACK, 0, true);
         disk.bam_set(DIRECTORY_TRACK, DIRECTORY_FIRST_SECTOR, true);
+        disk
+    }
+
+    /// Create a blank 40-track disk (FMT-26). With [`DosFormat::Speed`] or
+    /// [`DosFormat::Dolphin`] the BAM covers tracks 36-40 where that DOS
+    /// keeps them (`$C0` or `$AC` in 18/0), all free, so files can use them;
+    /// with [`DosFormat::Cbm`] they're outside the BAM, as a stock 1541
+    /// formats (and VICE's `c1541` makes) a 40-track image.
+    pub fn format_40(name: &str, id: &str, dos: DosFormat) -> Disk {
+        let mut disk = Disk::format(name, id);
+        let tracks = bam::EXTENDED_BAM_TRACKS;
+        disk.geom = Geometry::Cbm1541 { tracks };
+        disk.track_count = tracks;
+        disk.data_len = geometry::total_blocks(tracks) as usize * BLOCK_SIZE;
+        disk.data.resize(disk.data_len, 0);
+        disk.dos = dos;
+        if let Some((count, bitmap, _)) = disk.bam_cell(36) {
+            for track in 36..=tracks {
+                // Each extended entry is the next four bytes on: 17 free.
+                let step = (track as usize - 36) * 4;
+                disk.data[count + step] = 17;
+                disk.data[bitmap + step..bitmap + step + 3].copy_from_slice(&[0xFF, 0xFF, 0x01]);
+            }
+        }
         disk
     }
 
@@ -883,6 +909,9 @@ impl Disk {
                 if track <= bam::BAM_TRACKS {
                     let base = bam_off + 4 + (track as usize - 1) * 4;
                     Some((base, base + 1, 3))
+                } else if track > bam::EXTENDED_BAM_TRACKS {
+                    // Tracks 41-42: no DOS's BAM has room for them.
+                    None
                 } else {
                     let ext = match self.dos {
                         DosFormat::Dolphin => 0xAC,
@@ -1564,6 +1593,112 @@ mod tests {
         assert!(report.cross_linked.is_empty());
         assert_eq!(report.used_but_free, vec![(17, 0)]);
         assert!(!report.is_clean());
+    }
+
+    /// FMT-26: a blank 40-track disk keeps tracks 36-40 where its DOS
+    /// does, opens again as that DOS, and files run onto those tracks.
+    #[test]
+    fn format_40_keeps_the_extended_bam_where_each_dos_does() {
+        for (dos, at, other) in [
+            (DosFormat::Speed, 0xC0, 0xAC),
+            (DosFormat::Dolphin, 0xAC, 0xC0),
+        ] {
+            let mut disk = Disk::format_40("forty", "40", dos);
+            assert_eq!(disk.as_bytes().len(), 196608);
+            assert_eq!(disk.blocks_free().unwrap(), 664 + 5 * 17);
+            let bam = disk.block(18, 0).unwrap().to_vec();
+            for t in 0..5 {
+                let e = at + t * 4;
+                assert_eq!(
+                    &bam[e..e + 4],
+                    &[17, 0xFF, 0xFF, 0x01],
+                    "{dos:?} track {}",
+                    36 + t
+                );
+            }
+            assert!(bam[other..other + 20].iter().all(|&b| b == 0), "{dos:?}");
+            let again = Disk::load(disk.as_bytes().to_vec()).unwrap();
+            assert_eq!(again.dos(), dos);
+            assert_eq!(again.blocks_free().unwrap(), 749);
+            // A file bigger than tracks 1-35 can hold runs onto 36-40.
+            let data: Vec<u8> = (0..700 * 254).map(|i| (i * 7 % 251) as u8).collect();
+            disk.write_file("BIG", FileType::Prg, &data).unwrap();
+            let e = &disk.directory().unwrap()[0];
+            assert_eq!(disk.read_file(e.first_track, e.first_sector).unwrap(), data);
+            let on_extra = (36..=40u8)
+                .flat_map(|t| (0..17u8).map(move |s| (t, s)))
+                .filter(|&(t, s)| disk.bam_is_allocated(t, s).unwrap())
+                .count();
+            assert!(on_extra > 0, "{dos:?}: nothing went past track 35");
+            assert_eq!(disk.blocks_free().unwrap(), 749 - 700);
+            assert!(disk.validate().unwrap().is_clean(), "{dos:?}");
+            let again = Disk::load(disk.as_bytes().to_vec()).unwrap();
+            assert_eq!(again.dos(), dos);
+            assert!(again.validate().unwrap().is_clean());
+        }
+        // Stock DOS: tracks 36-40 stay outside the BAM, as c1541 makes it.
+        let disk = Disk::format_40("forty", "40", DosFormat::Cbm);
+        assert_eq!(disk.blocks_free().unwrap(), 664);
+        assert_eq!(
+            Disk::load(disk.as_bytes().to_vec()).unwrap().dos(),
+            DosFormat::Cbm
+        );
+    }
+
+    /// FMT-26: a 42-track image opens; its DOS's BAM covers 36-40, and
+    /// 41-42 are outside every BAM, so a write never lands there.
+    #[test]
+    fn a_42_track_image_opens_and_keeps_writes_off_41_and_42() {
+        for errors in [false, true] {
+            let mut img = Disk::format_40("forty-two", "42", DosFormat::Speed)
+                .as_bytes()
+                .to_vec();
+            img.resize(205312, 0);
+            if errors {
+                img.extend(std::iter::repeat_n(1u8, 802));
+            }
+            let mut disk = Disk::load(img).unwrap();
+            assert_eq!(disk.geometry(), Geometry::Cbm1541 { tracks: 42 });
+            assert_eq!(disk.dos(), DosFormat::Speed);
+            assert_eq!(disk.blocks_free().unwrap(), 749);
+            assert!(disk.bam_is_allocated(41, 0).is_err(), "41 isn't in the BAM");
+            let data = vec![0x55u8; 749 * 254];
+            disk.write_file("ALL", FileType::Prg, &data).unwrap();
+            assert_eq!(disk.blocks_free().unwrap(), 0);
+            for t in 41..=42u8 {
+                for s in 0..17u8 {
+                    assert!(disk.block(t, s).unwrap().iter().all(|&b| b == 0), "{t}/{s}");
+                }
+            }
+            assert!(matches!(
+                disk.write_file("MORE", FileType::Prg, &[1, 2]),
+                Err(Error::DiskFull)
+            ));
+            assert!(disk.validate().unwrap().is_clean());
+        }
+    }
+
+    /// FMT-26: on a full 40-track disk both extended BAM regions are all
+    /// zeros, so nothing tells SpeedDOS, DolphinDOS and stock DOS apart: it
+    /// opens as stock DOS. That's safe: the blocks on 36-40 count as in use,
+    /// it validates clean, and a write still finds no room.
+    #[test]
+    fn a_full_extended_disk_opens_as_stock_dos_and_stays_whole() {
+        let mut disk = Disk::format_40("full", "ff", DosFormat::Speed);
+        let data: Vec<u8> = (0..749 * 254).map(|i| (i % 249) as u8).collect();
+        disk.write_file("ALL", FileType::Prg, &data).unwrap();
+        let mut again = Disk::load(disk.as_bytes().to_vec()).unwrap();
+        assert_eq!(again.dos(), DosFormat::Cbm);
+        let e = &again.directory().unwrap()[0];
+        assert_eq!(
+            again.read_file(e.first_track, e.first_sector).unwrap(),
+            data
+        );
+        assert!(again.validate().unwrap().is_clean());
+        assert!(matches!(
+            again.write_file("MORE", FileType::Prg, &[1]),
+            Err(Error::DiskFull)
+        ));
     }
 
     /// A 40-track image whose extended BAM is in the DolphinDOS location.

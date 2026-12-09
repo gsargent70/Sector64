@@ -499,7 +499,7 @@ left out (they're listed on stderr), and `2` when nothing was written.
 ### `s64write` — create and edit disk images
 
 ```
-s64write format    <image> <disk name> <id> [d64|d71|d81|d80|d82]
+s64write format    <image> <disk name> <id> [d64|d64-40|speeddos|dolphindos|d71|d81|d80|d82]
 s64write add       <image> <cbm name> <host file> [prg|seq|usr|text]
 s64write delete    <image> <entry>
 s64write rename    <image> <entry> <new name>
@@ -522,7 +522,10 @@ Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD-native
 D2M images and X64 files can be edited too; an X64 keeps its header). Edits are written back to the same file.
 
 - `format` writes a fresh, empty image (a D64 unless you say `d71`,
-  `d81`, `d80` or `d82`). It won't replace an existing file.
+  `d81`, `d80` or `d82`). It won't replace an existing file. A 40-track
+  D64 is `speeddos` or `dolphindos`, with tracks 36-40 in the BAM where
+  that DOS keeps them (749 blocks free), or `d64-40`, the extra tracks
+  outside the BAM as a stock 1541 formats them (664 free).
 - `add` stores a host file's raw bytes as a new directory entry (type
   defaults to `prg`; for a PRG the bytes include the two-byte load
   address). With `text`, a host text file is converted to PETSCII and

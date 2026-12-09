@@ -694,6 +694,8 @@ fn ctrl_n_opens_the_new_disk_dialog_and_enter_creates_the_disk() {
         "NEW DISK IMAGE",
         "Disk name",
         "D81  1581, 3160 blocks free",
+        "D64/40  40 tracks:",
+        "SpeedDOS, 749 blocks free",
         "Create",
     ] {
         let (_, rect) = texts
@@ -716,7 +718,7 @@ fn ctrl_n_opens_the_new_disk_dialog_and_enter_creates_the_disk() {
     let _ = frame(&mut app, vec![key(egui::Key::N, egui::Modifiers::COMMAND)]);
     app.new_name = "GAMES".into();
     app.new_id = "G1".into();
-    app.new_fmt = 2;
+    app.new_fmt = 5;
     let _ = frame(&mut app, vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
     assert!(!app.show_new_disk);
     let ed = app.pane.disk.as_ref().expect("a disk was created");
@@ -739,11 +741,22 @@ fn new_disk_formats_say_how_many_blocks_are_free() {
             ..Default::default()
         };
         app.apply(Act::Create);
-        let free = app.pane.disk.as_ref().unwrap().disk.blocks_free().unwrap();
+        let disk = &app.pane.disk.as_ref().unwrap().disk;
+        let free = disk.blocks_free().unwrap();
         assert!(
             about.ends_with(&format!(" {free} blocks free")),
             "{about}: {free}"
         );
+        // FMT-26: the 40-track ones are 40 tracks, in the DOS they name.
+        if NEW_DISK_FORMATS[i].0 == "D64/40" {
+            assert_eq!(disk.track_count(), 40, "{about}");
+            let dos = match about.split(", ").next() {
+                Some("SpeedDOS") => DosFormat::Speed,
+                Some("Dolphin") => DosFormat::Dolphin,
+                _ => DosFormat::Cbm,
+            };
+            assert_eq!(disk.dos(), dos, "{about}");
+        }
     }
 }
 

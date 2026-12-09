@@ -613,12 +613,30 @@ CREATING A NEW DISK
   Disk dialog:
       Disk name   up to 16 characters
       ID          two characters, shown after the name
-      Format      D64 (1541, 664 blocks free), D71 (1571, 1328),
-                  D81 (1581, 3160), D80 (8050, 2052) or D82
-                  (8250, 4133)
+      Format      D64 (1541, 664 blocks free), D64/40 (40
+                  tracks; see below), D71 (1571, 1328), D81
+                  (1581, 3160), D80 (8050, 2052) or D82 (8250,
+                  4133)
   Click Create or press Enter; Esc or Cancel closes it. A freshly
   formatted, empty image is created (unsaved). Use Save As… to
   write it to a file.
+
+  A stock 1541 formats 35 tracks, but most drives can step to 40,
+  and SpeedDOS and DolphinDOS format 40 and use tracks 36 to 40
+  for files. Each keeps those tracks' BAM in a different place, so
+  D64/40 comes three ways:
+      SpeedDOS    749 blocks free; the BAM for 36-40 where
+                  SpeedDOS keeps it
+      Dolphin     749 blocks free; where DolphinDOS keeps it
+      stock       664 blocks free; 36-40 are outside the BAM,
+                  as a stock 1541 (or VICE) formats 40 tracks
+  When Sector64 opens a 40- or 42-track D64 it looks at the BAM to
+  tell which DOS made it, and files written to it then use tracks
+  36 to 40 the same way. A disk whose tracks 36-40 are all full no
+  longer shows which DOS made it, and opens as stock: nothing is
+  lost, but new files stay on tracks 1-35. No DOS has BAM room for
+  tracks 41 and 42 of a 42-track D64: Sector64 opens one and keeps
+  what's there, but never writes files to them.
 
 A DISK FROM A FOLDER
 
@@ -881,7 +899,7 @@ disk you can open, G64 and D2M included:
                      file each one is in. A G64's sectors that
                      don't decode count, and they're found as
                      VICE finds them.
-    Tracks 36-40     on a 40-track disk: data there, and
+    Tracks 36-40     on a 40- or 42-track disk: data there, and
                      whether a file or the BAM knows of it.
                      On a G64: anything written on tracks
                      36 to 42, and how many sectors there
@@ -1345,7 +1363,8 @@ WRITE TO DRIVE
   drive, after asking: everything on that floppy is lost. It
   writes a copy, so unsaved edits are included.
 
-    D64     with d64copy (a 40-track D64 writes all 40 tracks)
+    D64     with d64copy (a 40- or 42-track D64 writes all its
+            tracks)
     D71     with d64copy, both sides, on a 1571
     D81     with imgcopy, on a 1581: only the blocks the disk
             uses (see below)
