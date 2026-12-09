@@ -138,6 +138,32 @@ fn s64val_checks_each_and_exits_with_the_worst() {
     assert_eq!(code, Some(0));
 }
 
+/// CLI-13: a folder stands for the disk images in it, and the archives
+/// beside them (the T64 here) are left out rather than failing the check.
+/// An archive named on its own says what it is.
+#[test]
+fn s64val_leaves_archives_out_of_a_folder() {
+    let at = tmp("val-archives");
+    let c = collection(&at);
+    let exe = env!("CARGO_BIN_EXE_s64val");
+    let (code, out, err) = run(exe, &["-r", c.to_str().unwrap()]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert_eq!(out.matches("==>").count(), 3, "{out}");
+    assert_eq!(out.matches("OK: no inconsistencies").count(), 3, "{out}");
+    assert!(!out.contains("tape.t64") && err.is_empty(), "{out}{err}");
+
+    let only = at.join("only-archives");
+    fs::create_dir_all(&only).unwrap();
+    fs::copy(c.join("tape.t64"), only.join("tape.t64")).unwrap();
+    let (code, _, err) = run(exe, &[only.to_str().unwrap()]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("no disk images in it"), "{err}");
+
+    let (code, _, err) = run(exe, &[c.join("tape.t64").to_str().unwrap()]);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("is an archive, not a disk image"), "{err}");
+}
+
 #[test]
 fn s64find_searches_folders() {
     let at = tmp("find");

@@ -41,7 +41,7 @@ s64tap game.tap
 .IP \(bu 2
 \fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
 .IP \(bu 2
-\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it, in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
+\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it (for \fBs64val\fR, the disk images only), in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
 .PP
 .RS 4
 .nf

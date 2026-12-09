@@ -138,6 +138,12 @@ fn ext_of(name: &str) -> String {
     }
 }
 
+/// Whether a file of this name is a disk image Sector64 reads (by its
+/// extension), as opposed to an archive or a single file.
+pub fn is_disk_image(name: &str) -> bool {
+    DISK_EXTS.contains(&ext_of(name).as_str())
+}
+
 /// Whether Sector64 opens a file of this name: a disk image, or an archive
 /// [`read_archive`] reads.
 pub fn opens(name: &str) -> bool {

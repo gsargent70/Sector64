@@ -58,8 +58,9 @@ what it says.
   listed with each tool; a value that isn't known is `null`.
 - **Many files at once**: `s64ls`, `s64val`, `s64find`, `s64conv -d` and
   `s64extract -d` take several inputs, and a folder stands for the disk
-  images and archives in it, in name order (`-r` takes in its folders
-  too; names starting with a dot are left out). A name with `*` or `?` in
+  images and archives in it (for `s64val`, the disk images only), in
+  name order (`-r` takes in its folders too; names starting with a dot
+  are left out). A name with `*` or `?` in
   it, as a Windows shell passes it on, stands for the files it matches.
   Each input's output follows a `==> path <==` line; with `--json` it's
   one array, each report with its `path`. The exit status is the worst
@@ -176,7 +177,9 @@ s64val --repair [--all] [--dry-run] [--json] [-o <out>] [-r] <image or folder>..
 s64val --relay [--dry-run] [-o <out>] [-r] <image or folder>...
 ```
 
-Given several images (or folders), it does the same to each in turn;
+A folder stands for the disk images in it only: archives beside them
+are left out, since there's no disk in them to check. Given several
+images (or folders), it does the same to each in turn;
 `--repair` and `--relay` then write each back in place, so `-o` takes one
 image only.
 

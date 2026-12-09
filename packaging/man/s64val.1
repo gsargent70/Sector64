@@ -11,7 +11,7 @@ s64val \-\-relay [\-\-dry\-run] [\-o <out>] [\-r] <image or folder>...
 .fi
 .SH DESCRIPTION
 .PP
-Given several images (or folders), it does the same to each in turn; \fB\-\-repair\fR and \fB\-\-relay\fR then write each back in place, so \fB\-o\fR takes one image only.
+A folder stands for the disk images in it only: archives beside them are left out, since there's no disk in them to check. Given several images (or folders), it does the same to each in turn; \fB\-\-repair\fR and \fB\-\-relay\fR then write each back in place, so \fB\-o\fR takes one image only.
 .PP
 Walks every file's block chain and compares it to the Block Availability Map, reporting cross\-linked blocks and blocks that are in use but marked free. Exits non\-zero if the disk is inconsistent or structurally broken, so it is usable in scripts:
 .PP
@@ -123,7 +123,7 @@ Dry run: nothing written.
 .IP \(bu 2
 \fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
 .IP \(bu 2
-\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it, in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
+\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it (for \fBs64val\fR, the disk images only), in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
 .PP
 .RS 4
 .nf

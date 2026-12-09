@@ -135,7 +135,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
-    let paths = match common::expand_inputs(&inputs, recursive) {
+    let paths = match common::expand_disk_inputs(&inputs, recursive) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("s64val: {e}");
@@ -206,7 +206,15 @@ fn run_one(path: &std::ffi::OsStr, o: &Opts) -> u8 {
     let disk = match Disk::load(bytes) {
         Ok(d) => d,
         Err(e) => {
-            eprintln!("s64val: {e}");
+            let name = path.to_string_lossy();
+            if !sector64::listing::is_disk_image(&name) && sector64::listing::opens(&name) {
+                eprintln!(
+                    "s64val: {name} is an archive, not a disk image: there's no disk \
+                     to check (s64ls lists what's in it)"
+                );
+            } else {
+                eprintln!("s64val: {e}");
+            }
             return 1;
         }
     };

@@ -162,6 +162,8 @@ disk's bytes.
       checked fine, but each archive in the folder (.ARC, .lnx, .tap,
       .p00 …) printed "unknown D64 image size" and made the exit status
       1, so a collection with archives always fails. Bug CLI-13.
+      Fixed in #136: archives are left out of a folder; try it again on
+      your collection.
 
 ### EDIT-20: make a disk from a folder or a manifest (#111, v1.0.20)
 
