@@ -28,6 +28,7 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
+| FMT-30 | Make an EasyFlash cartridge: many PRGs (picked, or all of a disk's programs) into one EasyFlash CRT (up to 1 MB) with a start menu that lists them and runs the one picked | the user's idea, 2026-12-08; FMT-29's big brother: needs our own clean-room menu and a small file system in the flash banks (no EasyFlash or EasyProg code); the CRT reader already knows the EasyFlash type (32); check with `cartconv` and by running it in `x64sc` (`-cartcrt`) |
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 
 ---
