@@ -29,7 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
-| TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | once FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
 
 ---
 
@@ -156,6 +155,7 @@ Checking and inspecting a disk's structure.
 | TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M | Idea | needs the device to test on |
 | TOOL-05 | Run in VICE reuses a VICE that's already running (attach and autostart through its remote monitor) instead of starting a new one | S | Idea | follow-up to TOOL-01 |
 | TOOL-06 | Export for SD2IEC, Pi1541 and Kung Fu Flash: a folder of images with names those devices take, and optionally a file browser PRG | S | Idea | |
+| TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | S | Idea | set A, after FMT-23 reads NIB; a NIB holds more of a protected disk than the G64 nibconv makes from it |
 
 ## 6. Command-line tools (CLI)
 
@@ -222,20 +222,78 @@ Checking and inspecting a disk's structure.
 
 ---
 
-## Suggested order (a design choice; the user decides)
+## Feature sets: the next five releases (a design choice; the user decides)
 
-1. _(Done in v1.0.20)_ **For people making C64 software** (all small): EDIT-20 (make a disk from a folder, or `s64write build` from a manifest), CLI-11 (the tools on folders and globs), VIEW-17 (export the directory as a PNG or PETSCII text).
-2. _(Done in v1.0.20)_ **Finish what's started** (follow-ups to v1.0.19): EDIT-19 (REL members of an LNX onto a disk in the GUI), FMT-21 (browse into CMD subdirectories in the pane), FMT-22 (copy and convert subdirectories), DISK-13 (re-lay CMD native disks).
-3. _(Done in v1.0.20)_ **Inspecting and comparing:** VIEW-13 (hex diff in Compare), then EDIT-15 (whole-file hex editor, reusing that hex view), DISK-14 (BAM editor in the Disk Map), VIEW-12 (PETSCII screen dumps).
-4. **For collectors and preservation:** FMT-23 (NIB/NBZ, with the G64 health checks), DISK-15 (collection catalog: duplicates and search across many images), DISK-16 (match images against a DAT file), FMT-26 (40- and 42-track D64s).
-5. **More ways out:** FMT-24 (write a G64), FMT-27 (write a TAP), FMT-29 (PRG to cartridge), FMT-25 (D1M/D4M and CMD hard-drive images), TOOL-05 (reuse a running VICE), TOOL-06 (export for SD2IEC, Pi1541 and Kung Fu Flash).
-6. **Previews:** VIEW-14 (BASIC 3.5, 4.0 and VIC-20), VIEW-15 (FLI and other picture formats), VIEW-08 (geoPaint), VIEW-16 (disassembler labels and source export).
-7. **Larger features:** EDIT-09 (BASIC renumber and find/replace), DISK-07 (repair broken REL and GEOS files), CLI-10 (`s64sh` shell), EDIT-21 (unpack crunched programs in a 6502 emulator), FMT-28 (turbo tape loaders).
-8. **Platform, reach and polish:** APP-22 (text size, themes, remembered layout), APP-25 (tabs), APP-08 (window fits its content), APP-23 (browser build for the itch page), APP-24 (Flatpak and AppImage; AUR once the account exists), CLI-12 (the core on crates.io); for macOS APP-10 (open from Finder), APP-11 (signing, once there's an Apple Developer account), APP-12 (Mac GUI tests in CI); TOOL-02 when winit can drag out.
+Written 2026-12-08, after v1.0.22 was finished (cut Fri 2026-12-11). One set
+a release, one release every Friday. Call a set by its letter ("start set
+A"); each feature in it is its own PR, stacked, merged together. A set that
+runs late ships on the following Friday with whatever is merged, and the
+rest moves up. Dec 25 and Jan 1 are Fridays: say if those weeks are off.
 
-Next, for the 2026-12-11 release (the user's call, 2026-12-07): TOOL-03 (OpenCBM), built in #124. Still waiting on hardware: TOOL-04 (needs a 1541 Ultimate or Ultimate 64). FMT-24 in group 5 is ready for TOOL-03 when it comes back.
+| Set | Release | Theme | Features |
+|---|---|---|---|
+| A | v1.0.23 (Dec 18) | Preservation, with the real drives | FMT-23, TOOL-08, FMT-24, DISK-16 |
+| B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29 |
+| C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16 |
+| D | v1.0.26 (Jan 8) | Fix and edit | EDIT-09, DISK-07, FMT-25 |
+| E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12 |
 
-Releases: groups 1, 2 and 3 went out together as v1.0.20; APP-27 and APP-26 as v1.0.21. From now on a release goes out every Friday with whatever is merged (the user's choice, 2026-12-07); group 4 follows TOOL-03.
+- **Set A: Preservation, with the real drives.** Builds on TOOL-03
+  while the hardware is on the desk.
+  - FMT-23: open NIB and NBZ files as a G64 opens, with the same health
+    report.
+  - TOOL-08: Read from Drive keeps the NIB as well as the G64.
+  - FMT-24: write a G64 from a D64, with bad sectors from its error table,
+    so `nibwrite` can make a protected copy.
+  - DISK-16: identify images against a DAT file the user supplies.
+- **Set B: Collections and more ways out.**
+  - DISK-15: a catalog of a whole folder tree of images, with duplicates
+    and search.
+  - TOOL-06: export a folder of images for SD2IEC, Pi1541 and Kung Fu Flash.
+  - TOOL-05: Run in VICE reuses a VICE that's already running.
+  - FMT-27: write a TAP from PRGs.
+  - FMT-29: turn a PRG into an autostarting cartridge.
+  - Each is checked against VICE (`c1541`, `cartconv`, `x64sc`).
+- **Set C: Previews.**
+  - VIEW-14: BASIC 3.5 (Plus/4, C16), 4.0 (PET) and VIC-20 programs,
+    checked against `petcat`.
+  - VIEW-15: FLI, AFLI and other picture formats, pixel-checked against
+    VICE.
+  - VIEW-16: disassembler labels, and assembler source that builds back to
+    the same bytes.
+- **Set D: Fix and edit.**
+  - EDIT-09: BASIC renumber and find/replace.
+  - DISK-07: repair broken REL and GEOS files, where today DISK-04 can
+    only remove them.
+  - FMT-25: D1M and D4M, and CMD hard-drive images with several
+    partitions.
+- **Set E: Reach and polish.**
+  - APP-24: Flatpak and AppImage, and the AUR once the account exists.
+  - APP-25: tabs, several disks in each pane.
+  - APP-22: what's left of it, the colour themes; text size and the panes
+    are already in Settings (APP-33).
+  - APP-08: the window grows to fit the preview.
+  - CLI-12: the core crate on crates.io.
+
+**After these** (larger, or waiting on something):
+- Larger features, a set of their own:
+  - VIEW-08: geoPaint pictures.
+  - EDIT-21: unpack crunched programs in a 6502 emulator.
+  - FMT-28: turbo tape loaders.
+  - CLI-10: the `s64sh` shell.
+  - APP-23: a browser build for the itch page.
+- Waiting on hardware or accounts:
+  - TOOL-04: needs a 1541 Ultimate or Ultimate 64.
+  - TOOL-07: needs an IEEE-488 drive.
+  - APP-11: needs an Apple Developer account.
+- Waiting on winit or Mac access: TOOL-02, APP-10 and APP-12.
+
+**Earlier order, kept for the record:**
+- Groups 1-3 (builders, finishing started work, inspecting and
+  comparing) shipped in v1.0.20, and APP-26 and APP-27 in v1.0.21.
+- v1.0.22 holds TOOL-03 (real drives), the 2026-12 review fixes
+  (APP-30 to APP-40), CLI-13 and FMT-26.
+- The rest of groups 4-8 became the sets above.
 
 ## Done by release
 
