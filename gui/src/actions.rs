@@ -2337,6 +2337,9 @@ impl App {
         ctx.request_repaint_after(std::time::Duration::from_millis(80));
 
         let mut dismiss: Option<usize> = None;
+        // At most 360 wide, and never wider than the window leaves room for
+        // (APP-38: a long notice ran off the window's left edge).
+        let max_w = 360.0f32.min(ctx.screen_rect().width() - 48.0).max(120.0);
         egui::Area::new(egui::Id::new("toasts"))
             // Upper-right, clear of the menu bar's left-aligned items.
             .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 52.0))
@@ -2360,15 +2363,18 @@ impl App {
                                 ..Default::default()
                             })
                             .show(ui, |ui| {
-                                ui.set_max_width(360.0);
-                                ui.horizontal(|ui| {
+                                ui.set_max_width(max_w);
+                                ui.horizontal_top(|ui| {
                                     ui.label(
                                         egui::RichText::new(t.kind.tag()).color(accent).strong(),
                                     );
-                                    ui.add(egui::Label::new(
-                                        egui::RichText::new(&t.text)
-                                            .color(c64::TEXT.gamma_multiply(a)),
-                                    ));
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(&t.text)
+                                                .color(c64::TEXT.gamma_multiply(a)),
+                                        )
+                                        .wrap(),
+                                    );
                                 });
                             })
                             .response;

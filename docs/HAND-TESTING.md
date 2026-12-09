@@ -49,6 +49,18 @@ and check the question waits while a file is open.
 - [ ] The look: does Open… read as the main button, and does the line
       under SECTOR64 say what it's for?
 
+### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
+
+Checked by tests from the drawn layout (the text's position on screen),
+not by eye.
+
+- [ ] Open a cut-short or damaged file: the notice at the top right
+      wraps onto several lines inside the window.
+- [ ] With nothing open, turn the preview pane on (Ctrl+P), set Edit >
+      Settings > Text size to the largest and make the window narrow:
+      Open… and New Disk… sit one above the other, left of the preview
+      pane, and the start screen scrolls if it doesn't fit.
+
 ### TOOL-03: real drives (#124, unreleased)
 
 Already checked from here on the JiffyDOS 1541 through the ZoomFloppy:

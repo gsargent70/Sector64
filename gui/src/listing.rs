@@ -181,21 +181,37 @@ fn start_buttons(ui: &mut egui::Ui) -> (bool, bool) {
         })
         .sum::<f32>()
         + gap;
-    let margin = ((ui.available_width() - width) / 2.0).max(0.0);
-    let mut clicked = (false, false);
-    ui.horizontal(|ui| {
-        ui.add_space(margin);
-        clicked.0 = add_primary(ui, labels[0])
+    let open = |ui: &mut egui::Ui| {
+        add_primary(ui, labels[0])
             .on_hover_text(format!(
                 "pick a disk image or archive ({})",
                 key_name("Ctrl+O")
             ))
-            .clicked();
-        ui.add_space(gap - ui.spacing().item_spacing.x);
-        clicked.1 = ui
-            .add(egui::Button::new(labels[1]).min_size(egui::vec2(0.0, 26.0)))
+            .clicked()
+    };
+    let new = |ui: &mut egui::Ui| {
+        ui.add(egui::Button::new(labels[1]).min_size(egui::vec2(0.0, 26.0)))
             .on_hover_text(format!("a blank D64, D71 or D81 ({})", key_name("Ctrl+N")))
-            .clicked();
+            .clicked()
+    };
+    let mut clicked = (false, false);
+    if width > ui.available_width() {
+        // Too narrow for both side by side (APP-39: beside the preview pane
+        // at a large text size, New Disk… ran under the pane): one above
+        // the other.
+        ui.vertical_centered(|ui| {
+            clicked.0 = open(ui);
+            ui.add_space(6.0);
+            clicked.1 = new(ui);
+        });
+        return clicked;
+    }
+    let margin = ((ui.available_width() - width) / 2.0).max(0.0);
+    ui.horizontal(|ui| {
+        ui.add_space(margin);
+        clicked.0 = open(ui);
+        ui.add_space(gap - ui.spacing().item_spacing.x);
+        clicked.1 = new(ui);
     });
     clicked
 }
@@ -341,30 +357,49 @@ pub(crate) fn pane_ui(
                 );
             }
         };
-        if let Some(why) = &pane.open_error {
-            // The last file didn't open: why, in the middle, and the way on.
-            ui.vertical_centered(|ui| {
-                ui.add_space((ui.available_height() * 0.3 - 40.0).max(8.0));
-                open_error_ui(ui, why, acts);
-                if !recent.is_empty() {
-                    ui.add_space(20.0);
-                    recent_ui(ui, recent, acts);
-                }
+        // It scrolls when it's taller than the pane, and the space above it
+        // shrinks so it fits when it can (a large text size in a short
+        // window put the buttons below the bottom panel). Its height comes
+        // from the frame before.
+        let height = ui.available_height();
+        let measured = ui.id().with(("start_height", side));
+        let last_h: f32 = ui.ctx().data(|d| d.get_temp(measured)).unwrap_or(0.0);
+        let fit = (height - last_h) / 2.0;
+        egui::ScrollArea::vertical()
+            .id_salt(("start", side))
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let top = if pane.open_error.is_some() {
+                    height * 0.3 - 40.0
+                } else if recent.is_empty() {
+                    height * 0.5 - 70.0
+                } else {
+                    height * 0.25
+                };
+                ui.add_space(top.min(fit).max(8.0));
+                let h = ui
+                    .vertical_centered(|ui| {
+                        if let Some(why) = &pane.open_error {
+                            // The last file didn't open: why, and the way on.
+                            open_error_ui(ui, why, acts);
+                            if !recent.is_empty() {
+                                ui.add_space(20.0);
+                                recent_ui(ui, recent, acts);
+                            }
+                        } else {
+                            intro(ui, acts);
+                            if !recent.is_empty() {
+                                // The recent files as links.
+                                ui.add_space(16.0);
+                                recent_ui(ui, recent, acts);
+                            }
+                        }
+                    })
+                    .response
+                    .rect
+                    .height();
+                ui.ctx().data_mut(|d| d.insert_temp(measured, h));
             });
-        } else if recent.is_empty() {
-            ui.vertical_centered(|ui| {
-                ui.add_space((ui.available_height() * 0.5 - 70.0).max(8.0));
-                intro(ui, acts);
-            });
-        } else {
-            // Start screen: the intro, then the recent files as links.
-            ui.vertical_centered(|ui| {
-                ui.add_space((ui.available_height() * 0.25).max(8.0));
-                intro(ui, acts);
-                ui.add_space(16.0);
-                recent_ui(ui, recent, acts);
-            });
-        }
         return;
     }
     // Disk/archive header, shown as a fixed title row above the files

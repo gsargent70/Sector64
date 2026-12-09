@@ -740,3 +740,114 @@ fn ctrl_q_closes_the_window_without_freezing_it() {
         .expect("the frame froze on Ctrl+Q");
     assert!(close, "Ctrl+Q didn't ask the window to close");
 }
+
+/// APP-38: a long notice wraps inside the window instead of running off
+/// its left edge, at the normal size and in a narrow window.
+#[test]
+fn a_long_notice_wraps_inside_the_window() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = App::default();
+    let long = "Couldn't open cut-short.d64: the file is 170000 bytes, shorter than \
+                any D64 (174848 bytes for 35 tracks), so part of the disk is missing \
+                and Sector64 won't guess at the rest of it";
+    app.status = long.into();
+    for width in [1280.0, 420.0] {
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(width, 800.0),
+            )),
+            ..Default::default()
+        };
+        let mut out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+        for _ in 0..3 {
+            out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+        }
+        // The toast's text: drawn as one galley, apart from the status line.
+        let drawn: Vec<_> = drawn_texts(&out)
+            .into_iter()
+            .filter(|(t, _)| t == long)
+            .collect();
+        assert!(!drawn.is_empty(), "the notice is drawn at {width}");
+        for (_, r) in drawn {
+            assert!(
+                r.min.x >= 0.0 && r.max.x <= width,
+                "at width {width} the notice spans {r:?}"
+            );
+        }
+    }
+}
+
+/// APP-39: with nothing open and the preview pane on, the start screen's
+/// text stays left of the pane (it ran under it at 130%).
+#[test]
+fn the_start_screen_stays_clear_of_the_preview_pane() {
+    for recent in [false, true] {
+        for width in [700.0, 900.0, 1280.0] {
+            let ctx = egui::Context::default();
+            load_c64_font(&ctx);
+            apply_c64_theme(&ctx);
+            let mut app = App {
+                show_preview: true,
+                ..App::default()
+            };
+            app.text_size.size = 1.3;
+            if recent {
+                app.recent = vec!["/tmp/a very long name for a recent disk image.d64".into()];
+            }
+            let input = || egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(width, 800.0) / 1.3,
+                )),
+                ..Default::default()
+            };
+            let mut out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+            for _ in 0..3 {
+                out = ctx.run(input(), |ctx| app.frame_ui(ctx));
+            }
+            let texts = drawn_texts(&out);
+            let pane_left = texts
+                .iter()
+                .find(|(t, _)| t.starts_with("PREVIEW"))
+                .map(|(_, r)| r.min.x)
+                .expect("the preview pane is drawn");
+            // The bottom panel starts at its "Open:" label.
+            let bottom = texts
+                .iter()
+                .find(|(t, _)| t.starts_with("Open:"))
+                .map(|(_, r)| r.min.y)
+                .expect("the bottom panel is drawn");
+            let start: Vec<_> = texts
+                .iter()
+                .filter(|(t, r)| {
+                    r.min.y > 40.0
+                        && (t.contains("Commodore disk images")
+                            || t == "SECTOR64"
+                            || t.contains("drop a disk")
+                            || t == "Open…"
+                            || t == "New Disk…")
+                })
+                .collect();
+            for button in ["Open…", "New Disk…"] {
+                assert!(
+                    start.iter().any(|(t, _)| t == button),
+                    "at {width} (recent {recent}) {button} isn't drawn"
+                );
+            }
+            for (t, r) in start {
+                assert!(
+                    r.max.x <= pane_left,
+                    "at {width} (recent {recent}) {t:?} ends at {} under the pane at {pane_left}",
+                    r.max.x
+                );
+                assert!(
+                    r.max.y <= bottom,
+                    "at {width} (recent {recent}) {t:?} runs under the bottom panel"
+                );
+            }
+        }
+    }
+}
