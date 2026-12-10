@@ -9,202 +9,55 @@ Things the automated tests, the oracles (VICE's `c1541`, `cartconv`,
 - disk images and pictures from real collections (which can't be committed)
 - how things look and feel
 
-Each feature's PR adds its items here. Tick an item when it's been tried,
-with the date and what happened, and move it to **Done** in the next
-change. Anything that turns out wrong becomes a bug in `docs/FEATURES.md`.
+The checks are grouped by what you need in front of you, so each setup is
+done once, and numbered, so a reply can be as short as "1 pass, 2 pass,
+3 fail: text cut off". Numbers stay with their check: a new one takes the
+next free number, whatever its group, and numbers aren't used again.
+
+Each feature's PR adds its items here, in the group whose setup they need,
+ending with the feature's ID, PR and release. Tick an item when it's been
+tried, with the date and what happened, and move it to **Done** (by
+feature) in the next change. Anything that turns out wrong becomes a bug
+in `docs/FEATURES.md`.
 
 ## To test
 
-### APP-34: the toolbar (#131, unreleased)
+### For v1.0.22: at this PC
 
-Checked from here: screenshots with nothing open and with a disk open
-and the preview on; a test clicks each icon and hides the row.
+You need: nothing but Sector64, and your own disk images for 6, 7 and 9.
 
-- [ ] Hover over each icon: its name and shortcut show. Save and Extract
-      are greyed until there's a disk / a selected file, and say why.
-      Checked automatically 2026-12-08: Open and the greyed Save name
-      themselves and say why. Still to see: New, Extract, the eye and
-      panes icons, and Save/Extract once enabled.
-- [ ] The look: do the six icons read as Open, Save, New Disk, Extract,
-      Preview and Dual Panes? Is any one unclear?
-
-### APP-33: the Settings window (#130, unreleased)
-
-Checked from here: screenshots at 100% and 150% text, and tests for
-saving, old and bad settings files, Reset Appearance, Ctrl+, and the
-text size following Ctrl+Plus.
-
-- [ ] At a large text size in a small window, the box scrolls and Close
-      stays in view.
-      Checked automatically 2026-12-08: at 150% in a 900×600 window the
-      box ran off both sides of the screen (APP-36, fixed in #133);
-      after the fix it fits at 150% and 200%.
-
-### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
-
-Checked from here in screenshots: the start screen with and without
-recent files, and "42 files in …" after opening; tests click New Disk…
-and check the question waits while a file is open.
-
-- [ ] The look: does Open… read as the main button, and does the line
-      under SECTOR64 say what it's for?
-
-### FMT-26: 40- and 42-track D64s (#141, unreleased)
-
-Checked from here: VICE's `c1541` reads back files Sector64 wrote across
-tracks 36-40 under both layouts, and on 42-track images; the New Disk
-dialog's choices and sizes by tests. `c1541` knows neither extended BAM,
-so the layouts come from the published format: only a real SpeedDOS or
-DolphinDOS drive can say they're right.
-
-- [ ] If you have a SpeedDOS or DolphinDOS drive (or a ROM for one in
-      VICE): File > New > Disk Image…, D64/40 in that DOS, add files
-      past 664 blocks, write it to a floppy (or attach it in VICE),
-      and LOAD"$",8: it shows 749 less what you used, and the files
-      on tracks 36-40 load.
-- [ ] The other way: a floppy formatted to 40 tracks by that DOS, with
-      files on it, read with Read from Drive as "D64, 40 tracks": Disk
-      Health's Tracks 36-40 names the DOS, and a file added in
-      Sector64 loads on the drive.
-- [ ] New Disk dialog: the three D64/40 choices sit indented under
-      "D64/40  40 tracks:", and hovering over each explains it.
-
-### APP-40: the built-in C64 font (#140, unreleased)
-
-Checked from here: screenshots of the window in both fonts (the same
-size and layout; Unscii's 1 has a base) and of Settings; every PETSCII
-glyph pixel for pixel; the choice kept and reset by tests.
-
-- [ ] Tick Edit > Settings > Use the built-in C64 font: the window
-      redraws in it straight away, and the line under says "Drawn in
-      the built-in C64 font." Untick it: back to C64 Pro Mono.
-- [ ] With the built-in font, look at a disk with directory art (a
-      demo or a game disk): the graphics characters look right.
-- [ ] On a computer without C64 Pro Mono (or the Windows zip on a
-      fresh machine), the window is in the C64 font, and File >
-      Export Directory > Picture (PNG) works.
-
-### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
-
-Checked by tests from the drawn layout (the text's position on screen),
-not by eye.
-
-- [ ] Open a cut-short or damaged file: the notice at the top right
-      wraps onto several lines inside the window.
-- [ ] With nothing open, turn the preview pane on (Ctrl+P), set Edit >
-      Settings > Text size to the largest and make the window narrow:
-      Open… and New Disk… sit one above the other, left of the preview
-      pane, and the start screen scrolls if it doesn't fit.
-
-### TOOL-03: real drives (#124, unreleased)
-
-Already checked from here on the JiffyDOS 1541 through the ZoomFloppy:
-Detect, Status, Directory; Read from Drive as a D64 (the image matches the
-drive's directory in `c1541`, and validates clean); on a scratch floppy,
-`N0:TEST,01` (after `UJ`), Write to Drive with an unsaved program (90 s),
-the directory listing it, a read-back identical byte for byte, and Cancel
-at 30% (the tool resets the bus; Status answers at once). The G64 read
-stopped at "Failed port transfer test": nibtools need an XP1541 parallel
-cable, and the message says so. On a 1571 (drive 8, scratch floppy):
-`U0>M1` + `N0:TEST,01` formatted both sides (1328 blocks free), a D71
-with a file running onto side 2 wrote (188 s) and read back identical,
-and a G64 read (24 s, progress moving) written back with nibwrite left
-the whole D71 identical: nibtools need no parallel cable on a 1571. On a
-JiffyDOS 1581 (drive 8, scratch disk, 2026-12-08): `N0:SECTOR64 D81,81`
-(97 s), a whole-disk D81 write (25 min) read back identical (29 min),
-then a different D81 written with `-b` (399 blocks, 2 min 21 s): every
-used block read back as the new image's, every free block kept the old
-disk's bytes.
-
-- [ ] Open Tools > Real Drive… and look it over: is it clear what each
-      button does, does the output scroll along as a tool runs, and does
-      the progress bar move during a read?
-- [ ] The scratch floppy in drive 8 now holds a disk "UNDO TEST" with a
-      program HELLO: on a C64, `LOAD"HELLO",8` and `RUN` prints HELLO FROM
-      SECTOR64.
-- [ ] In the window: Write to Drive and `V0` / `N0:...` ask first, `I0`
-      goes straight through, and Cancel during a write says it was
-      cancelled.
-- [ ] A floppy with a bad sector (or a copy-protected one) read as a D64:
-      it finishes, and Tools > Disk Health shows the read errors.
-- [ ] The 1571's scratch floppy holds "SECTOR64 D71" with HELLO and BIG
-      (788 blocks, on both sides): on a C64 or C128, `LOAD"HELLO",8` and
-      `RUN` prints HELLO FROM SECTOR64 ON A 1571.
-- [ ] The 1581's scratch disk holds "SECTOR64 -B" with HELLO and NEW
-      (394 blocks): on a C64 or C128, `LOAD"HELLO",8` and `RUN` prints
-      HELLO FROM SECTOR64 ON A 1581, WRITTEN WITH -B. Then, in the Real
-      Drive window, Write to Drive with a D81 open: the progress counts
-      only the disk's used blocks.
-- [ ] If you have one: G64 on a 1541 with an XP1541 parallel cable.
-- [ ] Unplug the ZoomFloppy and click Status: it says it failed, in words
-      you can act on.
-
-### APP-26: update checker (#122, v1.0.21)
-
-- [ ] On Windows (a real one, not Wine), unpack the first signed release
-      after this one ships, wait for the next, and use Help > Check for
-      Updates > Download and Install, then Restart Now: the new version
-      should start, and the folder should have no `.sector64-update-*`
-      folders left a start later.
-- [ ] The same on a Mac, once with Sector64.app in its unpacked folder
-      and once moved to Applications. macOS may ask again whether to open
-      it.
-- [ ] Turn on "Once a day" and start Sector64 on two days: it checks on
-      the second, and stays quiet when there's nothing new.
-- [ ] Read the first-run question and the Check for Updates window as a
-      new user: is it clear what's sent, and why a copy can't update
-      itself when it can't?
-
-### APP-27: signed releases (#121, v1.0.21)
-
-- [ ] After the first signed release, download one package and its
-      `.minisig` on another machine (or Windows/macOS with minisign
-      installed) and check it as the README says: it should verify, with
-      the comment naming that version and file.
-
-### VIEW-12: text-screen dumps in the PIC preview (#118, v1.0.20)
-
-- [ ] Preview a few PETSCII art files from your collection that are
-      plain screen dumps (1000, 2000 or 2002 bytes): they should look as
-      on the C64, in the right character set once you pick it.
-
-### DISK-14: BAM editing in the Disk Map (#117, v1.0.20)
-
-- [ ] Try the right-click menu on a few blocks, with Edit BAM on and off:
-      it should be clear what each click will do.
-
-### EDIT-15: hex editor for a whole file (#116, v1.0.20)
-
-- [ ] Try the keys as you'd expect a hex editor to work (typing hex and
-      text, Tab, Insert, Delete, Backspace, PgUp/PgDn, Ctrl+Z inside the
-      grid) and note anything that feels wrong.
-- [ ] Edit a large file (100 KB or more on a D81): scrolling and typing
-      should stay smooth.
-
-### VIEW-13: hex diff in Compare (#115, v1.0.20)
-
-- [ ] Compare two versions of one of your programs (say a cracked and an
-      original release) and click Bytes on a file that differs: the red
-      bytes should be the ones that changed, and the view should be easy
-      to read at your usual window size.
-- [ ] Try it on a large file (a D81 file of 100 KB or more) and check the
-      window stays responsive while scrolling.
-
-### VIEW-17: export the directory (#114, v1.0.20)
-
-- [ ] File > Export Directory ▸ Picture (PNG) on a few disks, including one
-      with PETSCII directory art: it should look like the C64 screen.
-- [ ] Open the PETSCII export (or `s64ls --petscii`) in a PETSCII editor
-      or viewer you use, and print it on a C64 (as a SEQ): it should show
-      the listing as LIST does.
-
-### CLI-11: the tools on many files at once (#112, v1.0.20)
-
-- [ ] On Windows, in `cmd.exe` (which doesn't expand `*`), run
-      `s64ls games\*.d64` and `s64conv -d out --to d81 games\*.d64`: each
-      file should be listed and converted.
-- [ ] Run `s64val -r` over your whole collection and see that the report
-      is readable and the exit status right (1 if any disk has a problem).
+- [ ] **1.** Open a disk and select a file, then hover over the New, Extract,
+      eye (preview) and panes icons, and over Save after a change: each shows
+      its name and shortcut. (Open and the greyed Save were checked
+      automatically 2026-12-08.) (APP-34, #131, unreleased)
+- [ ] **2.** Look at the six toolbar icons: they read as Open, Save, New Disk,
+      Extract, Preview and Dual Panes. Is any one unclear? (APP-34, #131,
+      unreleased)
+- [ ] **3.** Start Sector64 with nothing open: **Open…** reads as the main
+      button, and the line under SECTOR64 says what the program is for.
+      (APP-31, APP-32, #129, unreleased)
+- [ ] **4.** File > New > Disk Image…: the three D64/40 choices sit indented
+      under "D64/40  40 tracks:", and hovering over each explains it. (FMT-26,
+      #141, unreleased)
+- [ ] **5.** Tick Edit > Settings > Use the built-in C64 font: the window
+      redraws in it straight away, and the line under says "Drawn in the
+      built-in C64 font." Leave it ticked for the next check. (APP-40, #140,
+      unreleased)
+- [ ] **6.** With the built-in font still on, open a disk with directory art
+      (a demo or a game disk): the graphics characters look right. Then untick
+      the font: back to C64 Pro Mono. (APP-40, #140, unreleased)
+- [ ] **7.** Open a cut-short or damaged file: the notice at the top right
+      wraps onto several lines inside the window. (APP-38, APP-39, #138,
+      unreleased)
+- [ ] **8.** With nothing open, turn the preview pane on (Ctrl+P), set Edit >
+      Settings > Text size to the largest and make the window narrow, then
+      short: Open… and New Disk… sit one above the other, left of the preview
+      pane; the SECTOR64 logo goes when there's no room for it and comes back
+      when there is, without flickering. (APP-38, APP-39, APP-42, #138,
+      unreleased)
+- [ ] **9.** Run `s64val -r` over your whole collection and see that the
+      report is readable and the exit status right (1 if any disk has a
+      problem). (CLI-11, #112, v1.0.20)
       FAILED 2026-12-08 (automatic run over the samples): every disk
       checked fine, but each archive in the folder (.ARC, .lnx, .tap,
       .p00 …) printed "unknown D64 image size" and made the exit status
@@ -212,199 +65,300 @@ disk's bytes.
       Fixed in #136: archives are left out of a folder; try it again on
       your collection.
 
-### EDIT-20: make a disk from a folder or a manifest (#111, v1.0.20)
+### For v1.0.22: C64 or C128 with the drives
 
-- [ ] Drop a folder of your own files on the window (on X11), and try
-      File > New > Disk from Folder…: the disk should list them in name
-      order with sensible names and types, and load in VICE.
+You need: the three scratch disks Sector64 wrote for TOOL-03. Do these
+before the next group, which writes over scratch disks.
 
-### DISK-13: re-lay CMD native disks (#110, v1.0.20)
+- [ ] **10.** The 1541's scratch floppy ("UNDO TEST"): `LOAD"HELLO",8` and
+      `RUN` prints HELLO FROM SECTOR64. (TOOL-03, #124, unreleased)
+- [ ] **11.** The 1571's scratch floppy ("SECTOR64 D71", with files on both
+      sides): `LOAD"HELLO",8` and `RUN` prints HELLO FROM SECTOR64 ON A 1571.
+      (TOOL-03, #124, unreleased)
+- [ ] **12.** The 1581's scratch disk ("SECTOR64 -B"): `LOAD"HELLO",8` and
+      `RUN` prints HELLO FROM SECTOR64 ON A 1581, WRITTEN WITH -B. (TOOL-03,
+      #124, unreleased)
 
-- [ ] Re-lay a well-used CMD disk image from your collection (with
-      subdirectories if you have one), save it as a new file and use it on
-      the real drive or in VICE: every program should load, subdirectories
-      should open, and the drive's validate should change nothing.
-- [ ] Add a file to a CMD disk with Sector64 and check on a real CMD
-      drive (or its own directory listing) that it's where the drive would
-      have put it, from track 1 sector 64 on.
+### For v1.0.22: ZoomFloppy and drives
 
-### FMT-22: copy and convert CMD subdirectories (#109, v1.0.20)
+You need: the ZoomFloppy, a drive, and scratch disks that can be
+overwritten.
 
-- [ ] F5 a subdirectory from a real CMD disk image onto another CMD disk,
-      save, and read it on the real drive (or a CMD emulation): the
-      subdirectory and everything in it should be there, and the drive's
-      validate should change nothing.
-- [ ] Convert a real CMD disk with subdirectories to a D81 and load a
-      program from it by its path name (`LOAD"TOOLS/EDIT",8`) on a C128
-      or in VICE.
+- [ ] **13.** Open Tools > Real Drive… and read a disk: it's clear what each
+      button does, the output scrolls along as the tool runs, and the progress
+      bar moves. (TOOL-03, #124, unreleased)
+- [ ] **14.** With a scratch floppy in the drive: Write to Drive asks first;
+      so do the commands `V0` and `N0:TEST,01` (say no). `I0` goes straight
+      through. Start a write and Cancel it: it says it was cancelled.
+      (TOOL-03, #124, unreleased)
+- [ ] **15.** In Tools > Real Drive…, Write to Drive on a 1581 scratch disk
+      with a D81 open: the progress counts only the disk's used blocks.
+      (TOOL-03, #124, unreleased)
+- [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
+      D64: it finishes, and Tools > Disk Health shows the read errors.
+      (TOOL-03, #124, unreleased)
+- [ ] **17.** Unplug the ZoomFloppy and click Status: it says it failed, in
+      words you can act on. (TOOL-03, #124, unreleased)
 
-### FMT-21: open CMD subdirectories in the window (#108, v1.0.20)
+### For v1.0.22, only if you have it
 
-- [ ] On a real CMD disk image with subdirectories (from an FD-2000/4000
-      or a CMD HD), open a subdirectory, add a file there, rename and
-      delete one, save, then read the disk on the real drive (or a CMD
-      emulation): the files should be in that subdirectory, and the
-      drive's validate should change nothing.
-- [ ] Check the title line, Backspace and View > Up a Directory look and
-      feel right, and that a long path fits in a narrow window.
+Skip any you can't do; they don't hold up the release.
 
-### EDIT-19: REL files from an LNX onto a disk (#107, v1.0.20)
+- [ ] **18.** If you have a SpeedDOS or DolphinDOS drive (or a ROM for one in
+      VICE): File > New > Disk Image…, D64/40 in that DOS, add files past 664
+      blocks, write it to a floppy (or attach it in VICE), and LOAD"$",8: it
+      shows 749 less what you used, and the files on tracks 36-40 load.
+      (FMT-26, #141, unreleased)
+- [ ] **19.** The other way: a floppy formatted to 40 tracks by that DOS, with
+      files on it, read with Read from Drive as "D64, 40 tracks": Disk
+      Health's Tracks 36-40 names the DOS, and a file added in Sector64 loads
+      on the drive. (FMT-26, #141, unreleased)
+- [ ] **20.** If you have one: G64 on a 1541 with an XP1541 parallel cable.
+      (TOOL-03, #124, unreleased)
+- [ ] **21.** On a computer without C64 Pro Mono (or the Windows zip on a
+      fresh machine), the window is in the C64 font, and File > Export
+      Directory > Picture (PNG) works. (APP-40, #140, unreleased)
 
-- [ ] Open a real Lynx archive holding a REL file, copy it (F5) onto a
-      disk, and use it in the program it belongs to (on a C64 or in VICE):
-      its records should read as before.
+### At this PC: look and feel
 
-### EDIT-18: new files laid out as the drive lays them out (#97, v1.0.19)
+You need: nothing but Sector64 and a few disks of your own.
 
-- [ ] With a fast loader you use on a real 1541 (JiffyDOS, an Action
-      Replay or similar), load a big program that Sector64 copied onto a
-      fresh disk, and the same program saved by the C64 itself: they should
-      take about as long. (With the stock KERNAL any layout loads at about
-      the same speed, as measured in VICE; fast loaders are where it shows.)
+- [ ] **22.** Read the first-run question and the Check for Updates window as
+      a new user: is it clear what's sent, and why a copy can't update itself
+      when it can't? (APP-26, #122, v1.0.21)
+- [ ] **23.** Turn on "Once a day" and start Sector64 on two days: it checks
+      on the second, and stays quiet when there's nothing new. (APP-26, #122,
+      v1.0.21)
+- [ ] **24.** Try the right-click menu on a few blocks, with Edit BAM on and
+      off: it should be clear what each click will do. (DISK-14, #117,
+      v1.0.20)
+- [ ] **25.** Try the keys as you'd expect a hex editor to work (typing hex
+      and text, Tab, Insert, Delete, Backspace, PgUp/PgDn, Ctrl+Z inside the
+      grid) and note anything that feels wrong. (EDIT-15, #116, v1.0.20)
+- [ ] **26.** Edit a large file (100 KB or more on a D81): scrolling and
+      typing should stay smooth. (EDIT-15, #116, v1.0.20)
+- [ ] **27.** Compare two versions of one of your programs (say a cracked and
+      an original release) and click Bytes on a file that differs: the red
+      bytes should be the ones that changed, and the view should be easy to
+      read at your usual window size. (VIEW-13, #115, v1.0.20)
+- [ ] **28.** Try it on a large file (a D81 file of 100 KB or more) and check
+      the window stays responsive while scrolling. (VIEW-13, #115, v1.0.20)
+- [ ] **29.** Check the title line, Backspace and View > Up a Directory look
+      and feel right, and that a long path fits in a narrow window. (FMT-21,
+      #108, v1.0.20)
+- [ ] **30.** Look and feel: the window at a small and a large window size,
+      the verdict at the top, and Esc closing it. (DISK-10, #90, v1.0.18)
+- [ ] **31.** Click a thumbnail: the file is selected and shows full size in
+      the PIC preview, in dual-pane view too. (APP-21, #91, v1.0.18)
+- [ ] **32.** Resize the gallery window. Then add, delete or undo a file while
+      it's open: the thumbnails follow. (APP-21, #91, v1.0.18)
 
-### DISK-12: G64 duplicates, tracks past 35, half tracks (#103, v1.0.19)
+### At this PC: your desktop and shell
 
-- [ ] Run Disk Health on protected G64s from your collection (ones known to
-      use extra tracks, half tracks or duplicate sectors): the report
-      should name them, and a clean G64 should have nothing extra.
+You need: Sector64 installed with `packaging/install.sh`.
 
-### EDIT-17: REL and GEOS files into archives (#102, v1.0.19)
-
-- [ ] Put a REL file into an LNX with Sector64, then unpack it with the real
-      Lynx (or Ultimate Lynx) on a C64 or in VICE: the REL file should come
-      out with its records and record length.
-- [ ] Unpack a real Lynx archive holding a REL file with Sector64: its
-      records should read right.
-
-### FMT-20: GEOS disk to GEOS disk (#101, v1.0.19)
-
-- [ ] Convert a GEOS disk from your collection to a D81 (and a 1541 GEOS
-      disk to a D71), then boot the new one in GEOS: the desktop should
-      see it as a GEOS disk, with every file's icon, and its border.
-
-### EDIT-16: add .cvt and .R00 files (#100, v1.0.19)
-
-- [ ] Add a few GEOS applications from your collection as `.cvt` files to
-      a GEOS disk, then boot it in GEOS: they should show their icons and
-      run.
-- [ ] Add a `.R00` REL file (from PC64 or another tool) and read its
-      records in the program that uses it.
-
-### FMT-14: CMD subdirectories (#99, v1.0.19)
-
-- [ ] If you have CMD disk images with subdirectories (from an FD-2000/4000
-      or a CMD HD): `s64ls` should list every subdirectory's files as
-      `DIR/NAME`, `s64extract` should get one by its path, and
-      `s64val --health` and Validate / Repair should find nothing lost.
-      No real one was available to check against: the tests build
-      subdirectories from CMD's published layout.
-- [ ] With a real CMD drive (or VICE with CMD's ROM), make a subdirectory
-      with `@MD:NAME`, save a file into it, and check Sector64 reads it.
-
-### DISK-11: re-lay a disk (#98, v1.0.19)
-
-- [ ] Re-lay a well-used disk from your collection (Tools > Re-lay Disk)
-      and save it under a new name. Every program should still load and
-      run in VICE, and the Disk Map should show the files together near
-      the directory.
-      Checked automatically 2026-12-08: hd-utilities (24/24 files
-      identical per `c1541`, validate unchanged, HD-TOOLS.64 loads) and
-      Altered Beast (42/42, AUTOLOAD loads). Still to see: the Disk Map,
-      and a disk of your own.
-- [ ] Re-lay a GEOS disk, then boot it in GEOS: the desktop, its files
-      and the border should be as before.
-- [ ] On a real 1541, load a program from a well-used disk before and
-      after re-laying it: it should load at least as fast afterwards.
-
-### EDIT-08: REL and GEOS files copy between disks (#89, v1.0.18)
-
-- [ ] Copy a REL file (a database or address book from a real disk) to
-      another disk with F5, then use it from the program that made it, in
-      VICE or on a real C64. Its records should read and write as before.
-      Checked automatically 2026-12-08: a REL file copied with F5 read
-      back by position (20 records, no errors) in x64sc. Still to try:
-      the program that made it.
-- [ ] With a GEOS boot disk of your own in VICE: copy a GEOS application
-      and a geoWrite or geoPaint document onto another GEOS disk with
-      Sector64. GEOS should show their icons, the application should run,
-      and the document should open whole.
-
-### DISK-10: disk health report (#90, v1.0.18)
-
-- [ ] Run Tools > Disk Health on a few copy-protected originals from your
-      collection (G64 dumps, and D64s with error tables). Do the read
-      errors and "signs of copy protection" match what you know about
-      those disks?
-- [ ] Run it on clean disks: no warnings, and the notes make sense.
-- [ ] Look and feel: the window at a small and a large window size, the
-      verdict at the top, and Esc closing it.
-
-### APP-21: picture gallery (#91, v1.0.18)
-
-- [ ] Open a disk of real Koala Painter, Art Studio, Advanced Art Studio
-      or Doodle! pictures and press Ctrl+G. Every picture should show, and
-      none of the other files. (Only made-up pictures have been tested.)
-- [ ] Click a thumbnail: the file is selected and shows full size in the
-      PIC preview, in dual-pane view too.
-- [ ] Resize the gallery window. Then add, delete or undo a file while it's
-      open: the thumbnails follow.
-
-### CLI-09: man pages and shell completions (#92, #94, v1.0.18)
-
-- [ ] After `sh packaging/install.sh`: `man s64val` opens in a new shell,
-      and Tab completes options and subcommands (`s64write <Tab>`,
-      `s64val --<Tab>`, a file name with spaces) in your own bash.
+- [ ] **33.** On your own desktop after `install.sh`: double-clicking a
+      `.d64`, `.t64`, `.crt` and `.sid` opens Sector64. A `.crt` certificate
+      still opens as a certificate. A type already set to VICE stays with
+      VICE. (Only tested in throwaway folders.) (APP-20, #87, v1.0.17)
+- [ ] **34.** After `sh packaging/install.sh`: `man s64val` opens in a new
+      shell, and Tab completes options and subcommands (`s64write <Tab>`,
+      `s64val --<Tab>`, a file name with spaces) in your own bash. (CLI-09,
+      #92, #94, v1.0.18)
       Checked automatically 2026-12-08 in a scratch bash: `man -l`
       renders the pages; `s64write <Tab>`, `s64val --<Tab>` and a name
       with a space complete. Still to try: after install.sh, in your own
       bash.
-- [ ] zsh and fish, if you use them. Neither is installed here, so their
-      completions have never been run.
-- [ ] macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
+- [ ] **35.** zsh and fish, if you use them. Neither is installed here, so
+      their completions have never been run. (CLI-09, #92, #94, v1.0.18)
+- [ ] **36.** Drop a folder of your own files on the window (on X11), and try
+      File > New > Disk from Folder…: the disk should list them in name order
+      with sensible names and types, and load in VICE. (EDIT-20, #111,
+      v1.0.20)
 
-### APP-20: open files by double-clicking (#87, v1.0.17)
+### Your collection
 
-- [ ] On your own desktop after `install.sh`: double-clicking a `.d64`,
-      `.t64`, `.crt` and `.sid` opens Sector64. A `.crt` certificate still
-      opens as a certificate. A type already set to VICE stays with VICE.
-      (Only tested in throwaway folders.)
-- [ ] On a real Windows PC: run `register-file-types.cmd`, then
+You need: disks, archives and pictures from real life, which the tests
+can't have.
+
+- [ ] **37.** Preview a few PETSCII art files from your collection that are
+      plain screen dumps (1000, 2000 or 2002 bytes): they should look as on
+      the C64, in the right character set once you pick it. (VIEW-12, #118,
+      v1.0.20)
+- [ ] **38.** File > Export Directory ▸ Picture (PNG) on a few disks,
+      including one with PETSCII directory art: it should look like the C64
+      screen. (VIEW-17, #114, v1.0.20)
+- [ ] **39.** Open the PETSCII export (or `s64ls --petscii`) in a PETSCII
+      editor or viewer you use, and print it on a C64 (as a SEQ): it should
+      show the listing as LIST does. (VIEW-17, #114, v1.0.20)
+- [ ] **40.** Run Disk Health on protected G64s from your collection (ones
+      known to use extra tracks, half tracks or duplicate sectors): the report
+      should name them, and a clean G64 should have nothing extra. (DISK-12,
+      #103, v1.0.19)
+- [ ] **41.** Run Tools > Disk Health on a few copy-protected originals from
+      your collection (G64 dumps, and D64s with error tables). Do the read
+      errors and "signs of copy protection" match what you know about those
+      disks? (DISK-10, #90, v1.0.18)
+- [ ] **42.** Run it on clean disks: no warnings, and the notes make sense.
+      (DISK-10, #90, v1.0.18)
+- [ ] **43.** Open a disk of real Koala Painter, Art Studio, Advanced Art
+      Studio or Doodle! pictures and press Ctrl+G. Every picture should show,
+      and none of the other files. (Only made-up pictures have been tested.)
+      (APP-21, #91, v1.0.18)
+- [ ] **44.** Open an X64 from an old collection, change it, save it, and
+      check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
+- [ ] **45.** Open the CRT files in your collection. The hardware names and
+      banks should look right, and an extracted bank should match what you
+      expect. (FMT-17, #85, v1.0.17)
+
+### VICE, or a C64
+
+You need: programs of your own in VICE or on the real machine.
+
+- [ ] **46.** Re-lay a well-used disk from your collection (Tools > Re-lay
+      Disk) and save it under a new name. Every program should still load and
+      run in VICE, and the Disk Map should show the files together near the
+      directory. (DISK-11, #98, v1.0.19)
+      Checked automatically 2026-12-08: hd-utilities (24/24 files
+      identical per `c1541`, validate unchanged, HD-TOOLS.64 loads) and
+      Altered Beast (42/42, AUTOLOAD loads). Still to see: the Disk Map,
+      and a disk of your own.
+- [ ] **47.** Copy a REL file (a database or address book from a real disk) to
+      another disk with F5, then use it from the program that made it, in VICE
+      or on a real C64. Its records should read and write as before. (EDIT-08,
+      #89, v1.0.18)
+      Checked automatically 2026-12-08: a REL file copied with F5 read
+      back by position (20 records, no errors) in x64sc. Still to try:
+      the program that made it.
+- [ ] **48.** Open a real Lynx archive holding a REL file, copy it (F5) onto a
+      disk, and use it in the program it belongs to (on a C64 or in VICE): its
+      records should read as before. (EDIT-19, #107, v1.0.20)
+- [ ] **49.** Put a REL file into an LNX with Sector64, then unpack it with
+      the real Lynx (or Ultimate Lynx) on a C64 or in VICE: the REL file
+      should come out with its records and record length. (EDIT-17, #102,
+      v1.0.19)
+- [ ] **50.** Unpack a real Lynx archive holding a REL file with Sector64: its
+      records should read right. (EDIT-17, #102, v1.0.19)
+- [ ] **51.** Add a `.R00` REL file (from PC64 or another tool) and read its
+      records in the program that uses it. (EDIT-16, #100, v1.0.19)
+
+### GEOS
+
+You need: a GEOS boot disk, in VICE or on a C64.
+
+- [ ] **52.** Convert a GEOS disk from your collection to a D81 (and a 1541
+      GEOS disk to a D71), then boot the new one in GEOS: the desktop should
+      see it as a GEOS disk, with every file's icon, and its border. (FMT-20,
+      #101, v1.0.19)
+- [ ] **53.** Add a few GEOS applications from your collection as `.cvt` files
+      to a GEOS disk, then boot it in GEOS: they should show their icons and
+      run. (EDIT-16, #100, v1.0.19)
+- [ ] **54.** Re-lay a GEOS disk, then boot it in GEOS: the desktop, its files
+      and the border should be as before. (DISK-11, #98, v1.0.19)
+- [ ] **55.** With a GEOS boot disk of your own in VICE: copy a GEOS
+      application and a geoWrite or geoPaint document onto another GEOS disk
+      with Sector64. GEOS should show their icons, the application should run,
+      and the document should open whole. (EDIT-08, #89, v1.0.18)
+
+### CMD disks
+
+You need: CMD disk images with subdirectories, and a CMD drive (or VICE
+with CMD's ROM).
+
+- [ ] **56.** If you have CMD disk images with subdirectories (from an
+      FD-2000/4000 or a CMD HD): `s64ls` should list every subdirectory's
+      files as `DIR/NAME`, `s64extract` should get one by its path, and
+      `s64val --health` and Validate / Repair should find nothing lost. No
+      real one was available to check against: the tests build subdirectories
+      from CMD's published layout. (FMT-14, #99, v1.0.19)
+- [ ] **57.** With a real CMD drive (or VICE with CMD's ROM), make a
+      subdirectory with `@MD:NAME`, save a file into it, and check Sector64
+      reads it. (FMT-14, #99, v1.0.19)
+- [ ] **58.** On a real CMD disk image with subdirectories (from an
+      FD-2000/4000 or a CMD HD), open a subdirectory, add a file there, rename
+      and delete one, save, then read the disk on the real drive (or a CMD
+      emulation): the files should be in that subdirectory, and the drive's
+      validate should change nothing. (FMT-21, #108, v1.0.20)
+- [ ] **59.** F5 a subdirectory from a real CMD disk image onto another CMD
+      disk, save, and read it on the real drive (or a CMD emulation): the
+      subdirectory and everything in it should be there, and the drive's
+      validate should change nothing. (FMT-22, #109, v1.0.20)
+- [ ] **60.** Convert a real CMD disk with subdirectories to a D81 and load a
+      program from it by its path name (`LOAD"TOOLS/EDIT",8`) on a C128 or in
+      VICE. (FMT-22, #109, v1.0.20)
+- [ ] **61.** Re-lay a well-used CMD disk image from your collection (with
+      subdirectories if you have one), save it as a new file and use it on the
+      real drive or in VICE: every program should load, subdirectories should
+      open, and the drive's validate should change nothing. (DISK-13, #110,
+      v1.0.20)
+- [ ] **62.** Add a file to a CMD disk with Sector64 and check on a real CMD
+      drive (or its own directory listing) that it's where the drive would
+      have put it, from track 1 sector 64 on. (DISK-13, #110, v1.0.20)
+
+### Real 1541
+
+You need: a 1541 on a C64, and the ZoomFloppy.
+
+- [ ] **63.** If you have a 1541 and a ZoomFloppy or XUM1541: write a disk
+      Sector64 made, with files written and directory edits (rename, reorder,
+      a separator), using OpenCBM's `d64copy`. LOAD"$",8 and load a program on
+      a real C64. This is also groundwork for TOOL-03. (TOOL-03 groundwork)
+- [ ] **64.** With a fast loader you use on a real 1541 (JiffyDOS, an Action
+      Replay or similar), load a big program that Sector64 copied onto a fresh
+      disk, and the same program saved by the C64 itself: they should take
+      about as long. (With the stock KERNAL any layout loads at about the same
+      speed, as measured in VICE; fast loaders are where it shows.) (EDIT-18,
+      #97, v1.0.19)
+- [ ] **65.** On a real 1541, load a program from a well-used disk before and
+      after re-laying it: it should load at least as fast afterwards.
+      (DISK-11, #98, v1.0.19)
+
+### Windows PC
+
+You need: a real one: Wine and CI do the rest.
+
+- [ ] **66.** Use the Windows zip on a real PC for a session: open, edit and
+      save, drag and drop, Run in VICE, the Disk Health and Gallery windows.
+      CI only builds it. (every Windows build)
+- [ ] **67.** On Windows, in `cmd.exe` (which doesn't expand `*`), run `s64ls
+      games\*.d64` and `s64conv -d out --to d81 games\*.d64`: each file should
+      be listed and converted. (CLI-11, #112, v1.0.20)
+- [ ] **68.** On a real Windows PC: run `register-file-types.cmd`, then
       double-click a `.d64`. "Open with" offers Sector64, and
       `unregister-file-types.cmd` undoes it. (Only tested under Wine.)
+      (APP-20, #87, v1.0.17)
+- [ ] **69.** On Windows (a real one, not Wine), unpack the first signed
+      release after this one ships, wait for the next, and use Help > Check
+      for Updates > Download and Install, then Restart Now: the new version
+      should start, and the folder should have no `.sector64-update-*` folders
+      left a start later. (APP-26, #122, v1.0.21)
+- [ ] **70.** After the first signed release, download one package and its
+      `.minisig` on another machine (or Windows/macOS with minisign installed)
+      and check it as the README says: it should verify, with the comment
+      naming that version and file. (APP-27, #121, v1.0.21)
 
-### FMT-18: D80, D82 and X64 disks (#86, v1.0.17)
+### Mac
 
-- [ ] Open an X64 from an old collection, change it, save it, and check it
-      still opens in the program it came from.
+You need: a real one: CI only builds it and takes a screenshot.
 
-### FMT-17: CRT cartridges (#85, v1.0.17)
+- [ ] **71.** The Apple Silicon build has never been tried by hand: open a
+      disk, extract, edit and save, Run in VICE, file dialogs, drag and drop.
+      (APP-09)
+- [ ] **72.** The Intel build on a newer macOS than 14 (Sonoma). (APP-09)
+- [ ] **73.** The same on a Mac, once with Sector64.app in its unpacked folder
+      and once moved to Applications. macOS may ask again whether to open it.
+      (APP-26, #122, v1.0.21)
+- [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
+      (CLI-09, #92, #94, v1.0.18)
 
-- [ ] Open the CRT files in your collection. The hardware names and banks
-      should look right, and an extracted bank should match what you
-      expect.
-
-### Real drives
-
-- [ ] If you have a 1541 and a ZoomFloppy or XUM1541: write a disk
-      Sector64 made, with files written and directory edits (rename,
-      reorder, a separator), using OpenCBM's `d64copy`. LOAD"$",8 and load
-      a program on a real C64. This is also groundwork for TOOL-03.
-
-### macOS (APP-09)
-
-- [ ] The Apple Silicon build has never been tried by hand: open a disk,
-      extract, edit and save, Run in VICE, file dialogs, drag and drop.
-- [ ] The Intel build on a newer macOS than 14 (Sonoma).
-
-### Windows
-
-- [ ] Use the Windows zip on a real PC for a session: open, edit and
-      save, drag and drop, Run in VICE, the Disk Health and Gallery
-      windows. CI only builds it.
+Next free number: 75.
 
 ## Done
 
 ### APP-34: the toolbar (#131, unreleased)
+
+Checked from here: screenshots with nothing open and with a disk open
+and the preview on; a test clicks each icon and hides the row.
 
 - [x] View > Toolbar hides it; restart: still hidden. Reset Appearance
       brings it back.
@@ -413,6 +367,18 @@ disk's bytes.
       checked).
 
 ### APP-33: the Settings window (#130, unreleased)
+
+Checked from here: screenshots at 100% and 150% text, and tests for
+saving, old and bad settings files, Reset Appearance, Ctrl+, and the
+text size following Ctrl+Plus.
+
+- [x] At a large text size in a small window, the box scrolls and Close
+      stays in view.
+      Checked automatically 2026-12-08: at 150% in a 900×600 window the
+      box ran off both sides of the screen (APP-36, fixed in #133);
+      after the fix it fits at 150% and 200%.
+      ✓ a test covers it now:
+      `settings_fits_a_small_window_at_a_large_text_size`.
 
 - [x] Edit > Settings… and Ctrl+, open it; Esc and Close shut it.
       ✓ checked automatically 2026-12-08: Ctrl+, and the menu open it;
@@ -435,6 +401,10 @@ disk's bytes.
       pane, no preview; Output unchanged.
 
 ### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
+
+Checked from here in screenshots: the start screen with and without
+recent files, and "42 files in …" after opening; tests click New Disk…
+and check the question waits while a file is open.
 
 - [x] **Open…** on the start screen opens the file dialog; **New Disk…**
       the New Disk dialog. Hovering each names its shortcut.
@@ -531,3 +501,41 @@ Undelete.
       ✓ checked automatically 2026-12-08: HELLO ran on xpet 8032 with an
       8050 and on xcbm2 with an 8250.
 
+### FMT-26: 40- and 42-track D64s (#141, unreleased)
+
+Checked from here: VICE's `c1541` reads back files Sector64 wrote across
+tracks 36-40 under both layouts, and on 42-track images; the New Disk
+dialog's choices and sizes by tests. `c1541` knows neither extended BAM,
+so the layouts come from the published format: only a real SpeedDOS or
+DolphinDOS drive can say they're right.
+
+### APP-40: the built-in C64 font (#140, unreleased)
+
+Checked from here: screenshots of the window in both fonts (the same
+size and layout; Unscii's 1 has a base) and of Settings; every PETSCII
+glyph pixel for pixel; the choice kept and reset by tests.
+
+### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
+
+Checked by tests from the drawn layout (the text's position on screen),
+not by eye.
+
+### TOOL-03: real drives (#124, unreleased)
+
+Already checked from here on the JiffyDOS 1541 through the ZoomFloppy:
+Detect, Status, Directory; Read from Drive as a D64 (the image matches the
+drive's directory in `c1541`, and validates clean); on a scratch floppy,
+`N0:TEST,01` (after `UJ`), Write to Drive with an unsaved program (90 s),
+the directory listing it, a read-back identical byte for byte, and Cancel
+at 30% (the tool resets the bus; Status answers at once). The G64 read
+stopped at "Failed port transfer test": nibtools need an XP1541 parallel
+cable, and the message says so. On a 1571 (drive 8, scratch floppy):
+`U0>M1` + `N0:TEST,01` formatted both sides (1328 blocks free), a D71
+with a file running onto side 2 wrote (188 s) and read back identical,
+and a G64 read (24 s, progress moving) written back with nibwrite left
+the whole D71 identical: nibtools need no parallel cable on a 1571. On a
+JiffyDOS 1581 (drive 8, scratch disk, 2026-12-08): `N0:SECTOR64 D81,81`
+(97 s), a whole-disk D81 write (25 min) read back identical (29 min),
+then a different D81 written with `-b` (399 blocks, 2 min 21 s): every
+used block read back as the new image's, every free block kept the old
+disk's bytes.

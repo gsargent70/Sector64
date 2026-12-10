@@ -370,7 +370,11 @@ be executable (mode 755). `sector64.desktop` has
 - **Hand-testing list:** `docs/HAND-TESTING.md` is the user's list of what
   the tests, oracles and CI can't check: real drives and GEOS, other
   operating systems and desktops, real collections, look and feel. The PR
-  that ships a feature adds its items there. At the end of each task, show
+  that ships a feature adds its items there, in the group for the setup
+  they need (not under the feature), each with the next free number and
+  ending `(ID, #PR, unreleased)`. The user answers by number, so never
+  renumber. On release, "unreleased" becomes the version, and what's left
+  of the "For vX.Y.Z" groups moves to the matching groups below. At the end of each task, show
   the open items, with the `docs/FEATURES.md` ones.
 - One branch and one PR per change. The user approves with "merge"; merge
   locally (`git merge --ff-only`, then push main) and delete the branch.
