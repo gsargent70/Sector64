@@ -149,6 +149,19 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `chmod u+x` the ELF files under `target/` (check full dates with
   `ls -l`; `--time-style=+%T` hides them).
 
+## Testing
+
+### Before adding a keyboard shortcut or GUI test
+
+- Search the existing keys for conflicts before assigning one: the key
+  handling in `gui/src/frame.rs` (most of it), `listing.rs`, `tools.rs` and
+  `drive_ui.rs`, and the manual's "Keyboard shortcuts" section
+  (`gui/MANUAL.md`), which Help shows. Add the new key to the manual in the
+  same change.
+- GUI tests must not depend on installed fonts, on temporary folder names,
+  or on reading buttons from a picture (OCR). Check the app's state, or
+  find controls by their label or widget ID. CI's machine has few fonts.
+
 ## Tests that need outside inputs (they skip, not fail, when missing)
 
 - `tests/c1541_*.rs` cross-check against VICE's **`c1541`**, an independent
