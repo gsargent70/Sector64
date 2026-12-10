@@ -323,9 +323,20 @@ pub(crate) fn pane_ui(
     if pane.nodes.is_empty() && pane.nothing_open() {
         // The logo, the name, and what to do first.
         let logo = ic.logo.id();
+        // The logo makes way when the rest doesn't fit under it: in a narrow
+        // window at a large text size the drop hint ran under the bottom
+        // panel. The height is kept as it is with the logo, so leaving it
+        // out doesn't bring it back in the next frame.
+        let height = ui.available_height();
+        let intro_id = ui.id().with(("intro_height", side));
+        let intro_h: f32 = ui.ctx().data(|d| d.get_temp(intro_id)).unwrap_or(0.0);
+        let show_logo = intro_h + 8.0 <= height;
         let intro = |ui: &mut egui::Ui, acts: &mut Vec<Act>| {
-            ui.add(egui::Image::new((logo, egui::vec2(48.0, 48.0))));
-            ui.add_space(4.0);
+            let top = ui.cursor().min.y;
+            if show_logo {
+                ui.add(egui::Image::new((logo, egui::vec2(48.0, 48.0))));
+                ui.add_space(4.0);
+            }
             ui.label(
                 egui::RichText::new("SECTOR64")
                     .heading()
@@ -356,12 +367,21 @@ pub(crate) fn pane_ui(
                         .color(c64::TEXT_DIM),
                 );
             }
+            let logo_h = if show_logo {
+                0.0
+            } else {
+                48.0 + 4.0 + ui.spacing().item_spacing.y
+            };
+            let h = ui.cursor().min.y - top + logo_h;
+            if (h - intro_h).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(intro_id, h));
+                ui.ctx().request_repaint();
+            }
         };
         // It scrolls when it's taller than the pane, and the space above it
         // shrinks so it fits when it can (a large text size in a short
         // window put the buttons below the bottom panel). Its height comes
         // from the frame before.
-        let height = ui.available_height();
         let measured = ui.id().with(("start_height", side));
         let last_h: f32 = ui.ctx().data(|d| d.get_temp(measured)).unwrap_or(0.0);
         let fit = (height - last_h) / 2.0;
@@ -398,7 +418,10 @@ pub(crate) fn pane_ui(
                     .response
                     .rect
                     .height();
-                ui.ctx().data_mut(|d| d.insert_temp(measured, h));
+                if (h - last_h).abs() > 0.5 {
+                    ui.ctx().data_mut(|d| d.insert_temp(measured, h));
+                    ui.ctx().request_repaint();
+                }
             });
         return;
     }

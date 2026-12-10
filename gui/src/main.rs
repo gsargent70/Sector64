@@ -753,6 +753,10 @@ impl eframe::App for App {
 /// session on Linux (winit 0.30 has no drag-and-drop there), unless
 /// `SECTOR64_X11` put the window on X11.
 pub(crate) fn drops_work() -> bool {
+    #[cfg(test)]
+    if let Some(works) = tests::DROPS.get() {
+        return works;
+    }
     #[cfg(target_os = "linux")]
     {
         force_x11(std::env::var_os("SECTOR64_X11").as_deref())

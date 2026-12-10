@@ -160,7 +160,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   same change.
 - GUI tests must not depend on installed fonts, on temporary folder names,
   or on reading buttons from a picture (OCR). Check the app's state, or
-  find controls by their label or widget ID. CI's machine has few fonts.
+  find controls by their label or widget ID. CI's machines have few fonts,
+  no Wayland session (so `drops_work()` is true; set `DROPS` in a test to
+  choose) and no OpenCBM or nibtools, so a test that needs a drive tool
+  gives a stand-in for every one the job looks for.
+- A PR that changes none of the release workflow's listed paths gets no CI
+  run. Start one before merging: `gh workflow run release.yml --ref <branch>`.
 
 ## Tests that need outside inputs (they skip, not fail, when missing)
 

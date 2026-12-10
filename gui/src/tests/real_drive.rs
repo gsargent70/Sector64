@@ -162,6 +162,8 @@ fn a_drive_job_fails_on_the_tools_messages_even_when_they_exit_with_0() {
         &[
             ("d64copy", "echo '[Fatal] drive 8 not present' >&2; exit 0"),
             ("nibread", "echo 'Floppy drive initialization failed'; exit 0"),
+            // Never reached, but a G64 read won't start without it.
+            ("nibconv", "exit 1"),
             ("cbmctrl", "echo '99, driver error,00,00'; echo 'cbmctrl: status: Resource temporarily unavailable' >&2; exit 1"),
         ],
     );

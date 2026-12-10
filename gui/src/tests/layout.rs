@@ -780,11 +780,60 @@ fn a_long_notice_wraps_inside_the_window() {
     }
 }
 
+/// APP-42: the start screen leaves its logo out when the rest doesn't fit
+/// under it. Whatever the window's height, it settles on one or the other
+/// rather than changing from frame to frame.
+#[test]
+fn the_start_screen_logo_comes_and_goes_only_with_the_window() {
+    DROPS.set(Some(true));
+    let mut tops = Vec::new();
+    for height in (500..=900).step_by(10) {
+        let ctx = egui::Context::default();
+        load_font(&ctx, true);
+        apply_c64_theme(&ctx);
+        let mut app = App {
+            show_preview: true,
+            ..App::default()
+        };
+        app.text_size.size = 1.3;
+        let mut top = || {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(700.0, height as f32) / 1.3,
+                )),
+                ..Default::default()
+            };
+            let out = ctx.run(input, |ctx| app.frame_ui(ctx));
+            drawn_texts(&out)
+                .iter()
+                .find(|(t, _)| t == "SECTOR64")
+                .map(|(_, r)| r.min.y)
+                .expect("the name is drawn")
+        };
+        for _ in 0..7 {
+            top();
+        }
+        let settled = [top(), top(), top()];
+        assert!(
+            settled.iter().all(|y| *y == settled[0]),
+            "at height {height} the name moves by itself: {settled:?}"
+        );
+        tops.push(settled[0]);
+    }
+    // Without the logo the name is nearer the top, so both were tried.
+    assert!(
+        tops.last().unwrap() - tops[0] > 48.0,
+        "the logo is left out in a short window and shown in a tall one: {tops:?}"
+    );
+}
+
 /// APP-39: with nothing open and the preview pane on, the start screen's
 /// text stays left of the pane (it ran under it at 130%).
 #[test]
 fn the_start_screen_stays_clear_of_the_preview_pane() {
-    for recent in [false, true] {
+    for (recent, drops) in [(false, false), (false, true), (true, false), (true, true)] {
+        DROPS.set(Some(drops));
         for width in [700.0, 900.0, 1280.0] {
             let ctx = egui::Context::default();
             load_c64_font(&ctx);
@@ -831,6 +880,11 @@ fn the_start_screen_stays_clear_of_the_preview_pane() {
                             || t == "New Disk…")
                 })
                 .collect();
+            assert_eq!(
+                start.iter().any(|(t, _)| t.contains("drop a disk")),
+                drops,
+                "at {width} (recent {recent}) the drop hint"
+            );
             for button in ["Open…", "New Disk…"] {
                 assert!(
                     start.iter().any(|(t, _)| t == button),

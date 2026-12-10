@@ -12,6 +12,14 @@ mod real_drive;
 mod tool_windows;
 mod updating;
 
+thread_local! {
+    /// What `drops_work` answers in this test's thread, instead of asking
+    /// the session: CI has no Wayland, so it draws the hint about dropping
+    /// files that a Wayland desktop doesn't.
+    pub(crate) static DROPS: std::cell::Cell<Option<bool>> =
+        const { std::cell::Cell::new(None) };
+}
+
 /// Run `f` inside one egui frame of a `width`-wide screen, so font
 /// metrics and the screen size are available.
 fn in_frame<R>(width: f32, f: impl FnOnce(&egui::Context) -> R) -> R {
