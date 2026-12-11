@@ -51,8 +51,6 @@ overwritten.
 - [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
       D64: it finishes, and Tools > Disk Health shows the read errors.
       (TOOL-03, #124, unreleased)
-- [ ] **17.** Unplug the ZoomFloppy and click Status: it says it failed, in
-      words you can act on. (TOOL-03, #124, unreleased)
 
 ### For v1.0.22, only if you have it
 
@@ -584,4 +582,7 @@ disk's bytes.
       so do the commands `V0` and `N0:TEST,01` (say no). `I0` goes straight
       through. Start a write and Cancel it: it says it was cancelled.
       (TOOL-03, #124, unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **17.** Unplug the ZoomFloppy and click Status: it says it failed, in
+      words you can act on. (TOOL-03, #124, unreleased)
       ✓ passed by hand 2026-12-11.
