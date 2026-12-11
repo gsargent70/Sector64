@@ -342,6 +342,9 @@ struct App {
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
     show_preview: bool,
+    /// Limits the frame rate where vsync is off.
+    #[cfg(target_os = "linux")]
+    pacer: FramePacer,
     /// The icon row under the menus is hidden (View > Toolbar; kept).
     hide_toolbar: bool,
     /// Draw in the built-in C64 font even when C64 Pro Mono is installed
@@ -690,6 +693,36 @@ impl Pane {
     }
 }
 
+/// Keeps animations (the spinner) from drawing as fast as the processor
+/// allows, now that Linux draws without vsync (APP-44).
+#[cfg(target_os = "linux")]
+#[derive(Default)]
+pub(crate) struct FramePacer {
+    last: Option<std::time::Instant>,
+}
+
+#[cfg(target_os = "linux")]
+impl FramePacer {
+    /// The shortest time between two frames: 120 a second.
+    const MIN_FRAME: std::time::Duration = std::time::Duration::from_micros(8_333);
+
+    /// How long to wait before drawing a frame that's due `now`.
+    fn wait(&self, now: std::time::Instant) -> std::time::Duration {
+        self.last.map_or(std::time::Duration::ZERO, |last| {
+            Self::MIN_FRAME.saturating_sub(now.saturating_duration_since(last))
+        })
+    }
+
+    /// Wait until the next frame is due. Call it once, before drawing.
+    fn pace(&mut self) {
+        let wait = self.wait(std::time::Instant::now());
+        if !wait.is_zero() {
+            std::thread::sleep(wait);
+        }
+        self.last = Some(std::time::Instant::now());
+    }
+}
+
 impl eframe::App for App {
     /// Persist app state (window geometry is saved by eframe itself).
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -745,6 +778,9 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(debug_assertions)]
         self.debug_hooks();
+        // Linux draws without vsync: see `FramePacer`.
+        #[cfg(target_os = "linux")]
+        self.pacer.pace();
         self.frame_ui(ctx);
     }
 }
@@ -795,6 +831,11 @@ fn main() -> eframe::Result<()> {
             .with_inner_size([960.0, 640.0])
             .with_icon(std::sync::Arc::new(icon)),
         persist_window: true,
+        // With vsync, NVIDIA's Wayland driver blocks the UI thread in
+        // swap_buffers while the window is hidden (on another workspace),
+        // so the desktop says the program isn't responding (APP-44).
+        // Wayland never tears, and `FramePacer` limits the frame rate.
+        vsync: !cfg!(target_os = "linux"),
         // See gui/Cargo.toml: wgpu on Windows, OpenGL (glow) everywhere else.
         #[cfg(windows)]
         renderer: eframe::Renderer::Wgpu,

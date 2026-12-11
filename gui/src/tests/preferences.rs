@@ -231,3 +231,27 @@ fn the_built_in_font_can_be_chosen_and_unchosen() {
     }
     assert_eq!(app.font_loaded, Some(false));
 }
+
+/// APP-44: without vsync, an animation that asks for the next frame at once
+/// gets 120 a second, and a frame that comes later than that doesn't wait.
+#[cfg(target_os = "linux")]
+#[test]
+fn animations_do_not_draw_flat_out() {
+    use std::time::{Duration, Instant};
+    let now = Instant::now();
+    let mut pacer = FramePacer::default();
+    assert_eq!(pacer.wait(now), Duration::ZERO, "the first frame");
+    pacer.last = Some(now);
+    assert_eq!(pacer.wait(now), FramePacer::MIN_FRAME);
+    let left = pacer.wait(now + Duration::from_millis(5));
+    assert!(left > Duration::ZERO && left < Duration::from_millis(4));
+    assert_eq!(pacer.wait(now + Duration::from_millis(100)), Duration::ZERO);
+
+    // Asking again straight after each frame, as the spinner does.
+    let mut pacer = FramePacer::default();
+    let start = Instant::now();
+    for _ in 0..13 {
+        pacer.pace();
+    }
+    assert!(start.elapsed() >= FramePacer::MIN_FRAME * 12);
+}

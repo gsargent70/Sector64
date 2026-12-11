@@ -65,6 +65,16 @@ You need: nothing but Sector64, and your own disk images for 6, 7 and 9.
       Fixed in #136: archives are left out of a folder; try it again on
       your collection.
 
+### For v1.0.22: at this PC, on your own desktop
+
+You need: Sector64 installed from the current code. It's by hand because
+the "not responding" window comes from your own desktop's checks.
+
+- [ ] **75.** Open a disk in Sector64, switch to another workspace for half a
+      minute and come back; do it a few times. No "not responding" window
+      appears, and scrolling and menus are as smooth as before. (APP-44,
+      #146, unreleased)
+
 ### For v1.0.22: C64 or C128 with the drives
 
 You need: the three scratch disks Sector64 wrote for TOOL-03. Do these
@@ -351,7 +361,7 @@ You need: a real one: CI only builds it and takes a screenshot.
 - [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
       (CLI-09, #92, #94, v1.0.18)
 
-Next free number: 75.
+Next free number: 76.
 
 ## Done
 
