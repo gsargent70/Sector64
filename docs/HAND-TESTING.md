@@ -22,55 +22,6 @@ in `docs/FEATURES.md`.
 
 ## To test
 
-### For v1.0.22: C64 or C128 with the drives
-
-Waiting (2026-12-11): no C64 or C128 is connected. These don't hold up
-v1.0.22.
-
-You need: the three scratch disks Sector64 wrote for TOOL-03. Keep them
-for this: use other scratch disks for the next group, or write these
-again afterwards.
-
-- [ ] **10.** The 1541's scratch floppy ("UNDO TEST"): `LOAD"HELLO",8` and
-      `RUN` prints HELLO FROM SECTOR64. (TOOL-03, #124, unreleased)
-- [ ] **11.** The 1571's scratch floppy ("SECTOR64 D71", with files on both
-      sides): `LOAD"HELLO",8` and `RUN` prints HELLO FROM SECTOR64 ON A 1571.
-      (TOOL-03, #124, unreleased)
-- [ ] **12.** The 1581's scratch disk ("SECTOR64 -B"): `LOAD"HELLO",8` and
-      `RUN` prints HELLO FROM SECTOR64 ON A 1581, WRITTEN WITH -B. (TOOL-03,
-      #124, unreleased)
-
-### For v1.0.22: ZoomFloppy and drives
-
-You need: the ZoomFloppy, a drive, and scratch disks that can be
-overwritten.
-
-- [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
-      D64: it finishes, and Tools > Disk Health shows the read errors.
-      (TOOL-03, #124, unreleased)
-      Tried from here 2026-12-11 with a 35-track floppy read as 40 tracks
-      (`d64copy -e 40`): it hung on track 37, so this would fail. Bug
-      TOOL-11.
-
-### For v1.0.22, only if you have it
-
-Skip any you can't do; they don't hold up the release.
-
-- [ ] **18.** If you have a SpeedDOS or DolphinDOS drive (or a ROM for one in
-      VICE): File > New > Disk Image…, D64/40 in that DOS, add files past 664
-      blocks, write it to a floppy (or attach it in VICE), and LOAD"$",8: it
-      shows 749 less what you used, and the files on tracks 36-40 load.
-      (FMT-26, #141, unreleased)
-- [ ] **19.** The other way: a floppy formatted to 40 tracks by that DOS, with
-      files on it, read with Read from Drive as "D64, 40 tracks": Disk
-      Health's Tracks 36-40 names the DOS, and a file added in Sector64 loads
-      on the drive. (FMT-26, #141, unreleased)
-- [ ] **20.** If you have one: G64 on a 1541 with an XP1541 parallel cable.
-      (TOOL-03, #124, unreleased)
-- [ ] **21.** On a computer without C64 Pro Mono (or the Windows zip on a
-      fresh machine), the window is in the C64 font, and File > Export
-      Directory > Picture (PNG) works. (APP-40, #140, unreleased)
-
 ### At this PC: look and feel
 
 You need: nothing but Sector64 and a few disks of your own.
@@ -247,9 +198,10 @@ with CMD's ROM).
       drive (or its own directory listing) that it's where the drive would
       have put it, from track 1 sector 64 on. (DISK-13, #110, v1.0.20)
 
-### Real 1541
+### Real drives
 
-You need: a 1541 on a C64, and the ZoomFloppy.
+You need: a C64 or C128 with its drives, and the ZoomFloppy. For 10-12,
+the three scratch disks Sector64 wrote for TOOL-03: keep them for this.
 
 - [ ] **63.** If you have a 1541 and a ZoomFloppy or XUM1541: write a disk
       Sector64 made, with files written and directory edits (rename, reorder,
@@ -264,6 +216,31 @@ You need: a 1541 on a C64, and the ZoomFloppy.
 - [ ] **65.** On a real 1541, load a program from a well-used disk before and
       after re-laying it: it should load at least as fast afterwards.
       (DISK-11, #98, v1.0.19)
+- [ ] **10.** The 1541's scratch floppy ("UNDO TEST"): `LOAD"HELLO",8` and
+      `RUN` prints HELLO FROM SECTOR64. (TOOL-03, #124, v1.0.22)
+- [ ] **11.** The 1571's scratch floppy ("SECTOR64 D71", with files on both
+      sides): `LOAD"HELLO",8` and `RUN` prints HELLO FROM SECTOR64 ON A 1571.
+      (TOOL-03, #124, v1.0.22)
+- [ ] **12.** The 1581's scratch disk ("SECTOR64 -B"): `LOAD"HELLO",8` and
+      `RUN` prints HELLO FROM SECTOR64 ON A 1581, WRITTEN WITH -B. (TOOL-03,
+      #124, v1.0.22)
+- [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
+      D64: it finishes, and Tools > Disk Health shows the read errors.
+      (TOOL-03, #124, v1.0.22)
+      Tried from here 2026-12-11 with a 35-track floppy read as 40 tracks
+      (`d64copy -e 40`): it hung on track 37, so this would fail. Bug
+      TOOL-11.
+- [ ] **18.** If you have a SpeedDOS or DolphinDOS drive (or a ROM for one in
+      VICE): File > New > Disk Image…, D64/40 in that DOS, add files past 664
+      blocks, write it to a floppy (or attach it in VICE), and LOAD"$",8: it
+      shows 749 less what you used, and the files on tracks 36-40 load.
+      (FMT-26, #141, v1.0.22)
+- [ ] **19.** The other way: a floppy formatted to 40 tracks by that DOS, with
+      files on it, read with Read from Drive as "D64, 40 tracks": Disk
+      Health's Tracks 36-40 names the DOS, and a file added in Sector64 loads
+      on the drive. (FMT-26, #141, v1.0.22)
+- [ ] **20.** If you have one: G64 on a 1541 with an XP1541 parallel cable.
+      (TOOL-03, #124, v1.0.22)
 
 ### Windows PC
 
@@ -288,6 +265,9 @@ You need: a real one: Wine and CI do the rest.
       `.minisig` on another machine (or Windows/macOS with minisign installed)
       and check it as the README says: it should verify, with the comment
       naming that version and file. (APP-27, #121, v1.0.21)
+- [ ] **21.** On a computer without C64 Pro Mono (or the Windows zip on a
+      fresh machine), the window is in the C64 font, and File > Export
+      Directory > Picture (PNG) works. (APP-40, #140, v1.0.22)
 
 ### Mac
 
@@ -307,7 +287,7 @@ Next free number: 78.
 
 ## Done
 
-### APP-34: the toolbar (#131, unreleased)
+### APP-34: the toolbar (#131, v1.0.22)
 
 Checked from here: screenshots with nothing open and with a disk open
 and the preview on; a test clicks each icon and hides the row.
@@ -315,11 +295,11 @@ and the preview on; a test clicks each icon and hides the row.
 - [x] **1.** Open a disk and select a file, then hover over the New, Extract,
       eye (preview) and panes icons, and over Save after a change: each shows
       its name and shortcut. (Open and the greyed Save were checked
-      automatically 2026-12-08.) (APP-34, #131, unreleased)
+      automatically 2026-12-08.) (APP-34, #131, v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **2.** Look at the six toolbar icons: they read as Open, Save, New Disk,
       Extract, Preview and Dual Panes. Is any one unclear? (APP-34, #131,
-      unreleased)
+      v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] View > Toolbar hides it; restart: still hidden. Reset Appearance
       brings it back.
@@ -327,7 +307,7 @@ and the preview on; a test clicks each icon and hides the row.
       Reset Appearance brought it back (headless session, settings file
       checked).
 
-### APP-33: the Settings window (#130, unreleased)
+### APP-33: the Settings window (#130, v1.0.22)
 
 Checked from here: screenshots at 100% and 150% text, and tests for
 saving, old and bad settings files, Reset Appearance, Ctrl+, and the
@@ -361,7 +341,7 @@ text size following Ctrl+Plus.
       ✓ checked automatically 2026-12-08: normal text, toolbar, one
       pane, no preview; Output unchanged.
 
-### APP-31, APP-32: start screen buttons, the update question (#129, unreleased)
+### APP-31, APP-32: start screen buttons, the update question (#129, v1.0.22)
 
 Checked from here in screenshots: the start screen with and without
 recent files, and "42 files in …" after opening; tests click New Disk…
@@ -369,7 +349,7 @@ and check the question waits while a file is open.
 
 - [x] **3.** Start Sector64 with nothing open: **Open…** reads as the main
       button, and the line under SECTOR64 says what the program is for.
-      (APP-31, APP-32, #129, unreleased)
+      (APP-31, APP-32, #129, v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **Open…** on the start screen opens the file dialog; **New Disk…**
       the New Disk dialog. Hovering each names its shortcut.
@@ -385,7 +365,7 @@ and check the question waits while a file is open.
       ✓ checked automatically 2026-12-08: X11 (Xwayland in a private
       session) shows "or drop a disk image"; Wayland doesn't.
 
-### APP-29, APP-30: plain open errors, empty disks (#128, unreleased)
+### APP-29, APP-30: plain open errors, empty disks (#128, v1.0.22)
 
 Checked from here in screenshots: a cut-short D64, a missing file and a
 `.xyz` file each show the reason in the middle of an empty window; a
@@ -466,7 +446,7 @@ Undelete.
       ✓ checked automatically 2026-12-08: HELLO ran on xpet 8032 with an
       8050 and on xcbm2 with an 8250.
 
-### FMT-26: 40- and 42-track D64s (#141, unreleased)
+### FMT-26: 40- and 42-track D64s (#141, v1.0.22)
 
 Checked from here: VICE's `c1541` reads back files Sector64 wrote across
 tracks 36-40 under both layouts, and on 42-track images; the New Disk
@@ -476,10 +456,10 @@ DolphinDOS drive can say they're right.
 
 - [x] **4.** File > New > Disk Image…: the three D64/40 choices sit indented
       under "D64/40  40 tracks:", and hovering over each explains it. (FMT-26,
-      #141, unreleased)
+      #141, v1.0.22)
       ✓ passed by hand 2026-12-11.
 
-### APP-40: the built-in C64 font (#140, unreleased)
+### APP-40: the built-in C64 font (#140, v1.0.22)
 
 Checked from here: screenshots of the window in both fonts (the same
 size and layout; Unscii's 1 has a base) and of Settings; every PETSCII
@@ -488,14 +468,14 @@ glyph pixel for pixel; the choice kept and reset by tests.
 - [x] **5.** Tick Edit > Settings > Use the built-in C64 font: the window
       redraws in it straight away, and the line under says "Drawn in the
       built-in C64 font." Leave it ticked for the next check. (APP-40, #140,
-      unreleased)
+      v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **6.** With the built-in font still on, open a disk with directory art
       (a demo or a game disk): the graphics characters look right. Then untick
-      the font: back to C64 Pro Mono. (APP-40, #140, unreleased)
+      the font: back to C64 Pro Mono. (APP-40, #140, v1.0.22)
       ✓ passed by hand 2026-12-11.
 
-### CLI-11, CLI-13: `s64val -r` over a whole collection (#112, v1.0.20; #136, unreleased)
+### CLI-11, CLI-13: `s64val -r` over a whole collection (#112, v1.0.20; #136, v1.0.22)
 
 Checked from here: an automatic run over the samples found CLI-13.
 
@@ -510,7 +490,7 @@ Checked from here: an automatic run over the samples found CLI-13.
       your collection.
       ✓ passed by hand 2026-12-11.
 
-### APP-45: answering while a file window is open (#148, unreleased)
+### APP-45: answering while a file window is open (#148, v1.0.22)
 
 Checked from here: a stand-in file window that answers after 6 seconds,
 before (stuck) and after (kept answering); tests for cancelling, Save
@@ -519,14 +499,14 @@ first, and quitting with a new disk in each pane.
 - [x] **76.** Choose File > Open and leave the file picker open for half a
       minute, then pick a disk: Sector64 dims and says what it's waiting
       for, no "not responding" window appears, and the disk opens. Then
-      cancel one: Sector64 is as it was. (APP-45, #148, unreleased)
+      cancel one: Sector64 is as it was. (APP-45, #148, v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **77.** Make a new disk, add a file and quit: choose Save first, and
       save it in the file picker. Sector64 closes, and the disk opens
-      again with the file on it. (APP-45, #148, unreleased)
+      again with the file on it. (APP-45, #148, v1.0.22)
       ✓ passed by hand 2026-12-11.
 
-### APP-44: answering while hidden on another workspace (#146, unreleased)
+### APP-44: answering while hidden on another workspace (#146, v1.0.22)
 
 Checked from here: the window hidden on a headless Wayland desktop with
 the NVIDIA driver, before (stuck) and after (kept drawing).
@@ -534,27 +514,27 @@ the NVIDIA driver, before (stuck) and after (kept drawing).
 - [x] **75.** Open a disk in Sector64, switch to another workspace for half a
       minute and come back; do it a few times. No "not responding" window
       appears, and scrolling and menus are as smooth as before. (APP-44,
-      #146, unreleased)
+      #146, v1.0.22)
       ✓ passed by hand 2026-12-11.
 
-### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
+### APP-38, APP-39: long notices, the start screen beside the preview (#138, v1.0.22)
 
 Checked by tests from the drawn layout (the text's position on screen),
 not by eye.
 
 - [x] **7.** Open a cut-short or damaged file: the notice at the top right
       wraps onto several lines inside the window. (APP-38, APP-39, #138,
-      unreleased)
+      v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **8.** With nothing open, turn the preview pane on (Ctrl+P), set Edit >
       Settings > Text size to the largest and make the window narrow, then
       short: Open… and New Disk… sit one above the other, left of the preview
       pane; the SECTOR64 logo goes when there's no room for it and comes back
       when there is, without flickering. (APP-38, APP-39, APP-42, #138,
-      unreleased)
+      v1.0.22)
       ✓ passed by hand 2026-12-11.
 
-### TOOL-03: real drives (#124, unreleased)
+### TOOL-03: real drives (#124, v1.0.22)
 
 Already checked from here on the JiffyDOS 1541 through the ZoomFloppy:
 Detect, Status, Directory; Read from Drive as a D64 (the image matches the
@@ -576,17 +556,17 @@ disk's bytes.
 
 - [x] **13.** Open Tools > Real Drive… and read a disk: it's clear what each
       button does, the output scrolls along as the tool runs, and the progress
-      bar moves. (TOOL-03, #124, unreleased)
+      bar moves. (TOOL-03, #124, v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **14.** With a scratch floppy in the drive: Write to Drive asks first;
       so do the commands `V0` and `N0:TEST,01` (say no). `I0` goes straight
       through. Start a write and Cancel it: it says it was cancelled.
-      (TOOL-03, #124, unreleased)
+      (TOOL-03, #124, v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **17.** Unplug the ZoomFloppy and click Status: it says it failed, in
-      words you can act on. (TOOL-03, #124, unreleased)
+      words you can act on. (TOOL-03, #124, v1.0.22)
       ✓ passed by hand 2026-12-11.
 - [x] **15.** In Tools > Real Drive…, Write to Drive on a 1581 scratch disk
       with a D81 open: the progress counts only the disk's used blocks.
-      (TOOL-03, #124, unreleased)
+      (TOOL-03, #124, v1.0.22)
       ✓ passed by hand 2026-12-11.
