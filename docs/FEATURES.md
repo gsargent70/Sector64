@@ -29,6 +29,7 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
+| TOOL-09 | Real Drive: show or hide the tools' output while a job runs, leaving the progress bar; the choice is remembered | user's idea 2026-12-11; S; GUI. Proposed: shown by default; hidden leaves the job's name, spinner, progress bar and Cancel, and a failure still shows its reason. Detect, Status, Directory and typed commands answer in that output, so theirs shows either way |
 | APP-43 | Bug: on a first run started with a file that can't be opened, the "Check for Updates" question covers the "Couldn't open that" message on the start screen; it should wait, as it does while a file is open | seen 2026-12-11 in a 1000×700 window; S |
 
 ---
