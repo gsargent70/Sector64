@@ -22,19 +22,6 @@ in `docs/FEATURES.md`.
 
 ## To test
 
-### For v1.0.22: at this PC, on your own desktop
-
-You need: Sector64 installed from the current code. It's by hand because
-the "not responding" window and the file picker are your own desktop's.
-
-- [ ] **76.** Choose File > Open and leave the file picker open for half a
-      minute, then pick a disk: Sector64 dims and says what it's waiting
-      for, no "not responding" window appears, and the disk opens. Then
-      cancel one: Sector64 is as it was. (APP-45, #148, unreleased)
-- [ ] **77.** Make a new disk, add a file and quit: choose Save first, and
-      save it in the file picker. Sector64 closes, and the disk opens
-      again with the file on it. (APP-45, #148, unreleased)
-
 ### For v1.0.22: C64 or C128 with the drives
 
 Waiting (2026-12-11): no C64 or C128 is connected. These don't hold up
@@ -58,10 +45,6 @@ again afterwards.
 You need: the ZoomFloppy, a drive, and scratch disks that can be
 overwritten.
 
-- [ ] **14.** With a scratch floppy in the drive: Write to Drive asks first;
-      so do the commands `V0` and `N0:TEST,01` (say no). `I0` goes straight
-      through. Start a write and Cancel it: it says it was cancelled.
-      (TOOL-03, #124, unreleased)
 - [ ] **15.** In Tools > Real Drive…, Write to Drive on a 1581 scratch disk
       with a D81 open: the progress counts only the disk's used blocks.
       (TOOL-03, #124, unreleased)
@@ -529,6 +512,22 @@ Checked from here: an automatic run over the samples found CLI-13.
       your collection.
       ✓ passed by hand 2026-12-11.
 
+### APP-45: answering while a file window is open (#148, unreleased)
+
+Checked from here: a stand-in file window that answers after 6 seconds,
+before (stuck) and after (kept answering); tests for cancelling, Save
+first, and quitting with a new disk in each pane.
+
+- [x] **76.** Choose File > Open and leave the file picker open for half a
+      minute, then pick a disk: Sector64 dims and says what it's waiting
+      for, no "not responding" window appears, and the disk opens. Then
+      cancel one: Sector64 is as it was. (APP-45, #148, unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **77.** Make a new disk, add a file and quit: choose Save first, and
+      save it in the file picker. Sector64 closes, and the disk opens
+      again with the file on it. (APP-45, #148, unreleased)
+      ✓ passed by hand 2026-12-11.
+
 ### APP-44: answering while hidden on another workspace (#146, unreleased)
 
 Checked from here: the window hidden on a headless Wayland desktop with
@@ -580,4 +579,9 @@ disk's bytes.
 - [x] **13.** Open Tools > Real Drive… and read a disk: it's clear what each
       button does, the output scrolls along as the tool runs, and the progress
       bar moves. (TOOL-03, #124, unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **14.** With a scratch floppy in the drive: Write to Drive asks first;
+      so do the commands `V0` and `N0:TEST,01` (say no). `I0` goes straight
+      through. Start a write and Cancel it: it says it was cancelled.
+      (TOOL-03, #124, unreleased)
       ✓ passed by hand 2026-12-11.
