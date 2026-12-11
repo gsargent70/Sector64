@@ -438,13 +438,13 @@ impl App {
                         "tap", "crt",
                     ],
                 );
-                if let Some(p) = dlg.pick_file() {
-                    if self.pane.is_dirty() {
-                        self.confirm = Some(Confirm::OpenFile(p));
+                self.ask(Pick::File, dlg, |app, p| {
+                    if app.pane.is_dirty() {
+                        app.confirm = Some(Confirm::OpenFile(p));
                     } else {
-                        self.start_open(p, None);
+                        app.start_open(p, None);
                     }
-                }
+                });
             }
             Act::Select(i) => {
                 self.pane.selected = Some(i);
@@ -482,21 +482,21 @@ impl App {
                 self.pane.selected = Some(i);
             }
             Act::PickOutDir => {
-                if let Some(d) = rfd::FileDialog::new().pick_folder() {
-                    self.out_dir = d.display().to_string();
-                }
+                self.ask(Pick::Folder, rfd::FileDialog::new(), |app, d| {
+                    app.out_dir = d.display().to_string();
+                });
             }
             Act::CopiedPath => self.status = "Copied path to clipboard".into(),
             // (Only drops on a pane with nothing editable open get here, but
             // check anyway.)
             Act::DiskFromFolder => {
-                if let Some(d) = rfd::FileDialog::new().pick_folder() {
-                    if self.pane.is_dirty() {
-                        self.confirm = Some(Confirm::OpenFile(d));
+                self.ask(Pick::Folder, rfd::FileDialog::new(), |app, d| {
+                    if app.pane.is_dirty() {
+                        app.confirm = Some(Confirm::OpenFile(d));
                     } else {
-                        self.disk_from_folder(&d);
+                        app.disk_from_folder(&d);
                     }
-                }
+                });
             }
             Act::OpenDropped(p, _) if self.pane.is_dirty() => {
                 self.confirm = Some(Confirm::OpenFile(p))
@@ -581,9 +581,9 @@ impl App {
             Act::Create if self.pane.is_dirty() => self.confirm = Some(Confirm::NewDisk),
             Act::Create => self.create_disk(),
             Act::AddFile => {
-                if let Some(paths) = rfd::FileDialog::new().pick_files() {
-                    self.add_paths(&paths);
-                }
+                self.ask_many(Pick::Files, rfd::FileDialog::new(), |app, paths| {
+                    app.add_paths(&paths);
+                });
             }
             Act::AddPaths(paths) => self.add_paths(&paths),
             Act::MoveEntry(down) => self.move_entry(down),
@@ -604,13 +604,12 @@ impl App {
                     .as_ref()
                     .and_then(|ed| ed.disk.header().ok())
                     .map_or_else(|| "disk".to_string(), |h| sanitize(&h.name.to_lowercase()));
-                if let Some(path) = rfd::FileDialog::new()
+                let dlg = rfd::FileDialog::new()
                     .add_filter(ext, &[ext])
-                    .set_file_name(format!("{name}-directory.{ext}"))
-                    .save_file()
-                {
-                    self.export_directory(kind, &path);
-                }
+                    .set_file_name(format!("{name}-directory.{ext}"));
+                self.ask(Pick::Save, dlg, move |app, path| {
+                    app.export_directory(kind, &path);
+                });
             }
             Act::SaveScreenPetscii => {
                 let name = self
@@ -621,13 +620,10 @@ impl App {
                         || "screen".to_string(),
                         |n| sanitize(&n.name.to_lowercase()),
                     );
-                if let Some(path) = rfd::FileDialog::new()
+                let dlg = rfd::FileDialog::new()
                     .add_filter("seq", &["seq"])
-                    .set_file_name(format!("{name}.seq"))
-                    .save_file()
-                {
-                    self.save_screen_petscii(&path);
-                }
+                    .set_file_name(format!("{name}.seq"));
+                self.ask(Pick::Save, dlg, |app, path| app.save_screen_petscii(&path));
             }
             Act::Undelete(n) => {
                 let ft = match self.undelete_type {
@@ -877,24 +873,23 @@ impl App {
             }
         };
         let names = vice_names(&plan);
-        let mut exe = find_vice(names, &self.vice_dir);
-        if exe.is_none() {
+        let Some(exe) = find_vice(names, &self.vice_dir) else {
             // Not on the PATH: ask where VICE is, once.
-            if let Some(d) = rfd::FileDialog::new()
-                .set_title(format!("Choose the folder that holds VICE's {}", names[0]))
-                .pick_folder()
-            {
-                exe = find_vice(names, &d.display().to_string());
-                if exe.is_some() {
-                    self.vice_dir = d.display().to_string();
-                }
-            }
-        }
-        let Some(exe) = exe else {
             self.status = format!(
-                "Run in VICE failed: couldn't find VICE's {} (install VICE, or choose its folder)",
+                "Run in VICE needs VICE's {}: install VICE, or choose its folder",
                 names[0]
             );
+            let dlg = rfd::FileDialog::new()
+                .set_title(format!("Choose the folder that holds VICE's {}", names[0]));
+            self.ask(Pick::Folder, dlg, move |app, d| {
+                let d = d.display().to_string();
+                if find_vice(names, &d).is_some() {
+                    app.vice_dir = d;
+                    app.run_vice();
+                } else {
+                    app.status = format!("Run in VICE failed: VICE's {} isn't in {d}", names[0]);
+                }
+            });
             return;
         };
         static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -1019,11 +1014,15 @@ impl App {
             self.status = "Add at least one file first".into();
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
+        let dlg = rfd::FileDialog::new()
             .add_filter("archive", &["t64", "lnx", "lbr", "p00", "r00"])
-            .set_file_name("archive.t64")
-            .save_file()
-        else {
+            .set_file_name("archive.t64");
+        self.ask(Pick::Save, dlg, |app, path| app.save_archive_to(&path));
+    }
+
+    /// Write the new archive to `path`, in the format its extension names.
+    pub(crate) fn save_archive_to(&mut self, path: &Path) {
+        let Some(stage) = &self.pane.archive else {
             return;
         };
         let ext = path
@@ -1057,7 +1056,7 @@ impl App {
                 return;
             }
         };
-        match std::fs::write(&path, &bytes) {
+        match std::fs::write(path, &bytes) {
             Ok(()) => {
                 self.pane.archive_saved = self.pane.archive.clone();
                 self.pane.refresh();
@@ -1642,18 +1641,16 @@ impl App {
 
     /// BASIC editor: load text from a file.
     pub(crate) fn basic_open(&mut self) {
-        let Some(path) = open_dialog("BASIC text", &["txt", "bas"]).pick_file() else {
-            return;
-        };
-        match std::fs::read(&path) {
+        let dlg = open_dialog("BASIC text", &["txt", "bas"]);
+        self.ask(Pick::File, dlg, |app, path| match std::fs::read(&path) {
             Ok(bytes) => {
                 let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
-                self.basic.set_text(text, None);
-                self.basic.name = cbm_name_from(&path);
-                self.status = format!("Loaded {}", path.display());
+                app.basic.set_text(text, None);
+                app.basic.name = cbm_name_from(&path);
+                app.status = format!("Loaded {}", path.display());
             }
-            Err(e) => self.status = format!("Open failed: {e}"),
-        }
+            Err(e) => app.status = format!("Open failed: {e}"),
+        });
     }
 
     /// BASIC editor: list the selected program.
@@ -1695,20 +1692,18 @@ impl App {
     pub(crate) fn basic_save_text(&mut self) {
         let name = self.basic.disk_name().to_lowercase();
         let name = if name.is_empty() { "program" } else { &name };
-        let Some(path) = rfd::FileDialog::new()
+        let dlg = rfd::FileDialog::new()
             .add_filter("BASIC text", &["txt", "bas"])
-            .set_file_name(format!("{}.txt", sanitize(name)))
-            .save_file()
-        else {
-            return;
-        };
-        match std::fs::write(&path, &self.basic.text) {
-            Ok(()) => {
-                self.basic.modified = false;
-                self.status = format!("Saved {}", path.display());
+            .set_file_name(format!("{}.txt", sanitize(name)));
+        self.ask(Pick::Save, dlg, |app, path| {
+            match std::fs::write(&path, &app.basic.text) {
+                Ok(()) => {
+                    app.basic.modified = false;
+                    app.status = format!("Saved {}", path.display());
+                }
+                Err(e) => app.status = format!("Save failed: {e}"),
             }
-            Err(e) => self.status = format!("Save failed: {e}"),
-        }
+        });
     }
 
     /// BASIC editor: put the program on the open disk or new archive.
@@ -1798,24 +1793,22 @@ impl App {
             }
         };
         let ext = to.ext();
-        let Some(path) = rfd::FileDialog::new()
+        let dlg = rfd::FileDialog::new()
             .add_filter(ext.to_uppercase(), &[ext])
-            .set_file_name(format!("{stem}.{ext}"))
-            .save_file()
-        else {
-            return;
-        };
-        let path = path.with_extension(ext);
-        match std::fs::write(&path, &converted.bytes) {
-            Ok(()) => {
-                let shown = path.file_name().map_or_else(
-                    || path.display().to_string(),
-                    |n| n.to_string_lossy().into_owned(),
-                );
-                self.status = convert_report(&shown, &converted);
+            .set_file_name(format!("{stem}.{ext}"));
+        self.ask(Pick::Save, dlg, move |app, path| {
+            let path = path.with_extension(ext);
+            match std::fs::write(&path, &converted.bytes) {
+                Ok(()) => {
+                    let shown = path.file_name().map_or_else(
+                        || path.display().to_string(),
+                        |n| n.to_string_lossy().into_owned(),
+                    );
+                    app.status = convert_report(&shown, &converted);
+                }
+                Err(e) => app.status = format!("Save failed: {e}"),
             }
-            Err(e) => self.status = format!("Save failed: {e}"),
-        }
+        });
     }
 
     /// Change the open disk as one undo step: `f` makes the change and says
@@ -2179,11 +2172,11 @@ impl App {
     }
 
     pub(crate) fn save(&mut self, save_as: bool) {
-        let Some(ed) = &mut self.pane.disk else {
+        let Some(ed) = &self.pane.disk else {
             self.status = "Nothing to save".into();
             return;
         };
-        let path = if save_as || ed.path.is_none() {
+        if save_as || ed.path.is_none() {
             let dlg = rfd::FileDialog::new()
                 .add_filter("disk image", &["d64", "d71", "d81", "d80", "d82", "d2m"]);
             let dlg = if let Some(p) = &ed.path {
@@ -2192,12 +2185,16 @@ impl App {
             } else {
                 dlg.set_file_name(default_disk_name(&ed.disk))
             };
-            match dlg.save_file() {
-                Some(p) => p,
-                None => return,
-            }
-        } else {
-            ed.path.clone().unwrap()
+            self.ask(Pick::Save, dlg, |app, path| app.save_to(path));
+        } else if let Some(path) = ed.path.clone() {
+            self.save_to(path);
+        }
+    }
+
+    /// Write the open disk to `path`, which becomes its file.
+    pub(crate) fn save_to(&mut self, path: PathBuf) {
+        let Some(ed) = &mut self.pane.disk else {
+            return;
         };
         // An X64 keeps its header only when it's saved as an X64.
         let x64 = path

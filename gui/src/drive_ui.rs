@@ -886,12 +886,7 @@ impl App {
             self.drive.pending = None;
         }
         if choose_dir {
-            if let Some(dir) = rfd::FileDialog::new()
-                .set_title("Choose the folder that holds OpenCBM's cbmctrl")
-                .pick_folder()
-            {
-                self.drive.dir = dir.display().to_string();
-            }
+            self.ask_opencbm_dir();
         }
         let ctx = Some(ctx.clone());
         if let Some((title, steps)) = run {
@@ -902,14 +897,20 @@ impl App {
         }
         if read {
             let format = self.drive.read_format;
-            if let Some(to) = rfd::FileDialog::new()
+            let dlg = rfd::FileDialog::new()
                 .set_title(format!("Save the disk read from drive {}", self.drive.unit))
                 .add_filter(format.ext().to_uppercase(), &[format.ext()])
-                .set_file_name(format!("disk.{}", format.ext()))
-                .save_file()
-            {
-                self.drive_read(to, ctx);
-            }
+                .set_file_name(format!("disk.{}", format.ext()));
+            self.ask(Pick::Save, dlg, |app, to| app.drive_read(to, ctx));
         }
+    }
+
+    /// Ask where OpenCBM is (the Real Drive window and Settings).
+    pub(crate) fn ask_opencbm_dir(&mut self) {
+        let dlg =
+            rfd::FileDialog::new().set_title("Choose the folder that holds OpenCBM's cbmctrl");
+        self.ask(Pick::Folder, dlg, |app, d| {
+            app.drive.dir = d.display().to_string();
+        });
     }
 }

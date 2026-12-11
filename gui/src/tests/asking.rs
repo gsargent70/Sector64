@@ -1,0 +1,232 @@
+//! File windows (APP-45): the window keeps drawing while one is open, takes
+//! no input meanwhile, and what waited for the answer happens after it.
+
+use super::*;
+
+/// The unsaved-changes question, put up as Open would.
+fn unsaved(path: Option<PathBuf>) -> App {
+    let mut app = app_with_disk();
+    app.pane.disk.as_mut().unwrap().path = path;
+    app.add("ONE".into(), b"\x01\x08");
+    assert!(app.pane.is_dirty());
+    app
+}
+
+/// Asking opens no file window in tests; frames go on, and only the answer
+/// does what was asked for.
+#[test]
+fn frames_go_on_while_a_file_window_is_open() {
+    let dir = crate::test_temp::dir("s64-ask");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.d64");
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+
+    let mut app = unsaved(None);
+    app.apply(Act::Save);
+    let out = frames(&mut app, &ctx);
+    assert_eq!(app.asking.as_ref().map(|a| a.pick), Some(Pick::Save));
+    assert!(
+        drawn_texts(&out)
+            .iter()
+            .any(|(t, _)| t.contains("Choose where to save")),
+        "the window says what it's waiting for"
+    );
+    assert!(app.pane.is_dirty());
+
+    // Cancelled: nothing saved, nothing lost, and it can be asked again.
+    app.answer(vec![]);
+    frames(&mut app, &ctx);
+    assert!(app.asking.is_none() && app.pane.is_dirty() && !path.exists());
+
+    app.apply(Act::Save);
+    app.answer(vec![path.clone()]);
+    assert!(!app.pane.is_dirty());
+    assert_eq!(app.pane.disk.as_ref().unwrap().path, Some(path.clone()));
+    assert_eq!(std::fs::read(&path).unwrap().len(), 174_848);
+}
+
+/// While a file window is open, clicks, keys and dropped files do nothing,
+/// but a key or button let go is let go.
+#[test]
+fn no_input_is_taken_while_a_file_window_is_open() {
+    let key = |pressed| egui::Event::Key {
+        key: egui::Key::Z,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    let button = |pressed| egui::Event::PointerButton {
+        pos: egui::pos2(9.0, 9.0),
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let input = || egui::RawInput {
+        events: vec![
+            key(true),
+            key(false),
+            button(true),
+            button(false),
+            egui::Event::PointerMoved(egui::pos2(9.0, 9.0)),
+            egui::Event::Text("a".into()),
+        ],
+        dropped_files: vec![egui::DroppedFile::default()],
+        ..Default::default()
+    };
+    let mut app = unsaved(None);
+    let mut i = input();
+    app.hold_input(&mut i);
+    assert_eq!((i.events.len(), i.dropped_files.len()), (6, 1));
+
+    app.apply(Act::Save);
+    let mut i = input();
+    app.hold_input(&mut i);
+    assert_eq!(
+        i.events,
+        [key(false), button(false), egui::Event::PointerGone]
+    );
+    assert!(i.dropped_files.is_empty());
+
+    // A frame without input stays without: any event makes egui draw again.
+    let mut i = egui::RawInput::default();
+    app.hold_input(&mut i);
+    assert!(i.events.is_empty());
+}
+
+/// A file that finishes opening doesn't replace the disk while the question
+/// is about that disk.
+#[test]
+fn a_file_opening_waits_for_the_file_window() {
+    let dir = crate::test_temp::dir("s64-ask-load");
+    std::fs::create_dir_all(&dir).unwrap();
+    let other = dir.join("other.d64");
+    std::fs::write(&other, Disk::format("OTHER", "OT").image_bytes()).unwrap();
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let mut app = app_with_disk();
+    app.apply(Act::SaveAs);
+    app.start_open(other, None);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    frames(&mut app, &ctx);
+    let title = |app: &App| app.pane.disk.as_ref().unwrap().disk.header().unwrap().name;
+    assert_eq!(title(&app), "UNDO TEST");
+    app.answer(vec![]);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while title(&app) != "OTHER" && std::time::Instant::now() < until {
+        frames(&mut app, &ctx);
+    }
+    assert_eq!(title(&app), "OTHER");
+}
+
+/// Save first, with a disk that has no file yet: what was waiting happens
+/// only once it's saved, and a cancelled save keeps the question and the
+/// disk.
+#[test]
+fn save_first_waits_for_the_file_window() {
+    let dir = crate::test_temp::dir("s64-ask-first");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("kept.d64");
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let mut app = unsaved(None);
+    app.confirm = Some(Confirm::NewArchive);
+    click_text(&ctx, &mut app, "💾 Save first");
+    assert!(app.asking.is_some());
+    frames(&mut app, &ctx);
+    assert!(app.pane.disk.is_some(), "still waiting");
+
+    app.answer(vec![]);
+    frames(&mut app, &ctx);
+    assert!(app.pane.is_dirty(), "cancelled: the disk is still there");
+    assert!(matches!(app.confirm, Some(Confirm::NewArchive)));
+
+    click_text(&ctx, &mut app, "💾 Save first");
+    app.answer(vec![path.clone()]);
+    frames(&mut app, &ctx);
+    assert!(path.exists());
+    assert!(app.confirm.is_none() && app.pane.archive.is_some());
+}
+
+/// Quitting with a new disk in each pane asks for both in turn, each saved
+/// to its own file, and closes only then.
+#[test]
+fn quitting_saves_both_panes_before_closing() {
+    let dir = crate::test_temp::dir("s64-ask-quit");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (a, b) = (dir.join("a.d64"), dir.join("b.d64"));
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let closing = |out: &egui::FullOutput| {
+        out.viewport_output
+            .values()
+            .any(|v| v.commands.contains(&egui::ViewportCommand::Close))
+    };
+    let run = |app: &mut App| {
+        let out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+        closing(&out)
+    };
+    for cancel_second in [true, false] {
+        let mut app = unsaved(None);
+        app.back = unsaved(None).pane;
+        app.back.disk.as_mut().unwrap().disk = Disk::format("BACK", "BK");
+        app.dual = true;
+        app.confirm = Some(Confirm::Quit);
+        click_text(&ctx, &mut app, "💾 Save first");
+
+        app.answer(vec![a.clone()]);
+        assert!(!run(&mut app), "the other pane isn't saved yet");
+        assert!(app.asking.is_some(), "asks about the other pane");
+        assert!(!app.pane.is_dirty() && app.back.is_dirty());
+
+        app.answer(if cancel_second {
+            vec![]
+        } else {
+            vec![b.clone()]
+        });
+        let closed = run(&mut app);
+        assert_eq!(closed, !cancel_second);
+        assert_eq!(app.back.is_dirty(), cancel_second);
+        assert_eq!(app.confirm.is_some(), cancel_second);
+        let name = |p: &Pane| p.disk.as_ref().unwrap().disk.header().unwrap().name;
+        assert_eq!(
+            (&*name(&app.pane), &*name(&app.back)),
+            ("UNDO TEST", "BACK")
+        );
+    }
+    let name = |p| {
+        Disk::load(std::fs::read(p).unwrap())
+            .unwrap()
+            .header()
+            .unwrap()
+            .name
+    };
+    assert_eq!((&*name(a), &*name(b)), ("UNDO TEST", "BACK"));
+}
+
+/// Every place that asks does it without waiting on this thread: rfd's
+/// waiting calls are only in `ask.rs`.
+#[test]
+fn only_ask_waits_for_file_windows() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut seen = 0;
+    for f in std::fs::read_dir(src).unwrap() {
+        let f = f.unwrap().path();
+        if f.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&f).unwrap();
+        let waits = [
+            ".pick_file()",
+            ".pick_files()",
+            ".pick_folder()",
+            ".save_file()",
+        ]
+        .iter()
+        .any(|w| text.contains(w));
+        seen += usize::from(text.contains("rfd::FileDialog"));
+        assert_eq!(waits, f.ends_with("ask.rs"), "{}", f.display());
+    }
+    assert!(seen > 3);
+}

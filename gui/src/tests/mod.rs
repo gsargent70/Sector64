@@ -3,6 +3,7 @@
 use super::*;
 use sector64::FileType;
 
+mod asking;
 mod editing;
 mod layout;
 mod opening;

@@ -832,28 +832,8 @@ impl App {
                     self.confirm = None;
                 }
                 Some(2) => {
-                    if self.pane.is_dirty() {
-                        self.save_pane();
-                    }
-                    let quitting = matches!(self.confirm, Some(Confirm::Quit));
-                    if quitting && self.back.is_dirty() {
-                        // Save it as the focused pane, then swap back.
-                        std::mem::swap(&mut self.pane, &mut self.back);
-                        self.save_pane();
-                        std::mem::swap(&mut self.pane, &mut self.back);
-                    }
-                    let unsaved = self.pane.is_dirty() || quitting && self.back.is_dirty();
-                    if !unsaved {
-                        match self.confirm.take() {
-                            Some(Confirm::OpenFile(p)) => self.start_open(p, None),
-                            Some(Confirm::NewDisk) => self.create_disk(),
-                            Some(Confirm::NewArchive) => self.new_archive(),
-                            Some(Confirm::Quit) => {
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close)
-                            }
-                            None => {}
-                        }
-                    }
+                    self.save_first = Some(SaveFirst::Pane);
+                    self.save_first(ctx);
                 }
                 _ => {}
             }

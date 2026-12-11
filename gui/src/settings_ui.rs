@@ -168,21 +168,13 @@ impl App {
         match pick {
             Some("output") => acts.push(Act::PickOutDir),
             Some("vice") => {
-                if let Some(d) = rfd::FileDialog::new()
-                    .set_title("Choose the folder that holds VICE (x64sc)")
-                    .pick_folder()
-                {
-                    self.vice_dir = d.display().to_string();
-                }
+                let dlg =
+                    rfd::FileDialog::new().set_title("Choose the folder that holds VICE (x64sc)");
+                self.ask(Pick::Folder, dlg, |app, d| {
+                    app.vice_dir = d.display().to_string();
+                });
             }
-            Some("opencbm") => {
-                if let Some(d) = rfd::FileDialog::new()
-                    .set_title("Choose the folder that holds OpenCBM's cbmctrl")
-                    .pick_folder()
-                {
-                    self.drive.dir = d.display().to_string();
-                }
-            }
+            Some("opencbm") => self.ask_opencbm_dir(),
             _ => {}
         }
         if !open {

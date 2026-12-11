@@ -5,7 +5,7 @@
 //! `SECTOR64_DEBUG` is a `;`-separated list, applied once the file given on
 //! the command line has loaded:
 //! `dual` · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
-//! · `show=drive|help|map|sector|find|basic|compare|validate|health|`
+//! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
 
 use crate::*;
@@ -69,6 +69,7 @@ impl App {
                 }
                 "show" => match value {
                     "drive" => self.drive.show = true,
+                    "open" => self.apply(Act::OpenDialog),
                     "settings" => self.windows.set(Win::Settings, true),
                     "help" => self.windows.set(Win::Help, true),
                     "map" => self.windows.set(Win::Map, true),

@@ -38,6 +38,14 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   another workspace, and Hyprland says the program isn't responding.
   `FramePacer` (`main.rs`) limits drawing to 120 frames a second instead;
   without it `ui.spinner()` draws flat out.
+- **File windows go through `App::ask` (`ask.rs`, APP-45)**, with what to
+  do next as a closure: never call rfd's `pick_file()` and the like
+  anywhere else (a test checks), since they block the UI thread and the
+  desktop says the program isn't responding. Linux runs them on a thread;
+  Windows and macOS in place. While one is open, `hold_input` drops input
+  and opened files and drive results wait, so the panes can't change under
+  the question. "Save first" is `App::save_first`, a step at a time, as
+  each save may ask. Tests answer with `app.answer(paths)`.
 - **Drag-and-drop on Linux:** winit 0.30 has no drag-and-drop on Wayland, so
   the GUI only receives drops on X11. `SECTOR64_X11=1` makes `main()` start
   the window on X11 (XWayland under Wayland) via `with_x11()`; that's why
@@ -56,7 +64,7 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   (Edit > Settings…, the text size, Reset Appearance) and `toolbar`
   hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
-  `tests/`, one module per area (`layout`, `previews`, `opening`,
+  `tests/`, one module per area (`asking`, `layout`, `previews`, `opening`,
   `editing`, `tool_windows`, `updating`, `real_drive`, `preferences`);
   helpers more than one area uses are in `tests/mod.rs`. Test modules mustn't share a name
   with a crate module (`update`, `drive`, `preview`…): the test module

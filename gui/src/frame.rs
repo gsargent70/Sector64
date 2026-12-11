@@ -19,7 +19,11 @@ impl App {
         }
         // A file opening in the background: take it if it's ready, else look
         // again shortly (the loader thread can't wake the window itself).
-        if self.poll_loading() {
+        // A file window open: its answer, or wait for it. Nothing that would
+        // change the panes is taken in meanwhile.
+        self.poll_asking(ctx);
+        self.save_first(ctx);
+        if self.asking.is_none() && self.poll_loading() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
         }
         if self.poll_updates() {
@@ -1175,7 +1179,9 @@ impl App {
         self.find_window(ctx, &mut acts);
         self.compare_window(ctx, &mut acts);
         self.basic_window(ctx, &mut acts, editable, is_archive, sel_now);
-        self.drive_poll();
+        if self.asking.is_none() {
+            self.drive_poll();
+        }
         self.drive_window_ui(ctx);
         self.settings_window(ctx, &mut acts);
         self.update_windows(ctx);
@@ -1403,6 +1409,9 @@ impl App {
         let now = ctx.input(|i| i.time);
         self.pump_toasts(now);
         self.show_toasts(ctx);
+        if self.asking.is_some() {
+            self.asking_ui(ctx);
+        }
     }
 }
 

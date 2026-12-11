@@ -22,6 +22,19 @@ in `docs/FEATURES.md`.
 
 ## To test
 
+### For v1.0.22: at this PC, on your own desktop
+
+You need: Sector64 installed from the current code. It's by hand because
+the "not responding" window and the file picker are your own desktop's.
+
+- [ ] **76.** Choose File > Open and leave the file picker open for half a
+      minute, then pick a disk: Sector64 dims and says what it's waiting
+      for, no "not responding" window appears, and the disk opens. Then
+      cancel one: Sector64 is as it was. (APP-45, #148, unreleased)
+- [ ] **77.** Make a new disk, add a file and quit: choose Save first, and
+      save it in the file picker. Sector64 closes, and the disk opens
+      again with the file on it. (APP-45, #148, unreleased)
+
 ### For v1.0.22: C64 or C128 with the drives
 
 Waiting (2026-12-11): no C64 or C128 is connected. These don't hold up
@@ -309,7 +322,7 @@ You need: a real one: CI only builds it and takes a screenshot.
 - [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
       (CLI-09, #92, #94, v1.0.18)
 
-Next free number: 76.
+Next free number: 78.
 
 ## Done
 

@@ -11,6 +11,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
+mod ask;
 mod basic_ui;
 #[cfg(debug_assertions)]
 mod debug_hooks;
@@ -40,6 +41,7 @@ mod widgets;
 mod windows;
 pub(crate) use windows::Win;
 
+use ask::*;
 use basic_ui::*;
 use dialogs::*;
 use files::*;
@@ -300,6 +302,10 @@ struct App {
     updates: Updates,
     /// A pending confirmation (unsaved changes before open/quit).
     confirm: Option<Confirm>,
+    /// "Save first" was chosen there, and is still saving.
+    save_first: Option<SaveFirst>,
+    /// A file window is open, or about to be.
+    asking: Option<Asking>,
     /// The block the Sector Editor shows.
     sector: sector::SectorEditor,
     /// The hex editor (EDIT-15): a whole file's bytes, while it's open.
@@ -773,6 +779,10 @@ impl eframe::App for App {
                 let _ = std::fs::remove_dir_all(&*dir);
             }
         }
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        self.hold_input(input);
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
