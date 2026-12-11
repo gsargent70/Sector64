@@ -45,9 +45,6 @@ again afterwards.
 You need: the ZoomFloppy, a drive, and scratch disks that can be
 overwritten.
 
-- [ ] **13.** Open Tools > Real Drive… and read a disk: it's clear what each
-      button does, the output scrolls along as the tool runs, and the progress
-      bar moves. (TOOL-03, #124, unreleased)
 - [ ] **14.** With a scratch floppy in the drive: Write to Drive asks first;
       so do the commands `V0` and `N0:TEST,01` (say no). `I0` goes straight
       through. Start a write and Cancel it: it says it was cancelled.
@@ -555,3 +552,8 @@ JiffyDOS 1581 (drive 8, scratch disk, 2026-12-08): `N0:SECTOR64 D81,81`
 then a different D81 written with `-b` (399 blocks, 2 min 21 s): every
 used block read back as the new image's, every free block kept the old
 disk's bytes.
+
+- [x] **13.** Open Tools > Real Drive… and read a disk: it's clear what each
+      button does, the output scrolls along as the tool runs, and the progress
+      bar moves. (TOOL-03, #124, unreleased)
+      ✓ passed by hand 2026-12-11.
