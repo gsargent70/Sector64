@@ -26,16 +26,6 @@ in `docs/FEATURES.md`.
 
 You need: nothing but Sector64, and your own disk images for 6, 7 and 9.
 
-- [ ] **4.** File > New > Disk Image…: the three D64/40 choices sit indented
-      under "D64/40  40 tracks:", and hovering over each explains it. (FMT-26,
-      #141, unreleased)
-- [ ] **5.** Tick Edit > Settings > Use the built-in C64 font: the window
-      redraws in it straight away, and the line under says "Drawn in the
-      built-in C64 font." Leave it ticked for the next check. (APP-40, #140,
-      unreleased)
-- [ ] **6.** With the built-in font still on, open a disk with directory art
-      (a demo or a game disk): the graphics characters look right. Then untick
-      the font: back to C64 Pro Mono. (APP-40, #140, unreleased)
 - [ ] **7.** Open a cut-short or damaged file: the notice at the top right
       wraps onto several lines inside the window. (APP-38, APP-39, #138,
       unreleased)
@@ -512,11 +502,26 @@ dialog's choices and sizes by tests. `c1541` knows neither extended BAM,
 so the layouts come from the published format: only a real SpeedDOS or
 DolphinDOS drive can say they're right.
 
+- [x] **4.** File > New > Disk Image…: the three D64/40 choices sit indented
+      under "D64/40  40 tracks:", and hovering over each explains it. (FMT-26,
+      #141, unreleased)
+      ✓ passed by hand 2026-12-11.
+
 ### APP-40: the built-in C64 font (#140, unreleased)
 
 Checked from here: screenshots of the window in both fonts (the same
 size and layout; Unscii's 1 has a base) and of Settings; every PETSCII
 glyph pixel for pixel; the choice kept and reset by tests.
+
+- [x] **5.** Tick Edit > Settings > Use the built-in C64 font: the window
+      redraws in it straight away, and the line under says "Drawn in the
+      built-in C64 font." Leave it ticked for the next check. (APP-40, #140,
+      unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **6.** With the built-in font still on, open a disk with directory art
+      (a demo or a game disk): the graphics characters look right. Then untick
+      the font: back to C64 Pro Mono. (APP-40, #140, unreleased)
+      ✓ passed by hand 2026-12-11.
 
 ### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
 
