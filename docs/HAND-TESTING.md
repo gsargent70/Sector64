@@ -48,6 +48,9 @@ overwritten.
 - [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
       D64: it finishes, and Tools > Disk Health shows the read errors.
       (TOOL-03, #124, unreleased)
+      Tried from here 2026-12-11 with a 35-track floppy read as 40 tracks
+      (`d64copy -e 40`): it hung on track 37, so this would fail. Bug
+      TOOL-11.
 
 ### For v1.0.22, only if you have it
 
