@@ -22,29 +22,6 @@ in `docs/FEATURES.md`.
 
 ## To test
 
-### For v1.0.22: at this PC
-
-You need: nothing but Sector64, and your own disk images for 6, 7 and 9.
-
-- [ ] **7.** Open a cut-short or damaged file: the notice at the top right
-      wraps onto several lines inside the window. (APP-38, APP-39, #138,
-      unreleased)
-- [ ] **8.** With nothing open, turn the preview pane on (Ctrl+P), set Edit >
-      Settings > Text size to the largest and make the window narrow, then
-      short: Open… and New Disk… sit one above the other, left of the preview
-      pane; the SECTOR64 logo goes when there's no room for it and comes back
-      when there is, without flickering. (APP-38, APP-39, APP-42, #138,
-      unreleased)
-- [ ] **9.** Run `s64val -r` over your whole collection and see that the
-      report is readable and the exit status right (1 if any disk has a
-      problem). (CLI-11, #112, v1.0.20)
-      FAILED 2026-12-08 (automatic run over the samples): every disk
-      checked fine, but each archive in the folder (.ARC, .lnx, .tap,
-      .p00 …) printed "unknown D64 image size" and made the exit status
-      1, so a collection with archives always fails. Bug CLI-13.
-      Fixed in #136: archives are left out of a folder; try it again on
-      your collection.
-
 ### For v1.0.22: C64 or C128 with the drives
 
 You need: the three scratch disks Sector64 wrote for TOOL-03. Do these
@@ -523,10 +500,37 @@ glyph pixel for pixel; the choice kept and reset by tests.
       the font: back to C64 Pro Mono. (APP-40, #140, unreleased)
       ✓ passed by hand 2026-12-11.
 
+### CLI-11, CLI-13: `s64val -r` over a whole collection (#112, v1.0.20; #136, unreleased)
+
+Checked from here: an automatic run over the samples found CLI-13.
+
+- [x] **9.** Run `s64val -r` over your whole collection and see that the
+      report is readable and the exit status right (1 if any disk has a
+      problem). (CLI-11, #112, v1.0.20)
+      FAILED 2026-12-08 (automatic run over the samples): every disk
+      checked fine, but each archive in the folder (.ARC, .lnx, .tap,
+      .p00 …) printed "unknown D64 image size" and made the exit status
+      1, so a collection with archives always fails. Bug CLI-13.
+      Fixed in #136: archives are left out of a folder; try it again on
+      your collection.
+      ✓ passed by hand 2026-12-11.
+
 ### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)
 
 Checked by tests from the drawn layout (the text's position on screen),
 not by eye.
+
+- [x] **7.** Open a cut-short or damaged file: the notice at the top right
+      wraps onto several lines inside the window. (APP-38, APP-39, #138,
+      unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **8.** With nothing open, turn the preview pane on (Ctrl+P), set Edit >
+      Settings > Text size to the largest and make the window narrow, then
+      short: Open… and New Disk… sit one above the other, left of the preview
+      pane; the SECTOR64 logo goes when there's no room for it and comes back
+      when there is, without flickering. (APP-38, APP-39, APP-42, #138,
+      unreleased)
+      ✓ passed by hand 2026-12-11.
 
 ### TOOL-03: real drives (#124, unreleased)
 
