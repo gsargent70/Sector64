@@ -26,16 +26,6 @@ in `docs/FEATURES.md`.
 
 You need: nothing but Sector64, and your own disk images for 6, 7 and 9.
 
-- [ ] **1.** Open a disk and select a file, then hover over the New, Extract,
-      eye (preview) and panes icons, and over Save after a change: each shows
-      its name and shortcut. (Open and the greyed Save were checked
-      automatically 2026-12-08.) (APP-34, #131, unreleased)
-- [ ] **2.** Look at the six toolbar icons: they read as Open, Save, New Disk,
-      Extract, Preview and Dual Panes. Is any one unclear? (APP-34, #131,
-      unreleased)
-- [ ] **3.** Start Sector64 with nothing open: **Open…** reads as the main
-      button, and the line under SECTOR64 says what the program is for.
-      (APP-31, APP-32, #129, unreleased)
 - [ ] **4.** File > New > Disk Image…: the three D64/40 choices sit indented
       under "D64/40  40 tracks:", and hovering over each explains it. (FMT-26,
       #141, unreleased)
@@ -360,6 +350,15 @@ Next free number: 75.
 Checked from here: screenshots with nothing open and with a disk open
 and the preview on; a test clicks each icon and hides the row.
 
+- [x] **1.** Open a disk and select a file, then hover over the New, Extract,
+      eye (preview) and panes icons, and over Save after a change: each shows
+      its name and shortcut. (Open and the greyed Save were checked
+      automatically 2026-12-08.) (APP-34, #131, unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **2.** Look at the six toolbar icons: they read as Open, Save, New Disk,
+      Extract, Preview and Dual Panes. Is any one unclear? (APP-34, #131,
+      unreleased)
+      ✓ passed by hand 2026-12-11.
 - [x] View > Toolbar hides it; restart: still hidden. Reset Appearance
       brings it back.
       ✓ checked automatically 2026-12-08: hidden, restart: still hidden;
@@ -406,6 +405,10 @@ Checked from here in screenshots: the start screen with and without
 recent files, and "42 files in …" after opening; tests click New Disk…
 and check the question waits while a file is open.
 
+- [x] **3.** Start Sector64 with nothing open: **Open…** reads as the main
+      button, and the line under SECTOR64 says what the program is for.
+      (APP-31, APP-32, #129, unreleased)
+      ✓ passed by hand 2026-12-11.
 - [x] **Open…** on the start screen opens the file dialog; **New Disk…**
       the New Disk dialog. Hovering each names its shortcut.
       ✓ checked automatically 2026-12-08: Open… opened the file dialog
