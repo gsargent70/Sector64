@@ -309,7 +309,7 @@ You need: a real one: CI only builds it and takes a screenshot.
 - [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
       (CLI-09, #92, #94, v1.0.18)
 
-Next free number: 75.
+Next free number: 76.
 
 ## Done
 
@@ -514,6 +514,17 @@ Checked from here: an automatic run over the samples found CLI-13.
       1, so a collection with archives always fails. Bug CLI-13.
       Fixed in #136: archives are left out of a folder; try it again on
       your collection.
+      ✓ passed by hand 2026-12-11.
+
+### APP-44: answering while hidden on another workspace (#146, unreleased)
+
+Checked from here: the window hidden on a headless Wayland desktop with
+the NVIDIA driver, before (stuck) and after (kept drawing).
+
+- [x] **75.** Open a disk in Sector64, switch to another workspace for half a
+      minute and come back; do it a few times. No "not responding" window
+      appears, and scrolling and menus are as smooth as before. (APP-44,
+      #146, unreleased)
       ✓ passed by hand 2026-12-11.
 
 ### APP-38, APP-39: long notices, the start screen beside the preview (#138, unreleased)

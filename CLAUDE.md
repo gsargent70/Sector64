@@ -33,6 +33,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     wgpu there (`Renderer::Wgpu` in `main()`), because glow aborts on
     machines without an RGBA8 GL pixel format (seen under Wine). Linux
     keeps glow.
+- **vsync is off on Linux (APP-44).** With it, NVIDIA's Wayland driver
+  blocks `swap_buffers` on the UI thread while the window is hidden on
+  another workspace, and Hyprland says the program isn't responding.
+  `FramePacer` (`main.rs`) limits drawing to 120 frames a second instead;
+  without it `ui.spinner()` draws flat out.
 - **Drag-and-drop on Linux:** winit 0.30 has no drag-and-drop on Wayland, so
   the GUI only receives drops on X11. `SECTOR64_X11=1` makes `main()` start
   the window on X11 (XWayland under Wayland) via `with_x11()`; that's why
