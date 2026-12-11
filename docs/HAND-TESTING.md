@@ -24,8 +24,12 @@ in `docs/FEATURES.md`.
 
 ### For v1.0.22: C64 or C128 with the drives
 
-You need: the three scratch disks Sector64 wrote for TOOL-03. Do these
-before the next group, which writes over scratch disks.
+Waiting (2026-12-11): no C64 or C128 is connected. These don't hold up
+v1.0.22.
+
+You need: the three scratch disks Sector64 wrote for TOOL-03. Keep them
+for this: use other scratch disks for the next group, or write these
+again afterwards.
 
 - [ ] **10.** The 1541's scratch floppy ("UNDO TEST"): `LOAD"HELLO",8` and
       `RUN` prints HELLO FROM SECTOR64. (TOOL-03, #124, unreleased)
