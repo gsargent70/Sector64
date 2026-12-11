@@ -334,6 +334,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
      launches the GUI, and pushes with butler (`--if-changed`). It needs
      butler on `PATH` or in `$BUTLER`, logged in (`butler login`, run by the
      user). Try `--dry-run` first.
+  6. If the release adds something worth a line on the itch.io page, edit
+     the description in `packaging/itch/PAGE.md` first, then paste it into
+     the page. `PAGE.md` also lists the theme colours and how the banner,
+     cover (`make_art.py`) and screenshots (`make-screenshots.sh`, made-up
+     disks from `make_demo.py`) are made.
 
 ## Rules
 
