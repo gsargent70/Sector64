@@ -45,9 +45,6 @@ again afterwards.
 You need: the ZoomFloppy, a drive, and scratch disks that can be
 overwritten.
 
-- [ ] **15.** In Tools > Real Drive…, Write to Drive on a 1581 scratch disk
-      with a D81 open: the progress counts only the disk's used blocks.
-      (TOOL-03, #124, unreleased)
 - [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
       D64: it finishes, and Tools > Disk Health shows the read errors.
       (TOOL-03, #124, unreleased)
@@ -585,4 +582,8 @@ disk's bytes.
       ✓ passed by hand 2026-12-11.
 - [x] **17.** Unplug the ZoomFloppy and click Status: it says it failed, in
       words you can act on. (TOOL-03, #124, unreleased)
+      ✓ passed by hand 2026-12-11.
+- [x] **15.** In Tools > Real Drive…, Write to Drive on a 1581 scratch disk
+      with a D81 open: the progress counts only the disk's used blocks.
+      (TOOL-03, #124, unreleased)
       ✓ passed by hand 2026-12-11.
