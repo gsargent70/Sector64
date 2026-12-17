@@ -23,6 +23,8 @@ pub(crate) struct Ended {
     pub(crate) drive: Option<String>,
     /// The disk image read in, to open.
     pub(crate) open: Option<PathBuf>,
+    /// The NIB kept beside it.
+    pub(crate) nib: Option<PathBuf>,
     /// What to write now.
     pub(crate) write: Option<Staged>,
 }
@@ -35,6 +37,8 @@ pub(crate) enum After {
     Open {
         read: PathBuf,
         to: PathBuf,
+        /// The NIB a G64 was made from, to keep beside it.
+        nib: Option<PathBuf>,
     },
     /// The floppy is formatted: write this to it.
     Write(Staged),
@@ -186,6 +190,8 @@ pub(crate) struct DriveState {
     pub(crate) dir: String,
     /// The format Read from Drive makes.
     pub(crate) read_format: Format,
+    /// Reading a G64 keeps the NIB it's made from too (saved).
+    pub(crate) keep_nib: bool,
     /// The DOS command being typed.
     pub(crate) command: String,
     pub(crate) pending: Option<Pending>,
@@ -205,6 +211,7 @@ impl Default for DriveState {
             unit: 8,
             dir: String::new(),
             read_format: Format::D64(35),
+            keep_nib: true,
             command: String::new(),
             pending: None,
             job: None,
@@ -337,7 +344,7 @@ impl DriveState {
         let result = result.and_then(|drive| {
             let open = match &job.after {
                 After::Nothing | After::Write(_) => None,
-                After::Open { read, to } => match std::fs::metadata(read) {
+                After::Open { read, to, .. } => match std::fs::metadata(read) {
                     Ok(m) if m.len() > 0 => Some(
                         std::fs::copy(read, to)
                             .map(|_| to.clone())
@@ -346,11 +353,40 @@ impl DriveState {
                     _ => return Err(Failed::Why("no disk image was made".into())),
                 },
             };
+            // The G64 is safe by now, so trouble with the NIB only gets a note.
+            let nib = match &job.after {
+                After::Open {
+                    to, nib: Some(nib), ..
+                } => {
+                    let beside = free_nib_name(to);
+                    let mut sh = job.shared.lock().unwrap();
+                    match std::fs::copy(nib, &beside) {
+                        Ok(_) => {
+                            sh.console
+                                .note(&format!("The NIB is kept as {}.", beside.display()));
+                            Some(beside)
+                        }
+                        Err(e) => {
+                            sh.console.note(&format!(
+                                "The NIB couldn't be saved as {}: {e}.",
+                                beside.display()
+                            ));
+                            None
+                        }
+                    }
+                }
+                _ => None,
+            };
             let write = match &job.after {
                 After::Write(image) => Some(image.clone()),
                 _ => None,
             };
-            Ok(Ended { drive, open, write })
+            Ok(Ended {
+                drive,
+                open,
+                nib,
+                write,
+            })
         });
         if let Some(t) = &job.temp {
             let _ = std::fs::remove_dir_all(t);
@@ -832,6 +868,19 @@ fn interrupt(child: &mut std::process::Child) {
     let _ = child.kill();
 }
 
+/// Where the NIB of a G64 saved as `g64` goes: the same name with .nib, or
+/// with a number when that's taken, as nobody was asked about replacing it.
+fn free_nib_name(g64: &Path) -> PathBuf {
+    let stem = g64.file_stem().unwrap_or_default().to_string_lossy();
+    let mut to = g64.with_file_name(format!("{stem}.nib"));
+    let mut n = 2;
+    while to.exists() {
+        to = g64.with_file_name(format!("{stem} ({n}).nib"));
+        n += 1;
+    }
+    to
+}
+
 /// The G64 or NIB that was opened from `path`: the file itself, the one in
 /// a ZIP, or an NBZ unpacked.
 fn raw_image(path: Option<&str>) -> Result<Vec<u8>, String> {
@@ -1013,6 +1062,7 @@ impl App {
         let after = After::Open {
             read: temp.join(&name),
             to,
+            nib: (format == Format::G64 && self.drive.keep_nib).then(|| temp.join("disk.nib")),
         };
         let tracks = drive::nib_tracks(false, &[]);
         let check = match format {
@@ -1044,7 +1094,9 @@ impl App {
             return;
         };
         match result {
-            Ok(Ended { drive, open, write }) => {
+            Ok(Ended {
+                drive, open, write, ..
+            }) => {
                 self.status = match drive {
                     Some(answer) => format!("{title}: {answer}"),
                     None => format!("{title}: done"),
@@ -1248,6 +1300,13 @@ impl App {
                         });
                     missing_label(ui, &d.missing(d.read_format.tools(false)));
                 });
+                if d.read_format == Format::G64 {
+                    ui.checkbox(&mut d.keep_nib, "Keep the NIB too")
+                        .on_hover_text(
+                            "save what nibread got from the disk beside the G64 made from it: \
+                             it holds more of a protected disk",
+                        );
+                }
                 ui.horizontal(|ui| {
                     if ui
                         .button(format!("Format Disk in {unit}…"))

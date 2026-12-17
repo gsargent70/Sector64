@@ -248,6 +248,10 @@ the three scratch disks Sector64 wrote for TOOL-03: keep them for this.
 - [ ] **80.** Put a write-protect tab on a scratch floppy in the 1541 and
       format it, as 35 tracks and then as 40: each fails and says it's
       write-protected. Needs you for the tab. (TOOL-10, #152, unreleased)
+- [ ] **82.** With the 1571 connected, read a copy-protected floppy as a G64
+      with "Keep the NIB too" ticked: both are saved, both open, and Tools >
+      Disk Health says the same of each. Needs the 1571, as nibread can't use
+      the 1541 without a parallel cable. (TOOL-08, FMT-23, #154, unreleased)
 
 ### Windows PC
 

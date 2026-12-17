@@ -252,6 +252,29 @@ fn a_g64_is_read_with_nibread_then_converted_with_nibconv() {
     let args = |t: &str| std::fs::read_to_string(tools.join(format!("{t}.args"))).unwrap();
     assert_eq!(args("nibread").trim(), "-D8 disk.nib");
     assert_eq!(args("nibconv").trim(), "disk.nib disk.g64");
+
+    // TOOL-08: the NIB is kept beside the G64.
+    let beside = to.with_extension("nib");
+    assert_eq!(std::fs::read_to_string(&beside).unwrap(), "NIB\n");
+    // One that's there already isn't replaced.
+    std::fs::write(&beside, "mine").unwrap();
+    app.drive_read(to.clone(), None);
+    finish_drive_job(&mut app);
+    assert_eq!(std::fs::read_to_string(&beside).unwrap(), "mine");
+    let second = to.with_file_name("protected (2).nib");
+    assert_eq!(std::fs::read_to_string(&second).unwrap(), "NIB\n");
+    let log = app.drive.console.lock().unwrap().console.text();
+    assert!(log.contains("The NIB is kept as "), "{log}");
+    // Unticked, only the G64 is saved; the choice is remembered.
+    std::fs::remove_file(&second).unwrap();
+    app.drive.keep_nib = false;
+    app.drive_read(to.clone(), None);
+    finish_drive_job(&mut app);
+    assert!(to.exists() && !second.exists());
+    let mut store = MemStorage::default();
+    eframe::App::save(&mut app, &mut store);
+    assert!(!App::new(&[], Some(&store)).drive.keep_nib);
+    assert!(App::new(&[], None).drive.keep_nib);
 }
 
 #[cfg(unix)]

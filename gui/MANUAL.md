@@ -1415,7 +1415,10 @@ READ FROM DRIVE
     D81            a 1581 disk
     G64            nibread reads it track by track as the head
                    sees it, copy protection included, and nibconv
-                   makes the G64
+                   makes the G64. "Keep the NIB too" saves what
+                   nibread got as well, beside the G64 with the
+                   same name: it holds more of a protected disk,
+                   and Sector64 opens it
 
   A disk with read errors is still read; the errors are kept in
   the D64's error table, and Tools > Disk Health shows them.
