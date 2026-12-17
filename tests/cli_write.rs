@@ -245,3 +245,17 @@ fn format_makes_8050_and_8250_disks() {
         assert_eq!(d.blocks_free().unwrap(), free);
     }
 }
+
+/// A G64 or NIB is read as its sectors; writing those back would replace
+/// the raw tracks, copy protection and all.
+#[test]
+fn a_raw_image_is_never_written_over() {
+    let at = dir("raw");
+    let img = at.join("raw.g64");
+    let g64 = sector64::g64::from_disk(&Disk::format("RAW", "RW")).unwrap();
+    std::fs::write(&img, &g64).unwrap();
+    let (code, text) = w(&["name", img.to_str().unwrap(), "NEW", "NW"]);
+    assert_ne!(code, Some(0), "{text}");
+    assert!(text.contains("s64conv"), "{text}");
+    assert!(std::fs::read(&img).unwrap() == g64);
+}

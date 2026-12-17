@@ -146,6 +146,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     fixes it.
   - After `UJ` a 1541 doesn't answer for about a second, and a `cbmctrl
     status` sent in that time waits for good: `Step::settle` (2 s).
+  - `d64copy` prints `[Warning] write error: 2a/00: 2` (hex track/sector)
+    for a block it gives up on, carries on for minutes, and still ends with
+    "blocks copied": `failure` looks for it.
   - `cbmformat -s` answers `70,NO CHANNEL` after a good format; read the
     status in a step of its own. `cbmctrl status` after `N0:` waits until
     the format is done (22 s on the 1541).

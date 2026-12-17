@@ -359,7 +359,10 @@ pub(crate) fn open_path_counted(
         // header byte at 1/1 is 'H'); G64s, NIBs and 1581-partition
         // D2Ms are read-only.
         let dnp_d2m = ext == "d2m" && bytes.get(258) == Some(&b'H');
-        if matches!(ext.as_str(), "d64" | "d71" | "d81" | "d80" | "d82" | "x64") || dnp_d2m {
+        // A G64 or NIB is one whatever it's named: saving would replace its
+        // raw tracks with a D64.
+        let sectors = matches!(ext.as_str(), "d64" | "d71" | "d81" | "d80" | "d82" | "x64");
+        if (sectors || dnp_d2m) && disk.raw_format().is_none() {
             return Ok(Opened::Disk(disk));
         }
         let (title, nodes) = disk_nodes(&disk);

@@ -744,3 +744,16 @@ fn an_empty_window_says_why_or_what_to_do_next() {
     assert!(has(&t, "blocks on it are in use"), "{t:?}");
     assert!(has(&t, "Disk Health"), "{t:?}");
 }
+
+/// A G64 or NIB named .d64 is still one: Save must not write a D64 over it.
+#[test]
+fn a_g64_named_d64_opens_read_only() {
+    let dir = scratch("misnamed");
+    let path = dir.join("really-a-g64.d64");
+    let g64 = sector64::g64::from_disk(&Disk::format("RAW", "RW")).unwrap();
+    std::fs::write(&path, g64).unwrap();
+    let mut app = App::new(&[path.display().to_string()], None);
+    finish_loading(&mut app);
+    assert!(app.pane.disk.is_none() && app.pane.read_only_disk);
+    assert_eq!(app.pane.map_disk().unwrap().raw_format(), Some("G64"));
+}

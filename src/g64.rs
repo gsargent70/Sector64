@@ -334,6 +334,7 @@ fn scan_track(gcr: &[u8], track: u8, spt: u8, d64: &mut [u8], errors: &mut [u8])
 
         // Peek the block id by decoding its first GCR byte.
         let Some((head, _)) = bits.gcr_bytes(block_start, 1) else {
+            pending = None;
             continue;
         };
         match head[0] {
@@ -378,7 +379,9 @@ fn scan_track(gcr: &[u8], track: u8, spt: u8, d64: &mut [u8], errors: &mut [u8])
                     }
                 }
             }
-            _ => {}
+            // A drive takes the first block after a header for its data, so
+            // one that's neither kind leaves the sector without any.
+            _ => pending = None,
         }
     }
     copies
@@ -710,6 +713,13 @@ pub(crate) mod tests {
         for i in (0..683).filter(|&i| table[i] == OK) {
             let at = i * SECTOR..(i + 1) * SECTOR;
             assert!(d64[at.clone()] == disk.image_bytes()[at], "block {i}");
+        }
+        // A sector with no data block doesn't take the next one's, when that
+        // one's header is gone (or its block isn't GCR).
+        for next in [NO_HEADER, NO_SYNC] {
+            let disk = disk_with(35, &[(8, NO_DATA), (9, next)]);
+            let (_, read, _) = to_d64_with_extras(&from_disk(&disk).unwrap()).unwrap();
+            assert_eq!((read[8], read[9]), (NO_DATA, NO_HEADER));
         }
         // Error 24 (not GCR) leaves nothing to read; 29 (another ID) is only
         // seen by a drive, which knows the ID it wants.

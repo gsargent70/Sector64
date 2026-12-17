@@ -126,6 +126,14 @@ fn load(image: &str) -> Result<Disk, String> {
 }
 
 fn save(image: &str, disk: &Disk) -> Result<(), String> {
+    // It loads as its decoded sectors, so writing it back would lose the
+    // raw tracks, copy protection and all.
+    if let Some(format) = disk.raw_format() {
+        return Err(format!(
+            "{image}: a {format} can't be edited; make a D64 of it first \
+             (s64conv <image> <output.d64>)"
+        ));
+    }
     std::fs::write(image, disk.as_bytes()).map_err(|e| format!("cannot write {image}: {e}"))
 }
 

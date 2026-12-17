@@ -286,7 +286,8 @@ pub(crate) fn command_steps(unit: u8, command: &str) -> Vec<Step> {
     );
     send.writes = command_changes_disk(command);
     let c = command.trim().to_ascii_uppercase();
-    if c.starts_with("UI") || c.starts_with("UJ") {
+    // U9 and U: are their other names.
+    if ["UI", "UJ", "U9", "U:"].iter().any(|r| c.starts_with(r)) {
         send.settle = RESET_TIME;
     }
     vec![send, checked(step(CBMCTRL, &["status", &u]))]
@@ -379,6 +380,9 @@ pub(crate) fn format_label(name: &str, id: &str) -> Result<String, String> {
     }
     if name.chars().count() > NAME_MAX {
         return Err(format!("a disk name has at most {NAME_MAX} characters"));
+    }
+    if name.starts_with('-') {
+        return Err("a disk name can't start with -".into());
     }
     // Without an ID, the drive only empties the directory of a floppy that's
     // already formatted.
@@ -577,8 +581,31 @@ pub(crate) fn failure(program: &str, output: &str) -> Option<String> {
         .map(|l| l.trim_start_matches("[Fatal]").trim().to_string());
     match program {
         D64COPY | IMGCOPY => {
+            // It gives up on a block and goes on, to say "blocks copied" at the
+            // end. The block is given in hex: "write error: 2a/00: 2".
+            let unwritten: Vec<&str> = output
+                .lines()
+                .filter_map(|l| l.split_once("write error: "))
+                .map(|(_, at)| at)
+                .collect();
             if let Some(f) = fatal {
                 Some(f)
+            } else if let Some(first) = unwritten.first() {
+                let track = first
+                    .split('/')
+                    .next()
+                    .and_then(|t| u8::from_str_radix(t, 16).ok());
+                let n = unwritten.len();
+                let blocks = if n == 1 {
+                    "1 block".to_string()
+                } else {
+                    format!("{n} blocks")
+                };
+                Some(match track {
+                    Some(t) if n == 1 => format!("{blocks} on track {t} couldn't be written"),
+                    Some(t) => format!("{blocks} couldn't be written, the first on track {t}"),
+                    None => format!("{blocks} couldn't be written"),
+                })
             } else if !output.contains("blocks copied.") {
                 Some(format!("{program} didn't finish the copy"))
             } else {
@@ -943,6 +970,14 @@ mod tests {
             Some("drive not present")
         );
         assert!(failure(IMGCOPY, "").unwrap().contains("didn't finish"));
+        // What d64copy printed on a real 1541 for a track that isn't there,
+        // before going on to the end.
+        let gave_up = "[Warning] giving up...\n[Warning] write error: 2a/00: 2\n\
+                       [Warning] write error: 2a/01: 2\n\n802 blocks copied.\n";
+        assert_eq!(
+            failure(D64COPY, gave_up).as_deref(),
+            Some("2 blocks couldn't be written, the first on track 42")
+        );
         // What imgcopy printed on a real 1581 when it wasn't given -d.
         let refused = "[Warning] invalid imagetype for this drive type\n\
                        [Fatal] invalid imagetype for this drive type\n";
@@ -1013,5 +1048,19 @@ mod tests {
             None
         );
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn every_name_for_a_drive_reset_waits_for_it() {
+        for c in ["UI", "uj", "U:", "U9"] {
+            assert_eq!(command_steps(8, c)[0].settle, RESET_TIME, "{c}");
+        }
+        assert!(command_steps(8, "I0")[0].settle.is_zero());
+    }
+
+    #[test]
+    fn a_disk_name_cant_look_like_an_option() {
+        assert!(format_label("-x", "64").is_err());
+        assert_eq!(format_label("a-b", "64").unwrap(), "A-B,64");
     }
 }

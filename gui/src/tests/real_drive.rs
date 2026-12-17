@@ -45,7 +45,7 @@ fn fake_drive_tools(tag: &str, scripts: &[(&str, &str)]) -> (PathBuf, PathBuf) {
 #[cfg(unix)]
 const FAKE_JOB_QUEUE: &str = r#"here="$(dirname "$0")"
 case "$1 $3" in
-"upload 0x0006") od -An -tu1 -N1 "$4" | tr -d ' ' > "$here/track"; cat "$here/track" >> "$here/asked" ;;
+"upload 0x0006") od -An -tu1 -N1 "$4" | tr -d ' \n' > "$here/track"; echo >> "$here/track"; cat "$here/track" >> "$here/asked" ;;
 "upload 0x0000") od -An -tx1 "$4" | grep -q b0 || exit 1 ;;
 "download 0x0000")
   case " $(cat "$here/tracks") " in
@@ -770,6 +770,104 @@ fn format_disk_asks_first_and_reports_the_drives_error() {
     click_text(&ctx, &mut app, "Cancel");
     assert_eq!(app.drive.pending, None);
     assert!(!app.drive.busy());
+}
+
+/// OpenCBM in a deep folder leaves the questions where they can be answered.
+#[cfg(unix)]
+#[test]
+fn a_long_path_to_the_tools_hides_nothing() {
+    let deep = "a-rather-long-folder-name/".repeat(12);
+    let (tools, temp) = fake_drive_tools(&format!("{deep}tools"), &[("cbmctrl", FAKE_JOB_QUEUE)]);
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive.show = true;
+    let ctx = egui::Context::default();
+    click_text(&ctx, &mut app, "Format Disk in 8…");
+    click_text(&ctx, &mut app, "Format");
+    click_text(&ctx, &mut app, "Cancel");
+    assert_eq!(app.drive.pending, None);
+}
+
+/// Cancel while the drive resets, just after Format, stops before anything
+/// that wipes the floppy is sent.
+#[cfg(unix)]
+#[test]
+fn cancelling_a_format_at_once_leaves_the_floppy_alone() {
+    let (tools, temp) = fake_drive_tools("drive-cancel-format", &[("cbmctrl", FAKE_JOB_QUEUE)]);
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive.show = true;
+    let ctx = egui::Context::default();
+    click_text(&ctx, &mut app, "Format Disk in 8…");
+    let Some(Pending::Format(form)) = &mut app.drive.pending else {
+        panic!("{:?}", app.drive.pending);
+    };
+    form.name = "PRECIOUS".into();
+    // Let the window settle around the question.
+    click_text(&ctx, &mut app, "Name:");
+    click_text(&ctx, &mut app, "Format");
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !tools.join("sent").exists() {
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    click_text(&ctx, &mut app, "Cancel");
+    finish_drive_job_in_frames(&mut app, &ctx, 20);
+    assert_eq!(
+        std::fs::read_to_string(tools.join("sent")).unwrap(),
+        "UJ\n",
+        "{}",
+        app.status
+    );
+    assert!(app.status.ends_with(": cancelled"), "{}", app.status);
+}
+
+/// The drive can't be changed under a question that names it.
+#[cfg(unix)]
+#[test]
+fn the_drive_number_stays_while_a_question_is_open() {
+    let mut app = App::default();
+    app.drive.show = true;
+    let ctx = egui::Context::default();
+    click_text(&ctx, &mut app, "Format Disk in 8…");
+    click_text(&ctx, &mut app, "8");
+    let out = frames(&mut app, &ctx);
+    assert!(
+        !drawn_texts(&out).iter().any(|(t, _)| t == "9"),
+        "the list of drives opened"
+    );
+    click_text(&ctx, &mut app, "Cancel");
+    click_text(&ctx, &mut app, "8");
+    let out = frames(&mut app, &ctx);
+    assert!(drawn_texts(&out).iter().any(|(t, _)| t == "9"));
+}
+
+/// A 42-track image needs tracks no formatter here makes: it says so
+/// rather than writing for minutes into tracks that aren't there.
+#[cfg(unix)]
+#[test]
+fn a_42_track_image_isnt_written_to_a_40_track_floppy() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-42",
+        &[
+            ("cbmctrl", FAKE_JOB_QUEUE),
+            ("d64copy", "echo '802 blocks copied.'"),
+        ],
+    );
+    let tracks: Vec<String> = (1..=40).map(|t| t.to_string()).collect();
+    std::fs::write(tools.join("tracks"), tracks.join(" ")).unwrap();
+    let mut app = app_with_disk();
+    let disk = Disk::load(vec![0; 802 * 256]).unwrap();
+    app.pane.disk.as_mut().unwrap().disk = disk;
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive_write(None);
+    finish_drive_job(&mut app);
+    assert!(app.status.contains("has 42 tracks"), "{}", app.status);
+    assert_eq!(app.drive.pending, None, "no format would help");
+    assert!(!tools.join("d64copy.args").exists());
 }
 
 /// TOOL-09: with the output hidden, a job leaves its name, progress and

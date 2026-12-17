@@ -1390,6 +1390,8 @@ FORMAT DISK
     1541 (35 tracks)   the drive's own N0: command, about half a
                        minute
     1541, 40 tracks    with OpenCBM's cbmformat, for 40-track D64s
+                       (nothing here makes the 42 tracks a few
+                       images have)
     1571, both sides   N0: with the drive switched to both sides
     1581               N0:, about two minutes
 

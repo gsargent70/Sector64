@@ -553,6 +553,9 @@ s64write unzip     <out.d64> <zipcode base>
 s64write build     <image> <folder|manifest> [--force]
 ```
 
+It doesn't edit a G64, NIB or NBZ: only their sectors are read, so writing
+them back would lose the raw tracks. Make a D64 of it first with `s64conv`.
+
 Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD-native
 D2M images and X64 files can be edited too; an X64 keeps its header). Edits are written back to the same file.
 

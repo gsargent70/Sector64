@@ -461,11 +461,16 @@ fn check_format(
         .note("Checking that the floppy is formatted…");
     let formatted = match image.format {
         Format::D64(tracks) => {
-            // cbmformat makes 40 tracks at most.
-            let tracks = drive::tracks_to_check(tracks.min(40));
-            !find_tracks(&tracks, unit, cbmctrl, cwd, cancel)
-                .iter()
-                .any(|(_, there)| *there == Some(false))
+            let found = find_tracks(&drive::tracks_to_check(tracks), unit, cbmctrl, cwd, cancel);
+            let missing = |t: &(u8, Option<bool>)| t.1 == Some(false);
+            let formatted = !found.iter().any(|t| t.0 <= 40 && missing(t));
+            // cbmformat makes 40 tracks at most, so formatting is no help.
+            if formatted && found.iter().any(missing) {
+                return Err(Failed::Why(format!(
+                    "the image has {tracks} tracks and the floppy doesn't; nothing was written"
+                )));
+            }
+            formatted
         }
         Format::D71 | Format::D81 => {
             let u = unit.to_string();
@@ -594,6 +599,11 @@ fn run_step(
     cancel: &AtomicBool,
     ctx: Option<&egui::Context>,
 ) -> Result<Option<String>, String> {
+    // Cancelled since the last step: this one may be the one that wipes the
+    // floppy, so it isn't started at all.
+    if cancel.load(Ordering::SeqCst) {
+        return Err("cancelled".into());
+    }
     shared
         .lock()
         .unwrap()
@@ -738,7 +748,10 @@ fn run_step(
     if let Some(why) = drive::failure(step.program, &all) {
         return Err(why);
     }
-    std::thread::sleep(step.settle);
+    let settled = std::time::Instant::now() + step.settle;
+    while std::time::Instant::now() < settled && !cancel.load(Ordering::SeqCst) {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+    }
     let status = drive::drive_status(&all);
     match status {
         Some((code, line)) if step.drive_error_fails && drive::is_drive_error(code) => {
@@ -1173,7 +1186,9 @@ impl App {
             // Which drive, and where the tools are.
             ui.horizontal(|ui| {
                 ui.label("Drive:");
-                ui.add_enabled_ui(!busy, |ui| {
+                // A question on show names the drive, and may have checked
+                // the floppy in it.
+                ui.add_enabled_ui(!busy && d.pending.is_none(), |ui| {
                     egui::ComboBox::from_id_salt("drive_unit")
                         .width(50.0)
                         .selected_text(unit.to_string())
@@ -1184,22 +1199,25 @@ impl App {
                         });
                 });
                 ui.separator();
-                match drive::find_tool(drive::CBMCTRL, &d.dir) {
-                    Some(p) => ui.label(
-                        egui::RichText::new(format!(
-                            "OpenCBM: {}",
-                            p.parent().unwrap_or(&p).display()
-                        ))
-                        .color(c64::TEXT_DIM),
-                    ),
-                    None => ui.colored_label(c64::WARN, "OpenCBM not found"),
-                };
                 if ui
                     .add_enabled(!busy, egui::Button::new("Choose Folder…"))
                     .on_hover_text("the folder holding OpenCBM's cbmctrl, d64copy and imgcopy")
                     .clicked()
                 {
                     choose_dir = true;
+                }
+                match drive::find_tool(drive::CBMCTRL, &d.dir) {
+                    // On one line: a long path would push the buttons below
+                    // out of the window.
+                    Some(p) => {
+                        let dir = p.parent().unwrap_or(&p).display().to_string();
+                        let text = egui::RichText::new(format!("OpenCBM: {dir}"));
+                        ui.add(egui::Label::new(text.color(c64::TEXT_DIM)).truncate())
+                            .on_hover_text(dir);
+                    }
+                    None => {
+                        ui.colored_label(c64::WARN, "OpenCBM not found");
+                    }
                 }
             });
             if drive::find_tool(drive::CBMCTRL, &d.dir).is_none() {
@@ -1420,9 +1438,11 @@ impl App {
             };
             drop(sh);
             if shown {
+                // A question above it needs the room more.
+                let height = if d.pending.is_some() { 110.0 } else { 240.0 };
                 egui::ScrollArea::vertical()
-                    .max_height(240.0)
-                    .min_scrolled_height(240.0)
+                    .max_height(height)
+                    .min_scrolled_height(height)
                     .stick_to_bottom(true)
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
