@@ -126,9 +126,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   - `d64copy` reads in warp mode by default, where the drive waits forever
     for a track it can't find, and stopping it then can wedge the
     ZoomFloppy (TOOL-11). D64 reads always pass `--no-warp`. `find_tracks`
-    asks the 1541's job queue first (track and sector at `$0006`, job `$80`
-    at `$0000`, answer 2 or 3 = not there), through `cbmctrl upload` and
-    `download`.
+    asks the 1541's job queue first (track at `$0006`, seek job `$B0` at
+    `$0000`, answer 2 or 3 = not there), through `cbmctrl upload` and
+    `download`. Not a read job (`$80`): the ROM never finishes one on a
+    track past 35 that's there.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
     bus, so Cancel and quitting send that first.
   - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a

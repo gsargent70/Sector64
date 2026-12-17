@@ -299,10 +299,11 @@ fn check_tracks(
 }
 
 /// Ask a 1541 (or a 1571 working as one) whether each track is there, by
-/// having its controller read sector 0: the track and sector go to $0006,
-/// the read job ($80) to $0000, and the answer replaces the job. It takes
-/// the drive about a third of a second a track and never waits for a track
-/// that's missing. Stops at the first track the drive doesn't answer for.
+/// having its controller look for any sector header: the track goes to
+/// $0006, the seek job ($B0) to $0000, and the answer replaces the job. It
+/// takes a fraction of a second a track and never waits for a track that's
+/// missing. A read job ($80) won't do: the ROM has no sector count for
+/// tracks past 35, and reading one that's there never ends. Stops at the first track the drive doesn't answer for.
 fn find_tracks(
     tracks: &[u8],
     unit: u8,
@@ -317,7 +318,7 @@ fn find_tracks(
             && run(&["upload", &u, address, "job.bin"])
     };
     let ask = |track: u8| -> Option<bool> {
-        if !send("0x0006", &[track, 0]) || !send("0x0000", &[0x80]) {
+        if !send("0x0006", &[track, 0]) || !send("0x0000", &[0xB0]) {
             return None;
         }
         // The motor may have to start, and the head to find its place.

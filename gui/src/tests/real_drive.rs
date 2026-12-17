@@ -45,7 +45,7 @@ fn fake_drive_tools(tag: &str, scripts: &[(&str, &str)]) -> (PathBuf, PathBuf) {
 const FAKE_JOB_QUEUE: &str = r#"here="$(dirname "$0")"
 case "$1 $3" in
 "upload 0x0006") od -An -tu1 -N1 "$4" | tr -d ' ' > "$here/track"; cat "$here/track" >> "$here/asked" ;;
-"upload 0x0000") od -An -tx1 "$4" | grep -q 80 || exit 1 ;;
+"upload 0x0000") od -An -tx1 "$4" | grep -q b0 || exit 1 ;;
 "download 0x0000")
   case " $(cat "$here/tracks") " in
   *" $(cat "$here/track") "*) printf '' > "$5" ;;
@@ -553,15 +553,16 @@ fn lines_from_stdout_and_stderr_stay_whole() {
 }
 
 /// The real 1541 as drive 8, only reading: run by hand with a formatted
-/// 35-track floppy in it.
+/// floppy in it, of `$S64_TRACKS` tracks (35 if that's not set).
 /// `cargo test -p sector64-gui on_a_real_1541_reads -- --ignored --nocapture`
 /// keeps the image as `$S64_READ_TO`, if that's set.
 #[cfg(unix)]
 #[test]
-#[ignore = "needs a 1541 with a 35-track floppy in it"]
-fn on_a_real_1541_reads_a_35_track_floppy_as_40_tracks() {
+#[ignore = "needs a 1541 with a formatted floppy in it"]
+fn on_a_real_1541_reads_the_tracks_the_floppy_has() {
     let d = scratch("drive-hardware-read");
     let to = std::env::var_os("S64_READ_TO").map_or_else(|| d.join("read.d64"), PathBuf::from);
+    let tracks = std::env::var("S64_TRACKS").map_or(35, |t| t.parse().unwrap());
     let mut app = App::default();
     app.drive.temp_root = d;
     app.drive.read_format = drive::Format::D64(40);
@@ -571,5 +572,6 @@ fn on_a_real_1541_reads_a_35_track_floppy_as_40_tracks() {
     println!("{}", app.status);
     // With an error table (a byte a sector) when it has bad sectors.
     let size = std::fs::metadata(&to).unwrap().len();
-    assert!(size == 683 * 256 || size == 683 * 257, "{size}");
+    let blocks = 683 + 17 * (tracks - 35);
+    assert!(size == blocks * 256 || size == blocks * 257, "{size}");
 }

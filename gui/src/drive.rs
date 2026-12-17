@@ -281,10 +281,10 @@ pub(crate) fn command_changes_disk(command: &str) -> bool {
     !safe
 }
 
-/// What a 1541's job queue answers for a read of one sector: whether the
+/// What a 1541's job queue answers when it's sent to a track: whether the
 /// track is there. 2 is "header not found" and 3 "no sync", an unformatted
-/// track; anything else (1 is fine, the others are damaged data or another
-/// disk ID) means the head found something. None while the job still runs.
+/// track; anything else (1 is fine, the others are a damaged header or
+/// another disk ID) means the head found something. None while the job still runs.
 pub(crate) fn track_there(answer: u8) -> Option<bool> {
     (answer < 0x80).then_some(!matches!(answer, 2 | 3))
 }
@@ -606,15 +606,15 @@ mod tests {
     }
 
     /// TOOL-11: what a real 1541 answered for a 35-track floppy was 1 for
-    /// tracks 1, 18 and 35, and 3 for 36, 37 and 40.
+    /// tracks 1, 18 and 35, and 3 for 36 to 40; with a 40-track one, 1 for all.
     #[test]
     fn a_read_stops_at_the_last_track_the_drive_finds() {
         assert_eq!(track_there(0x80), None);
         assert_eq!(track_there(1), Some(true));
         assert_eq!(track_there(3), Some(false));
         assert_eq!(track_there(2), Some(false));
-        // Damaged data (5) and another ID (11) are on a track that's there.
-        assert_eq!(track_there(5), Some(true));
+        // A damaged header (9) and another ID (11) are on a track that's there.
+        assert_eq!(track_there(9), Some(true));
         assert_eq!(track_there(11), Some(true));
 
         assert_eq!(tracks_to_check(35), [18, 1, 35]);
