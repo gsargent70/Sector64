@@ -29,6 +29,7 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
+| APP-47 | A setting for the interface font: an ordinary font for menus, buttons, windows and messages, with the C64 font kept for the directory listing and other C64 content (previews, hex, BASIC) | the user's idea, 2026-12-16; M. Every text style uses the C64 font today, set in one place (`apply_c64_theme`); the work is finding the C64 content drawn in the general styles, and the layouts that count on every letter being the same width |
 
 ---
 
