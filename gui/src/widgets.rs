@@ -38,11 +38,25 @@ pub(crate) mod c64 {
 /// points as C64 Pro Mono, so it stands in for it everywhere.
 pub(crate) const BUILTIN_FONT: &[u8] = include_bytes!("../assets/sector64-c64.ttf");
 
-/// Make the C64 font the interface's typeface: an installed C64 Pro Mono,
-/// unless `builtin` asks for the built-in font or there is none. egui's
-/// own fonts stay behind it for characters it hasn't got (⚠). Returns
-/// whether C64 Pro Mono was used.
-pub(crate) fn load_font(ctx: &egui::Context, builtin: bool) -> bool {
+/// The font family behind [`fixed_text`].
+const FIXED: &str = "fixed";
+
+/// The text style for interface text set out in columns (the manual, menu
+/// shortcuts, a tool's output): the interface's own font, but always one
+/// with every letter the same width. `sync_fixed_text` defines it.
+pub(crate) fn fixed_text() -> egui::TextStyle {
+    egui::TextStyle::Name(FIXED.into())
+}
+
+/// Load the fonts. The C64 font is an installed C64 Pro Mono, unless
+/// `builtin` asks for the built-in font or there is none; egui's own fonts
+/// stay behind it for characters it hasn't got (⚠).
+///
+/// What's on the disk (the listing, previews, editors) is drawn in the
+/// Monospace family, always the C64 font. The interface is drawn in the
+/// Proportional one: the C64 font too, or with `regular` (APP-47) egui's
+/// ordinary font. Returns whether C64 Pro Mono was used.
+pub(crate) fn load_font(ctx: &egui::Context, builtin: bool, regular: bool) -> bool {
     let installed = if builtin { None } else { find_c64_font() };
     let pro_mono = installed.is_some();
     let data = match installed {
@@ -51,13 +65,25 @@ pub(crate) fn load_font(ctx: &egui::Context, builtin: bool) -> bool {
     };
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert("c64".to_owned(), data);
-    for family in [egui::FontFamily::Monospace, egui::FontFamily::Proportional] {
-        fonts
-            .families
-            .entry(family)
-            .or_default()
-            .insert(0, "c64".to_owned());
-    }
+    use egui::FontFamily::{Monospace, Name, Proportional};
+    let plain_fixed = fonts.families[&Monospace].clone();
+    let mut c64 = plain_fixed.clone();
+    c64.insert(0, "c64".to_owned());
+    let (body, fixed) = if regular {
+        // The ordinary font hasn't got every symbol the interface uses (▸ ✓
+        // ▲): those come from the fixed-width one, or the C64 font.
+        let mut body = fonts.families[&Proportional].clone();
+        body.extend(plain_fixed.iter().cloned());
+        body.push("c64".to_owned());
+        let mut fixed = plain_fixed;
+        fixed.push("c64".to_owned());
+        (body, fixed)
+    } else {
+        (c64.clone(), c64.clone())
+    };
+    fonts.families.insert(Proportional, body);
+    fonts.families.insert(Name(FIXED.into()), fixed);
+    fonts.families.insert(Monospace, c64);
     ctx.set_fonts(fonts);
     pro_mono
 }
@@ -65,10 +91,34 @@ pub(crate) fn load_font(ctx: &egui::Context, builtin: bool) -> bool {
 /// The C64 font as a new install has it: C64 Pro Mono when it's installed.
 #[cfg(test)]
 pub(crate) fn load_c64_font(ctx: &egui::Context) -> bool {
-    load_font(ctx, false)
+    load_font(ctx, false, false)
 }
 
-/// The bytes of the font the interface is drawn in (`builtin`: the
+/// Define [`fixed_text`] in the style. New fonts only arrive with the next
+/// frame, and egui panics on a family it hasn't got, so until then it's
+/// the C64 font.
+pub(crate) fn sync_fixed_text(ctx: &egui::Context) {
+    use egui::{FontFamily, FontId};
+    let family = FontFamily::Name(FIXED.into());
+    let now = ctx.style().text_styles.get(&fixed_text()).cloned();
+    if now.as_ref().is_some_and(|f| f.family == family) {
+        return;
+    }
+    let loaded = ctx.fonts(|f| f.families().contains(&family));
+    if now.is_none() || loaded {
+        let family = if loaded {
+            family
+        } else {
+            FontFamily::Monospace
+        };
+        ctx.all_styles_mut(|s| {
+            s.text_styles
+                .insert(fixed_text(), FontId::new(16.0, family.clone()));
+        });
+    }
+}
+
+/// The bytes of the C64 font in use (`builtin`: the
 /// built-in one), for drawing PETSCII into pictures (the directory PNG,
 /// text screens).
 pub(crate) fn c64_font_bytes(builtin: bool) -> std::borrow::Cow<'static, [u8]> {
@@ -174,19 +224,23 @@ pub(crate) fn find_c64_font() -> Option<Vec<u8>> {
     None
 }
 
-/// Apply the retro C64 theme: monospace throughout, dark-blue panels,
+/// Apply the retro C64 theme: the C64 font (see [`load_font`]), dark-blue panels,
 /// light-blue text, square (un-rounded) widgets, a light-blue selection.
 pub(crate) fn apply_c64_theme(ctx: &egui::Context) {
-    use egui::{FontFamily::Monospace, FontId, Rounding, Stroke, TextStyle};
+    use egui::{
+        FontFamily::{Monospace, Proportional},
+        FontId, Rounding, Stroke, TextStyle,
+    };
     let mut style = (*ctx.style()).clone();
 
     // Sizes are multiples of 8 so the C64 Pro pixel grid renders crisp (2×/3×).
     style.text_styles = [
-        (TextStyle::Heading, FontId::new(24.0, Monospace)),
-        (TextStyle::Body, FontId::new(16.0, Monospace)),
+        (TextStyle::Heading, FontId::new(24.0, Proportional)),
+        (TextStyle::Body, FontId::new(16.0, Proportional)),
         (TextStyle::Monospace, FontId::new(16.0, Monospace)),
-        (TextStyle::Button, FontId::new(16.0, Monospace)),
-        (TextStyle::Small, FontId::new(16.0, Monospace)),
+        (TextStyle::Button, FontId::new(16.0, Proportional)),
+        (TextStyle::Small, FontId::new(16.0, Proportional)),
+        (fixed_text(), FontId::new(16.0, Monospace)),
     ]
     .into();
 
@@ -366,10 +420,10 @@ pub(crate) fn key_name(keys: &str) -> String {
 
 /// A menu item's shortcut, set off from its name by a dash ("— Ctrl+K"). The
 /// leading spaces keep a gap before the dash on the menu's widest item, and
-/// the keys are padded to one width (the font is monospaced) so the dashes
+/// the keys are padded to one width, in a fixed-width font, so the dashes
 /// line up even though shortcuts are right-aligned.
-pub(crate) fn key_hint(keys: &str) -> String {
-    format!("    — {:<6}", key_name(keys))
+pub(crate) fn key_hint(keys: &str) -> egui::RichText {
+    egui::RichText::new(format!("    — {:<6}", key_name(keys))).text_style(fixed_text())
 }
 
 /// The one main action on a screen, in C64 inverse video: dark text on

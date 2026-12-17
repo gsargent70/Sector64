@@ -394,8 +394,14 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   metrics and PETSCII code points (U+E000/U+E100 + PETSCII, U+EE00/
   U+EF00 + screen code), so it stands in for it everywhere. An installed
   C64 Pro Mono wins unless Settings > Use the built-in C64 font is on
-  (the user's choice). `App::font_builtin` says which the window uses;
+  (the user's choice). `App::font_builtin` says which is in use;
   pictures (`c64_font_bytes`) follow it.
+- The interface font is a setting (APP-47; C64 is the default, the user's
+  choice), so pick the text style by what the text is: `.monospace()` for
+  what's on the disk (always the C64 font), the plain styles for interface
+  text, `fixed_text()` for interface text in columns (the manual, menu
+  shortcuts, tool output). Don't count on interface letters being one
+  width. `SECTOR64_DEBUG=regular` starts with the Regular font.
 - Reverse-engineering work: use the `retro-binary-cleanroom` skill. For 6502
   code in encrypted overlays, emulate it to decode rather than reading it
   statically.

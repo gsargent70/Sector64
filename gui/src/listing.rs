@@ -434,8 +434,13 @@ pub(crate) fn pane_ui(
             .inner_margin(egui::Margin::symmetric(8.0, 4.0))
             .show(ui, |ui| {
                 ui.add(
-                    egui::Label::new(egui::RichText::new(&pane.title).color(c64::BRIGHT).strong())
-                        .truncate(),
+                    egui::Label::new(
+                        egui::RichText::new(&pane.title)
+                            .monospace()
+                            .color(c64::BRIGHT)
+                            .strong(),
+                    )
+                    .truncate(),
                 );
             });
         ui.add_space(2.0);

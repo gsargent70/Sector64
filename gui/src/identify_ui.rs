@@ -186,7 +186,10 @@ fn answer_ui(ui: &mut egui::Ui, a: &Answer) {
                             ("MD5", s.md5_hex()),
                             ("SHA-1", s.sha1_hex()),
                         ] {
-                            ui.label(egui::RichText::new(format!("{title:<7}{sum}")).monospace());
+                            ui.label(
+                                egui::RichText::new(format!("{title:<7}{sum}"))
+                                    .text_style(fixed_text()),
+                            );
                         }
                     }
                 }

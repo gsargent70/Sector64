@@ -4,7 +4,7 @@
 //!
 //! `SECTOR64_DEBUG` is a `;`-separated list, applied once the file given on
 //! the command line has loaded:
-//! `dual` · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
+//! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
 //! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
 
@@ -39,6 +39,7 @@ impl App {
             let (key, value) = item.split_once('=').unwrap_or((item.as_str(), ""));
             match key {
                 "dual" => self.dual = true,
+                "regular" => self.regular_font = true,
                 "preview" => self.show_preview = true,
                 "mode" => {
                     self.show_preview = true;

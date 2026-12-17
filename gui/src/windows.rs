@@ -484,15 +484,19 @@ impl App {
                     .show(ui, |ui| match self.help_page {
                         HelpPage::Manual => {
                             ui.add(
-                                egui::Label::new(egui::RichText::new(MANUAL).monospace())
-                                    .wrap_mode(egui::TextWrapMode::Extend),
+                                egui::Label::new(
+                                    egui::RichText::new(MANUAL).text_style(fixed_text()),
+                                )
+                                .wrap_mode(egui::TextWrapMode::Extend),
                             );
                         }
                         HelpPage::Shortcuts => {
                             let text = manual_section("KEYBOARD SHORTCUTS");
                             ui.add(
-                                egui::Label::new(egui::RichText::new(text).monospace())
-                                    .wrap_mode(egui::TextWrapMode::Extend),
+                                egui::Label::new(
+                                    egui::RichText::new(text).text_style(fixed_text()),
+                                )
+                                .wrap_mode(egui::TextWrapMode::Extend),
                             );
                         }
                         HelpPage::About => about_ui(ui),

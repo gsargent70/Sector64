@@ -1452,7 +1452,7 @@ impl App {
                                     .color(c64::TEXT_DIM),
                             );
                         } else {
-                            ui.label(egui::RichText::new(text).monospace());
+                            ui.label(egui::RichText::new(text).text_style(fixed_text()));
                         }
                     });
             } else {

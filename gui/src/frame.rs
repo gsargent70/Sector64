@@ -10,13 +10,15 @@ impl App {
         self.text_size.sync(ctx);
         // A new font choice (Settings, Reset Appearance) takes effect on the
         // next frame.
-        if self.font_loaded != Some(self.builtin_font) {
-            self.font_builtin = !load_font(ctx, self.builtin_font);
-            self.font_loaded = Some(self.builtin_font);
+        let fonts = (self.builtin_font, self.regular_font);
+        if self.font_loaded != Some(fonts) {
+            self.font_builtin = !load_font(ctx, fonts.0, fonts.1);
+            self.font_loaded = Some(fonts);
             // A text screen in the preview is drawn again in the new font.
             self.pane.pic_cache = None;
             ctx.request_repaint();
         }
+        sync_fixed_text(ctx);
         // A file opening in the background: take it if it's ready, else look
         // again shortly (the loader thread can't wake the window itself).
         // A file window open: its answer, or wait for it. Nothing that would

@@ -16,13 +16,15 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     app.dual = true;
     app.hide_toolbar = true;
     app.builtin_font = true;
+    app.regular_font = true;
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice/bin".into();
     app.drive.dir = "/opt/opencbm".into();
     eframe::App::save(&mut app, &mut store);
     let app = App::new(&[], Some(&store));
     assert_eq!(app.text_size.size, 1.3);
-    assert!(app.show_preview && app.dual && app.hide_toolbar && app.builtin_font);
+    assert!(app.show_preview && app.dual && app.hide_toolbar);
+    assert!(app.builtin_font && app.regular_font);
     assert!(app.preview_mode == PreviewMode::Dis);
     assert_eq!(
         (
@@ -41,6 +43,7 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     assert!(!app.show_preview && app.preview_mode == PreviewMode::Hex);
     assert!(!app.hide_toolbar, "the toolbar shows");
     assert!(!app.builtin_font, "an installed C64 Pro Mono wins");
+    assert!(!app.regular_font, "the C64 look stays the default");
     assert_eq!(app.out_dir, "/tmp");
 
     // Nonsense: a NaN size, an unknown mode. Each falls back alone.
@@ -68,6 +71,7 @@ fn reset_appearance_leaves_folders_and_schedules_alone() {
     app.dual = true;
     app.hide_toolbar = true;
     app.builtin_font = true;
+    app.regular_font = true;
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice".into();
     app.drive.dir = "/opt/cbm".into();
@@ -77,7 +81,7 @@ fn reset_appearance_leaves_folders_and_schedules_alone() {
     app.reset_appearance();
     assert_eq!(app.text_size.size, 1.0);
     assert!(!app.show_preview && !app.dual && !app.hide_toolbar);
-    assert!(!app.builtin_font);
+    assert!(!app.builtin_font && !app.regular_font);
     assert!(app.preview_mode == PreviewMode::Hex);
     assert_eq!(app.out_dir, "/tmp/out");
     assert_eq!(app.vice_dir, "/opt/vice");
@@ -229,7 +233,127 @@ fn the_built_in_font_can_be_chosen_and_unchosen() {
         Some(b) => assert_eq!(&*c64_font_bytes(app.font_builtin), &b[..]),
         None => assert_eq!(&*c64_font_bytes(app.font_builtin), BUILTIN_FONT),
     }
-    assert_eq!(app.font_loaded, Some(false));
+    assert_eq!(app.font_loaded, Some((false, false)));
+}
+
+/// How each text in `out` containing `what` was drawn: the font families
+/// it used.
+fn families_of(out: &egui::FullOutput, what: &str) -> Vec<egui::FontFamily> {
+    fn walk(shape: &egui::Shape, what: &str, acc: &mut Vec<egui::FontFamily>) {
+        match shape {
+            egui::Shape::Text(t) if t.galley.text().contains(what) => {
+                let sections = &t.galley.job.sections;
+                acc.extend(sections.iter().map(|s| s.format.font_id.family.clone()));
+            }
+            egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, what, acc)),
+            _ => {}
+        }
+    }
+    let mut acc = Vec::new();
+    for cs in &out.shapes {
+        walk(&cs.shape, what, &mut acc);
+    }
+    acc
+}
+
+/// How wide `text` is in `style`, and the glyphs' places in the font
+/// texture, which tell one font from another.
+fn laid_out(ctx: &egui::Context, style: egui::TextStyle, text: &str) -> (f32, Vec<[u16; 2]>) {
+    let font = style.resolve(&ctx.style());
+    let g = ctx.fonts(|f| f.layout_no_wrap(text.into(), font, Color32::WHITE));
+    let glyphs = g.rows.iter().flat_map(|r| &r.glyphs);
+    (g.size().x, glyphs.map(|c| c.uv_rect.min).collect())
+}
+
+/// APP-47: with the Regular interface font, the menus and windows are in
+/// an ordinary font and what's on the disk stays in the C64 one; with the
+/// C64 font (the default) there's one look for all of it.
+#[test]
+fn the_regular_font_changes_the_interface_but_not_the_disk() {
+    use egui::{FontFamily, TextStyle};
+    const ALL: &str = "Open… — Ctrl+K ⚠ ✓ ▸ LOAD\"$\",8";
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let mut app = app_with_disk();
+    app.add("HELLO".into(), &[1, 2, 3]);
+    app.pane.selected = Some(0);
+    app.show_preview = true;
+    frames(&mut app, &ctx);
+    let c64 = laid_out(&ctx, TextStyle::Monospace, ALL);
+    for style in [TextStyle::Body, TextStyle::Button, fixed_text()] {
+        assert_eq!(laid_out(&ctx, style.clone(), ALL), c64, "{style:?}");
+    }
+
+    // Switched as a user does, in the Settings window.
+    app.windows.set(Win::Settings, true);
+    frames(&mut app, &ctx);
+    click_text(&ctx, &mut app, "Regular");
+    assert!(app.regular_font);
+    app.windows.set(Win::Settings, false);
+    app.windows.set(Win::Help, true);
+    let out = frames(&mut app, &ctx);
+    let width = |style, text| laid_out(&ctx, style, text).0;
+    assert!(width(TextStyle::Body, "iiii") < width(TextStyle::Body, "MMMM"));
+    // Columns still line up, in a font that isn't the C64's.
+    assert_eq!(width(fixed_text(), "iiii"), width(fixed_text(), "MMMM"));
+    assert!(width(fixed_text(), "MMMM") < width(TextStyle::Monospace, "MMMM"));
+    for (text, family) in [
+        ("File", FontFamily::Proportional),
+        ("Filter:", FontFamily::Proportional),
+        (
+            "THE PETSCII FONT",
+            fixed_text().resolve(&ctx.style()).family,
+        ),
+        ("HELLO", FontFamily::Monospace),
+        ("BLK", FontFamily::Monospace),
+        (&app.pane.title, FontFamily::Monospace),
+        ("01 02 03", FontFamily::Monospace),
+    ] {
+        let drawn = families_of(&out, text);
+        assert!(drawn.contains(&family), "{text}: {drawn:?}");
+    }
+    assert!(!families_of(&out, "File").contains(&FontFamily::Monospace));
+
+    // And back: the C64 look again, the same as before.
+    app.regular_font = false;
+    frames(&mut app, &ctx);
+    for style in [TextStyle::Body, TextStyle::Button, fixed_text()] {
+        assert_eq!(laid_out(&ctx, style.clone(), ALL).0, c64.0, "{style:?}");
+    }
+}
+
+/// APP-47: every character the interface's own text uses is in the
+/// ordinary font too, so none shows as an empty box.
+#[test]
+fn the_regular_font_has_every_character_the_interface_uses() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let mut app = App {
+        regular_font: true,
+        ..App::default()
+    };
+    frames(&mut app, &ctx);
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut used = std::collections::BTreeSet::new();
+    for e in std::fs::read_dir(src).unwrap() {
+        let path = e.unwrap().path();
+        if path.extension().is_some_and(|x| x == "rs") {
+            let text = std::fs::read_to_string(path).unwrap();
+            let code = text.lines().filter(|l| !l.trim_start().starts_with("//"));
+            used.extend(code.flat_map(str::chars).filter(|c| !c.is_ascii()));
+        }
+    }
+    used.extend(MANUAL.chars().filter(|c| !c.is_ascii()));
+    assert!(used.contains(&'…'), "found the sources");
+    for style in [egui::TextStyle::Body, fixed_text()] {
+        let font = style.resolve(&ctx.style());
+        let missing: Vec<char> = used
+            .iter()
+            .copied()
+            .filter(|&c| !ctx.fonts(|f| f.has_glyph(&font, c)))
+            .collect();
+        assert!(missing.is_empty(), "{style:?} lacks {missing:?}");
+    }
 }
 
 /// APP-44: without vsync, an animation that asks for the next frame at once

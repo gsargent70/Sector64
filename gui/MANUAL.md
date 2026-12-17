@@ -1610,17 +1610,20 @@ three headings:
                 these empty to find them on the PATH).
     UPDATES     How often to check by itself, and Check Now.
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
-                Ctrl+- change it too), whether the preview pane
-                shows and which mode it starts in, one or two
-                panes, the toolbar, and whether to use the
-                built-in C64 font even when C64 Pro Mono is
-                installed (the line under it says which font
-                the window is drawn in; see "The PETSCII font"
-                in 20).
+                Ctrl+- change it too). The interface font: C64,
+                or Regular for an ordinary font in the menus,
+                buttons, windows and messages; the directory,
+                the previews and the editors stay in the C64
+                font either way. Whether the preview pane shows
+                and which mode it starts in, one or two panes,
+                the toolbar, and whether to use the built-in C64
+                font even when C64 Pro Mono is installed (the
+                line under it says which one is in use; see
+                "The PETSCII font" in 20).
 
 Reset Appearance puts back normal text, the toolbar, one pane,
-no preview (HEX when it's turned on) and C64 Pro Mono when it's
-installed. It leaves the folders, the update
+no preview (HEX when it's turned on), the C64 interface font, and
+C64 Pro Mono when it's installed. It leaves the folders, the update
 schedule, your recent files and the BASIC program alone. Each
 setting is also still where it was before: the Output row, the
 View menu, Help > Check for Updates…, the Real Drive window.
@@ -1629,7 +1632,7 @@ Between runs Sector64 remembers:
     - the window size (and position, where the window manager
       allows it), and
     - the text size, whether the toolbar and the preview pane
-      were showing, the preview's mode and the font choice, and
+      were showing, the preview's mode and the font choices, and
     - the Output folder you last chose, and
     - your recent files (see 4), and
     - the VICE folder, if you had to choose it (see 14), and
@@ -1690,7 +1693,13 @@ CHECKING FOR UPDATES
 
 THE PETSCII FONT
 
-  Sector64 draws everything in a C64 font, and has one built in:
+  Sector64 draws everything in a C64 font. If you'd rather read
+  the menus, buttons, windows and messages in an ordinary one,
+  pick Edit > Settings > Interface font > Regular; what's on the
+  disk (the directory, the previews and the editors) stays in the
+  C64 font. This manual changes too.
+
+  Sector64 has a C64 font built in:
   made from Viznut's public-domain Unscii font, with every
   character of both C64 character sets, graphics included, so
   directory art, the Name Characters picker, directory pictures
@@ -1704,7 +1713,7 @@ THE PETSCII FONT
   C64_Pro_Mono-STYLE.ttf next to Sector64.exe). To keep the
   built-in font with C64 Pro Mono installed, tick Edit >
   Settings > Use the built-in C64 font. Pictures (the directory
-  PNG, text screens) are drawn in whichever font the window uses.
+  PNG, text screens) are drawn in whichever C64 font is in use.
   A few symbols neither font has (such as the warning sign) come
   from egui's own font.
 

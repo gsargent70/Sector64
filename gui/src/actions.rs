@@ -68,6 +68,9 @@ impl App {
             if let Some(b) = eframe::get_value::<bool>(s, "builtin_font") {
                 app.builtin_font = b;
             }
+            if let Some(r) = eframe::get_value::<bool>(s, "regular_font") {
+                app.regular_font = r;
+            }
             if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
                 .as_deref()
                 .and_then(PreviewMode::from_name)

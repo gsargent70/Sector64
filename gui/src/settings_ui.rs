@@ -115,7 +115,9 @@ impl App {
         self.dual = false;
         self.hide_toolbar = false;
         self.builtin_font = false;
-        self.status = "Appearance reset: normal text, the toolbar, one pane, no preview".into();
+        self.regular_font = false;
+        self.status =
+            "Appearance reset: normal text, the C64 font, the toolbar, one pane, no preview".into();
     }
 
     /// The Settings window, while it's open.
@@ -155,7 +157,7 @@ impl App {
                     if ui
                         .button("Reset Appearance")
                         .on_hover_text(
-                            "normal text, the toolbar, one pane, no preview; folders and \
+                            "normal text, the C64 font, the toolbar, one pane, no preview; folders and \
                              the update schedule stay as they are",
                         )
                         .clicked()
@@ -211,7 +213,8 @@ impl App {
                         + pad
                 })
                 .sum();
-            (ui.available_width() - used - 4.0).max(40.0)
+            // The field's own margins (4 each side) come on top of its width.
+            (ui.available_width() - used - 12.0).max(40.0)
         };
 
         heading(ui, "FOLDERS");
@@ -332,6 +335,26 @@ impl App {
                 });
         });
         ui.horizontal_wrapped(|ui| {
+            ui.label("Interface font");
+            for (regular, name, tip) in [
+                (false, "C64", "everything in the C64 font"),
+                (
+                    true,
+                    "Regular",
+                    "menus, buttons, windows and messages in an ordinary font",
+                ),
+            ] {
+                ui.selectable_value(&mut self.regular_font, regular, name)
+                    .on_hover_text(tip);
+            }
+        });
+        if self.regular_font {
+            hint(
+                ui,
+                "The directory, the previews and the editors stay in the C64 font.",
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
             // The preview and Dual Panes take turns, as in View.
             let mut on = self.show_preview;
             if ui.checkbox(&mut on, "Show the preview pane").changed() {
@@ -361,9 +384,9 @@ impl App {
         hint(
             ui,
             if self.font_builtin {
-                "Drawn in the built-in C64 font."
+                "The C64 font: the built-in one."
             } else {
-                "Drawn in C64 Pro Mono, which is installed."
+                "The C64 font: C64 Pro Mono, which is installed."
             },
         );
         hint(

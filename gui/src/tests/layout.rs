@@ -792,7 +792,7 @@ fn the_start_screen_logo_comes_and_goes_only_with_the_window() {
     let mut tops = Vec::new();
     for height in (500..=900).step_by(10) {
         let ctx = egui::Context::default();
-        load_font(&ctx, true);
+        load_font(&ctx, true, false);
         apply_c64_theme(&ctx);
         let mut app = App {
             show_preview: true,

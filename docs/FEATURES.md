@@ -29,7 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
-| APP-47 | A setting for the interface font: an ordinary font for menus, buttons, windows and messages, with the C64 font kept for the directory listing and other C64 content (previews, hex, BASIC) | the user's idea, 2026-12-16; M. Every text style uses the C64 font today, set in one place (`apply_c64_theme`); the work is finding the C64 content drawn in the general styles, and the layouts that count on every letter being the same width |
 
 ---
 
@@ -230,6 +229,7 @@ Checking and inspecting a disk's structure.
 | APP-46 | Fix: what a review of set A found | S | Done (unreleased, #159) | Cancel just after Format could still let the format through; `s64write` wrote a D64 over a G64 or NIB it was asked to edit, and so did Save when one was named `.d64`; the drive number could be changed under the offer to format; blocks `d64copy` gave up writing counted as written, and a 42-track image was written to a floppy with 40; a G64 sector with no data could read as the next one's; `U:` hung as `UJ` did; a long path to OpenCBM pushed the Format button out of the window |
 | APP-44 | Bug (Linux, NVIDIA): the window stopped answering while hidden on another workspace, so the desktop said it wasn't responding | S | Done v1.0.22 | user's report 2026-12-11. With vsync on, NVIDIA's Wayland driver blocks `swap_buffers` on the UI thread until the window is shown again; vsync is now off on Linux, and `FramePacer` limits drawing to 120 frames a second |
 | APP-45 | Bug (Linux): while a file window was open the program waited for it and answered nothing, so the desktop said it wasn't responding | M | Done v1.0.22 | user's report 2026-12-11, while choosing a disk. Every file window now runs on its own thread (`gui/src/ask.rs`); the main window dims, takes no input and says what it's waiting for |
+| APP-47 | A setting for the interface font: Regular (an ordinary font) for menus, buttons, windows and messages, with the C64 font kept for the directory, the previews and the editors | M | Done (unreleased, #160) | the user's idea and choices, 2026-12-16: C64 stays the default, for v1.0.24. Edit > Settings > Interface font; `load_font` sets the Proportional family, `fixed_text()` is for interface text in columns; symbols the ordinary font lacks come from the fixed-width one. Also: the folder rows in Settings no longer cut off their last button |
 
 ---
 
@@ -244,7 +244,7 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | Set | Release | Theme | Features |
 |---|---|---|---|
 | A | v1.0.23 (Dec 18) | Preservation, with the real drives | FMT-23, TOOL-08, FMT-24, DISK-16, TOOL-10, TOOL-09 |
-| B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29 |
+| B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29, APP-47 |
 | C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16 |
 | D | v1.0.26 (Jan 8) | Fix and edit | EDIT-09, DISK-07, FMT-25 |
 | E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
@@ -269,6 +269,8 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - TOOL-05: Run in VICE reuses a VICE that's already running.
   - FMT-27: write a TAP from PRGs.
   - FMT-29: turn a PRG into an autostarting cartridge.
+  - APP-47: an ordinary font for the interface, as a setting (the
+    user's idea, added 2026-12-16).
   - Each is checked against VICE (`c1541`, `cartconv`, `x64sc`).
 - **Set C: Previews.**
   - VIEW-14: BASIC 3.5 (Plus/4, C16), 4.0 (PET) and VIC-20 programs,

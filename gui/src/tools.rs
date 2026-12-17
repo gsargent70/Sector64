@@ -872,7 +872,7 @@ pub(crate) fn validation_ui(
 ) {
     let col = if bad { c64::WARN } else { c64::OK };
     ui.add_space(2.0);
-    ui.label(egui::RichText::new(text).monospace().color(col));
+    ui.label(egui::RichText::new(text).color(col));
     if !plan.choices.is_empty() {
         ui.separator();
         ui.label(egui::RichText::new("FIXES").color(c64::ACCENT).strong());
@@ -949,7 +949,11 @@ pub(crate) fn health_ui(
                 );
                 ui.indent(c.title, |ui| {
                     for d in &c.details {
-                        ui.label(egui::RichText::new(d).monospace().color(c64::TEXT_DIM));
+                        ui.label(
+                            egui::RichText::new(d)
+                                .text_style(fixed_text())
+                                .color(c64::TEXT_DIM),
+                        );
                     }
                 });
             }
