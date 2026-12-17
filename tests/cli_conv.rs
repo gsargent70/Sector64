@@ -153,3 +153,34 @@ fn c1541_reads_the_converted_disk() {
     );
     assert!(listing.contains("prg<"), "{listing}");
 }
+
+/// FMT-24: a D64 becomes a G64 whole, and back; a G64 isn't remade.
+#[test]
+fn a_d64_becomes_a_g64_and_comes_back() {
+    let at = dir("g64");
+    let src = source(&at);
+    let (g64, back) = (at.join("out.g64"), at.join("back.d64"));
+    let (code, stdout, stderr) = conv(&[&src, &g64]);
+    assert_eq!(code, Some(0), "{stderr}");
+    assert!(stdout.ends_with(": 14 files\n"), "{stdout}");
+    let disk = Disk::load(std::fs::read(&g64).unwrap()).unwrap();
+    assert_eq!(disk.raw_format(), Some("G64"));
+    assert!(disk.as_bytes() == std::fs::read(&src).unwrap());
+    assert_eq!(conv(&[&g64, &back]).0, Some(0));
+    let (code, stdout, _) = run(env!("CARGO_BIN_EXE_s64cmp"), &[&src, &back]);
+    assert_eq!(code, Some(0), "{stdout}");
+    let (code, _, stderr) = conv(&[&g64, &at.join("again.g64")]);
+    assert_eq!(code, Some(2));
+    assert!(
+        stderr.contains("would lose its copy protection"),
+        "{stderr}"
+    );
+    assert!(!at.join("again.g64").exists());
+    // A build makes the disks a file can be edited on.
+    let (code, _, stderr) = run(
+        env!("CARGO_BIN_EXE_s64write"),
+        &[Path::new("build"), &at.join("built.g64"), &at],
+    );
+    assert_ne!(code, Some(0));
+    assert!(stderr.contains("must end in .d64"), "{stderr}");
+}

@@ -15,13 +15,18 @@ use crate::cmddir::FlatNames;
 use crate::container::{write_lbr, write_lnx, write_t64, ImportFile};
 use crate::directory::FileType;
 use crate::disk::Disk;
-use crate::error::Result;
+use crate::error::{Error, Result};
+use crate::g64;
+use crate::geometry::Geometry;
 use crate::listing::ListedFile;
 
 /// What to convert to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     D64,
+    /// The tracks as a 1541 writes them. A 1541 disk is written whole, block
+    /// for block with its read errors; anything else becomes a D64 first.
+    G64,
     D71,
     D81,
     D80,
@@ -33,8 +38,9 @@ pub enum Target {
 
 impl Target {
     /// Every target, disks first.
-    pub const ALL: [Target; 8] = [
+    pub const ALL: [Target; 9] = [
         Target::D64,
+        Target::G64,
         Target::D71,
         Target::D81,
         Target::D80,
@@ -55,6 +61,7 @@ impl Target {
     pub fn ext(self) -> &'static str {
         match self {
             Target::D64 => "d64",
+            Target::G64 => "g64",
             Target::D71 => "d71",
             Target::D81 => "d81",
             Target::D80 => "d80",
@@ -69,7 +76,12 @@ impl Target {
     pub fn is_disk(self) -> bool {
         matches!(
             self,
-            Target::D64 | Target::D71 | Target::D81 | Target::D80 | Target::D82
+            Target::D64
+                | Target::G64
+                | Target::D71
+                | Target::D81
+                | Target::D80
+                | Target::D82
         )
     }
 
@@ -120,6 +132,14 @@ impl Converted {
         }
     }
 
+    /// A conversion to a D64, as the G64 of it.
+    fn into_g64(mut self) -> Result<Converted> {
+        if let Some(disk) = &self.disk {
+            self.bytes = g64::from_disk(disk)?;
+        }
+        Ok(self)
+    }
+
     fn from_archive(
         to: Target,
         files: Vec<ImportFile>,
@@ -158,6 +178,22 @@ pub fn convert_disk(src: &Disk, to: Target) -> Result<Converted> {
 /// [`convert_disk`], with the files in CMD subdirectories named as `names`
 /// says (none of the targets has subdirectories).
 pub fn convert_disk_with(src: &Disk, to: Target, names: FlatNames) -> Result<Converted> {
+    if to == Target::G64 {
+        if let Some(format) = src.raw_format() {
+            // Only its sectors are here; its copy protection would be lost.
+            return Err(Error::CannotWriteG64(format));
+        }
+        if !matches!(src.geometry(), Geometry::Cbm1541 { .. }) {
+            return convert_disk_with(src, Target::D64, names)?.into_g64();
+        }
+        // Block for block, so nothing is left out, whatever the directory
+        // says. A copy-protected disk may not have one that reads.
+        let copied = src
+            .top_directory()
+            .map(|d| d.into_iter().map(|e| e.name).collect())
+            .unwrap_or_default();
+        return Converted::from_disk(src.clone(), copied, Vec::new()).into_g64();
+    }
     let entries = src.top_directory()?;
     let (mut copied, mut skipped) = (Vec::new(), Vec::new());
     if to.is_disk() {
@@ -239,6 +275,11 @@ pub fn convert_disk_with(src: &Disk, to: Target, names: FlatNames) -> Result<Con
 /// no type (LHA, Wraptor) become PRG files. A REL file comes along where its
 /// record length is known (from an LNX or R00), onto a disk or into an LNX.
 pub fn convert_files(title: &str, files: &[ListedFile], to: Target) -> Converted {
+    if to == Target::G64 {
+        let d64 = convert_files(title, files, Target::D64);
+        // A fresh D64 always has the blocks a G64 is made from.
+        return d64.clone().into_g64().unwrap_or(d64);
+    }
     let mut skipped = Vec::new();
     let mut members = Vec::new();
     for f in files {
@@ -500,7 +541,36 @@ mod tests {
     fn targets_come_from_extensions() {
         assert_eq!(Target::from_ext("D81"), Some(Target::D81));
         assert_eq!(Target::from_ext("lnx"), Some(Target::Lnx));
-        assert_eq!(Target::from_ext("g64"), None);
+        assert_eq!(Target::from_ext("g64"), Some(Target::G64));
+        assert_eq!(Target::from_ext("nib"), None);
+    }
+
+    #[test]
+    fn a_g64_is_the_whole_disk_or_a_d64_of_the_files() {
+        // A 1541 disk goes block for block, a file the directory lost too.
+        let mut src = source();
+        src.write_file("GONE", FileType::Prg, &[7; 600]).unwrap();
+        src.scratch("GONE").unwrap();
+        let c = convert_disk(&src, Target::G64).unwrap();
+        assert!(c.bytes.starts_with(b"GCR-1541"));
+        assert_eq!((c.copied.len(), c.skipped.len()), (3, 0));
+        let read = Disk::load(c.bytes.clone()).unwrap();
+        assert!(read.as_bytes() == src.as_bytes());
+        // What comes from a G64 has lost what made it one.
+        let e = convert_disk(&read, Target::G64).err().unwrap();
+        assert!(e.to_string().contains("G64"), "{e}");
+        assert!(convert_disk(&read, Target::D64).is_ok());
+
+        // A D81's files, and an archive's, go onto a D64 first.
+        let big = convert_disk(&source(), Target::D81).unwrap().disk.unwrap();
+        let c = convert_disk(&big, Target::G64).unwrap();
+        let names = |d: &Disk| -> Vec<String> {
+            d.directory().unwrap().into_iter().map(|e| e.name).collect()
+        };
+        assert_eq!(names(&Disk::load(c.bytes).unwrap()), names(&source()));
+        let c = convert_files("TAPE", &disk_files(&source()).unwrap(), Target::G64);
+        let d = Disk::load(c.bytes).unwrap();
+        assert_eq!(d.header().unwrap().name, "TAPE");
     }
 
     /// A sequential GEOS file as a CVT: its entry, the signature, an info

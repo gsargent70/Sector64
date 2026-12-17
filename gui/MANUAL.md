@@ -809,12 +809,20 @@ for one of those instead.
 CONVERTING TO ANOTHER FORMAT
 
   File > Convert To ▸ writes everything in the pane (unsaved
-  edits included) to a new file of another format: a D64, D71,
-  D81, D80 or D82 disk, or a T64, LNX or LBR archive. Pick the format,
-  then where to save it. The pane itself doesn't change.
+  edits included) to a new file of another format: a D64, G64, D71,
+  D81, D80 or D82 disk, or a T64, LNX or LBR archive. Pick the
+  format, then where to save it. The pane itself doesn't change.
     - Disk to disk keeps each entry exactly: names, types,
       locks, separator lines, and the disk's name and ID.
     - An archive made into a disk is named after the archive.
+    - A G64 holds the tracks as a 1541 writes them, for an
+      emulator or for nibwrite (Write to Drive). A 1541 disk is
+      written whole: tracks 36-40 too, and the bad sectors in a
+      D64's error table stay bad, so a copy of a protected disk
+      can still pass its check. Other disks and archives go onto
+      a new 35-track disk first. A disk opened from a G64 or NIB
+      can't be made into one: only its sectors were read, and
+      its copy protection would be lost.
     - Separators are left out of an archive. A T64 stores
       every file as PRG; use LNX or LBR to keep SEQ and USR.
     - Disk to disk, REL files come along, with new side

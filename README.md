@@ -133,6 +133,11 @@ job with those failure modes designed out:
   (`tests/c1541_g64.rs`). `s64ls`/`s64extract`/`s64val` therefore work on a
   `.g64` directly.
 
+  `g64::from_disk` writes one from a 1541 disk, 40 tracks included, with the
+  error table's bad sectors bad in the same way. `nibconv` reads back the
+  same D64 and errors, `c1541` the same files, and the 1541's own ROM (in
+  VICE) gives the same error numbers (`tests/g64_write.rs`).
+
 - **NIB, NBZ** (`nib::to_d64_with_extras`, and `Disk::load` auto-detects them):
   the raw bytes nibtools' `nibread` got from each track, a little more than
   one turn of it, and the same packed with a small LZ77 scheme. Each track is
@@ -526,7 +531,7 @@ against a real disk.
 | `src/directory.rs` | 32-byte slot layout and entry parsing |
 | `src/bam.rs`       | Block Availability Map: free counts + allocation bitmap |
 | `src/container.rs` | T64 / LNX / LBR / Zip-Code importers |
-| `src/g64.rs`       | G64 GCR bitstream decode → D64 |
+| `src/g64.rs`       | G64 GCR bitstream decode → D64, and D64 → G64 |
 | `src/nib.rs`       | NIB and NBZ (nibtools raw tracks) decode → D64 |
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
 | `src/crt.rs`       | CRT cartridge images: header and chip packets |

@@ -1,7 +1,7 @@
 //! `s64conv` — convert a disk image or archive to another format in one step.
 //!
 //! ```text
-//! s64conv [--force] [--names path|name] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+//! s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
 //! s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 //! ```
 //!
@@ -11,7 +11,8 @@
 //! archive Sector64 reads. The output's extension picks its format. Disk to
 //! disk keeps every entry exactly (names, types, lock flags, separators) and
 //! the disk's name and ID; an archive made into a disk is named after the
-//! archive. Files in CMD subdirectories come along named by their paths
+//! archive. A 1541 disk made into a G64 is written whole, with the bad
+//! sectors in its error table. Files in CMD subdirectories come along named by their paths
 //! (`DIR/NAME`), or with `--names name` by their own names. Files that can't
 //! go across are listed on stderr with the reason.
 //!
@@ -32,7 +33,7 @@ use sector64::convert::{convert_disk_with, convert_files, Converted, Target};
 const ABOUT: &str = "convert a disk or archive to another format";
 
 const USAGE: &str = "usage: s64conv [--force] [--names path|name] <input> \
-                     <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>\n       \
+                     <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>\n       \
                      s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> \
                      <input or folder>...";
 
@@ -91,7 +92,7 @@ fn main() -> ExitCode {
         .unwrap_or_default();
     let Some(to) = Target::from_ext(ext) else {
         eprintln!(
-            "s64conv: {}: the output must end in .d64, .d71, .d81, .d80, .d82, .t64, .lnx or .lbr",
+            "s64conv: {}: the output must end in .d64, .g64, .d71, .d81, .d80, .d82, .t64, .lnx or .lbr",
             output.display()
         );
         return ExitCode::from(TROUBLE);
@@ -157,7 +158,7 @@ fn batch(
     };
     let fmt = fmt.trim_start_matches('.').to_ascii_lowercase();
     let Some(to) = Target::from_ext(&fmt) else {
-        eprintln!("s64conv: --to takes d64, d71, d81, d80, d82, t64, lnx or lbr");
+        eprintln!("s64conv: --to takes d64, g64, d71, d81, d80, d82, t64, lnx or lbr");
         return ExitCode::from(TROUBLE);
     };
     if inputs.is_empty() {

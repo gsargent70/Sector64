@@ -445,7 +445,7 @@ no difference to it.
 ### `s64conv` — convert a disk or archive to another format
 
 ```
-s64conv [--force] [--names path|name] <input> <output.d64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
 s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 ```
 
@@ -469,6 +469,13 @@ format the output's extension picks.
 - Disk to disk, a REL file comes along with side sectors built for the new
   disk. So does a REL file from an LNX or `.R00`, which records its record
   length; from an archive that doesn't, it's left out with the reason.
+- A 1541 disk made into a G64 is written whole, block for block, as a 1541
+  would write it: tracks 36-40 too, and the sectors its error table says
+  are bad are bad in the same way (a 1541 says 23 for a 24, which it never
+  gives itself). Use it for an emulator, or with `nibwrite` for a real
+  floppy. Any other disk, or an archive, goes onto a new 35-track disk
+  first. A disk read from a G64, NIB or NBZ can't be made into a G64: only
+  its sectors are read, so its copy protection would be lost.
 - A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS files
   come along whole, and so do the files on its border. GEOS doesn't use an
   8050 or 8250, so going to a D80 or D82 its GEOS files are listed with the

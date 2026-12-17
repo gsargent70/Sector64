@@ -39,15 +39,10 @@ const DATA_ID: u8 = 0x07;
 
 /// Build the GCR 5-bit → 4-bit decode table (`0xFF` marks an invalid code).
 const fn gcr_decode_table() -> [u8; 32] {
-    // 4-bit nibble value → its 5-bit GCR code.
-    let enc: [u8; 16] = [
-        0x0a, 0x0b, 0x12, 0x13, 0x0e, 0x0f, 0x16, 0x17, 0x09, 0x19, 0x1a, 0x1b, 0x0d, 0x1d, 0x1e,
-        0x15,
-    ];
     let mut dec = [0xffu8; 32];
     let mut n = 0;
     while n < 16 {
-        dec[enc[n] as usize] = n as u8;
+        dec[GCR_CODES[n] as usize] = n as u8;
         n += 1;
     }
     dec
@@ -389,6 +384,150 @@ fn scan_track(gcr: &[u8], track: u8, spt: u8, d64: &mut [u8], errors: &mut [u8])
     copies
 }
 
+/// The 4-bit nibble value → 5-bit GCR code table.
+const GCR_CODES: [u8; 16] = [
+    0x0a, 0x0b, 0x12, 0x13, 0x0e, 0x0f, 0x16, 0x17, 0x09, 0x19, 0x1a, 0x1b, 0x0d, 0x1d, 0x1e, 0x15,
+];
+
+/// The half tracks a G64 lists, and the most bytes one of them has room for:
+/// what VICE writes, so everything that reads G64s takes them.
+const G64_ENTRIES: usize = 84;
+const G64_TRACK_ROOM: usize = 7928;
+/// The byte between blocks, which can't be taken for a sync.
+const GAP: u8 = 0x55;
+/// A sync mark as a 1541 writes it, and the gap after a header.
+const SYNC: [u8; 5] = [0xFF; 5];
+const HEADER_GAP: usize = 9;
+/// A sector's bytes on the disk without the gap after it: two syncs, the
+/// header (8 bytes as GCR), its gap, and the data block (260 bytes as GCR).
+const SECTOR_ON_DISK: usize = 5 + 10 + HEADER_GAP + 5 + 325;
+
+/// Add `bytes` as GCR: every 4 bytes become 5.
+fn push_gcr(out: &mut Vec<u8>, bytes: &[u8]) {
+    for four in bytes.chunks(4) {
+        let mut bits = 0u64;
+        for i in 0..4 {
+            let b = usize::from(four.get(i).copied().unwrap_or(0));
+            bits = bits << 10
+                | u64::from(GCR_CODES[b >> 4]) << 5
+                | u64::from(GCR_CODES[b & 15]);
+        }
+        out.extend_from_slice(&bits.to_be_bytes()[3..]);
+    }
+}
+
+/// How fast a 1541 writes a track (its zone, 3 the fastest), and how many
+/// bytes that puts on it at 300 turns a minute.
+fn speed(track: u8) -> (u8, usize) {
+    match track {
+        0..=17 => (3, 7692),
+        18..=24 => (2, 7142),
+        25..=30 => (1, 6666),
+        _ => (0, 6250),
+    }
+}
+
+/// Write a 1541 disk as a G64: every sector as the drive would have written
+/// it, tracks past 35 included. A bad sector in the disk's error table is
+/// written so that a drive reading it gives the same error: no header (20),
+/// no sync on the track (21, when the whole track has it; a single sector
+/// reads as 20), no data block (22), a wrong data (23) or header (27)
+/// checksum, or another disk's ID (29). Data that isn't GCR (24) gets a
+/// wrong checksum as well: a 1541 doesn't check its GCR, so it says 23.
+///
+/// Only for 1541 disks: [`Error::UnsupportedGeometry`] for others.
+pub fn from_disk(disk: &crate::Disk) -> Result<Vec<u8>> {
+    let geometry::Geometry::Cbm1541 { tracks } = disk.geometry() else {
+        return Err(Error::UnsupportedGeometry);
+    };
+    let bam = disk.block(geometry::DIRECTORY_TRACK, 0)?;
+    let id = [bam[0xA2], bam[0xA3]];
+    let errors = disk.error_table();
+
+    let tables = 12 + G64_ENTRIES * 8;
+    let mut out = MAGIC.to_vec();
+    out.extend([0, G64_ENTRIES as u8]);
+    out.extend((G64_TRACK_ROOM as u16).to_le_bytes());
+    out.resize(tables, 0);
+    let mut block = 0;
+    for t in 1..=tracks {
+        let sectors = disk.geometry().sector_count(t).unwrap_or(0) as u8;
+        let codes: Vec<u8> = (0..usize::from(sectors))
+            .map(|s| errors.and_then(|e| e.get(block + s)).copied().unwrap_or(OK))
+            .collect();
+        block += usize::from(sectors);
+        let (zone, capacity) = speed(t);
+        let mut track = Vec::with_capacity(capacity);
+        // A track with no sync at all has nothing on it a drive can find.
+        if !codes.iter().all(|&c| c == NO_SYNC) {
+            let gap = capacity / usize::from(sectors).max(1) - SECTOR_ON_DISK;
+            for s in 0..sectors {
+                push_sector(&mut track, t, s, id, disk.block(t, s)?, codes[usize::from(s)]);
+                track.resize(track.len() + gap, GAP);
+            }
+        }
+        track.resize(capacity, GAP);
+
+        // Whole tracks are every other entry; the speeds follow the offsets.
+        let entry = 12 + (usize::from(t) - 1) * 8;
+        let at = out.len() as u32;
+        out[entry..entry + 4].copy_from_slice(&at.to_le_bytes());
+        out[entry + G64_ENTRIES * 4] = zone;
+        out.extend((capacity as u16).to_le_bytes());
+        out.extend(&track);
+        out.resize(at as usize + 2 + G64_TRACK_ROOM, 0);
+    }
+    Ok(out)
+}
+
+/// Add one sector as a 1541 writes it, or with the fault `code` stands for.
+fn push_sector(out: &mut Vec<u8>, track: u8, sector: u8, id: [u8; 2], data: &[u8], code: u8) {
+    /// 24: data that isn't GCR.
+    const BAD_GCR: u8 = 0x06;
+    /// 29: the header has another disk's ID.
+    const OTHER_ID: u8 = 0x0B;
+    let [mut id1, mut id2] = id;
+    if code == OTHER_ID {
+        (id1, id2) = (!id1, !id2);
+    }
+    let mut checksum = sector ^ track ^ id2 ^ id1;
+    if code == HEADER_CHECKSUM {
+        checksum = !checksum;
+    }
+    // A block that starts with another number is one the drive passes over.
+    let header_id = if matches!(code, NO_HEADER | NO_SYNC) {
+        0
+    } else {
+        HEADER_ID
+    };
+    out.extend(SYNC);
+    push_gcr(
+        out,
+        &[header_id, checksum, sector, track, id2, id1, 0x0F, 0x0F],
+    );
+    out.extend([GAP; HEADER_GAP]);
+    out.extend(SYNC);
+    let mut block = vec![if code == NO_DATA { 0 } else { DATA_ID }];
+    block.extend_from_slice(data);
+    let mut checksum = data.iter().fold(0, |a, b| a ^ b);
+    if code == DATA_CHECKSUM {
+        checksum = !checksum;
+    } else if code == BAD_GCR {
+        // The bad bytes all decode alike, so a drive that takes them as
+        // they come finds them adding nothing to the checksum.
+        checksum = !data[127..131].iter().fold(checksum, |a, b| a ^ b);
+    }
+    block.extend([checksum, 0, 0]);
+    let start = out.len();
+    push_gcr(out, &block);
+    if code == BAD_GCR {
+        // Four bytes of 10100, which no nibble has. It has no run of 0 bits
+        // long enough for a drive to see noise there, so it always reads
+        // the same.
+        out[start + 160..start + 165].copy_from_slice(&[0xA5, 0x29, 0x4A, 0x52, 0x94]);
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -507,6 +646,78 @@ pub(crate) mod tests {
         assert!(x.is_empty());
         // A D64 has no G64 report at all.
         assert!(crate::Disk::format("X", "01").g64_extras().is_none());
+    }
+
+    /// A 35- or 40-track disk with every block different, and its errors.
+    fn disk_with(tracks: u8, errors: &[(usize, u8)]) -> crate::Disk {
+        let blocks = geometry::total_blocks(tracks) as usize;
+        let mut bytes: Vec<u8> = (0..blocks * SECTOR)
+            .map(|i| (i as u32).wrapping_mul(2_654_435_761).to_be_bytes()[0])
+            .collect();
+        let bam = geometry::ts_to_offset(18, 0, tracks).unwrap();
+        bytes[bam + 0xA2..bam + 0xA4].copy_from_slice(b"G6");
+        if !errors.is_empty() {
+            let mut table = vec![OK; blocks];
+            for &(i, code) in errors {
+                table[i] = code;
+            }
+            bytes.extend(table);
+        }
+        crate::Disk::load(bytes).unwrap()
+    }
+
+    #[test]
+    fn a_disk_written_as_a_g64_reads_back_the_same() {
+        let disk = disk_with(35, &[]);
+        let g64 = from_disk(&disk).unwrap();
+        let (d64, errors, extras) = to_d64_with_extras(&g64).unwrap();
+        assert!(d64 == disk.image_bytes());
+        assert!(errors.iter().all(|&e| e == OK));
+        assert!(extras.is_empty(), "{extras:?}");
+        // 35 tracks of the room VICE gives each, after the tables.
+        assert_eq!(g64.len(), 12 + 84 * 8 + 35 * (2 + 7928));
+
+        // Tracks past 35 are there, though a D64 made from it ends at 35.
+        let forty = from_disk(&disk_with(40, &[])).unwrap();
+        let (d64, _, extras) = to_d64_with_extras(&forty).unwrap();
+        assert!(d64 == disk_with(40, &[]).image_bytes()[..d64.len()]);
+        assert_eq!(
+            extras.extra_tracks,
+            [(36, 17), (37, 17), (38, 17), (39, 17), (40, 17)]
+        );
+        assert_eq!(
+            from_disk(&crate::Disk::format_d81("X", "01")),
+            Err(Error::UnsupportedGeometry)
+        );
+    }
+
+    #[test]
+    fn bad_sectors_stay_bad_in_the_same_way() {
+        let mut errors = vec![
+            (0, NO_HEADER),
+            (1, NO_DATA),
+            (2, DATA_CHECKSUM),
+            (3, HEADER_CHECKSUM),
+            // The sector after a bad one is still found.
+            (30, NO_DATA),
+        ];
+        // Track 3 (blocks 42-62) has no sync at all.
+        errors.extend((42..63).map(|i| (i, NO_SYNC)));
+        let disk = disk_with(35, &errors);
+        let (d64, read, _) = to_d64_with_extras(&from_disk(&disk).unwrap()).unwrap();
+        let table = disk.error_table().unwrap();
+        assert_eq!(read, table);
+        for i in (0..683).filter(|&i| table[i] == OK) {
+            let at = i * SECTOR..(i + 1) * SECTOR;
+            assert!(d64[at.clone()] == disk.image_bytes()[at], "block {i}");
+        }
+        // Error 24 (not GCR) leaves nothing to read; 29 (another ID) is only
+        // seen by a drive, which knows the ID it wants.
+        let disk = disk_with(35, &[(5, 0x06), (6, 0x0B)]);
+        let (_, read, _) = to_d64_with_extras(&from_disk(&disk).unwrap()).unwrap();
+        assert_ne!(read[5], OK);
+        assert_eq!(read[6], OK);
+        assert_eq!(read.iter().filter(|&&e| e != OK).count(), 1);
     }
 
     #[test]

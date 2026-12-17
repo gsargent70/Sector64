@@ -265,6 +265,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   and checks our error table says read exactly where it can, with the same
   bytes. The Epyx sample's track 13 holds sector 3 twice; the first copy
   counts.
+- `tests/g64_write.rs` checks the G64s we write (`g64::from_disk`) with
+  `nibconv`, `c1541`, and the 1541's ROM in VICE (port 6571), which is
+  asked for each bad sector. The ROM checks the first header it meets on a
+  track (27, 29), so those need the whole track bad, and it never checks
+  for valid GCR, so it never says 24.
 - `tests/nibconv_nib.rs` checks NIB and NBZ (`src/nib.rs`) against
   nibtools' **`nibconv`**: it writes both, though its help only lists D64
   and G64 as outputs, and exits with 0 whether or not it worked.

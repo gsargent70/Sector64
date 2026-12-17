@@ -62,6 +62,9 @@ pub enum Error {
     SubdirectoryNotEmpty,
     /// The disk can't be re-laid ([`crate::Disk::relaid`]), and why.
     CannotRelay(String),
+    /// A disk read from this kind of image of the raw tracks (G64 or NIB)
+    /// can't be written as a G64: only its sectors were read.
+    CannotWriteG64(&'static str),
     /// One member of a container can't be read, and why (a ZIP member
     /// that's encrypted, damaged, or packed a way that isn't supported).
     BadMember(String),
@@ -71,6 +74,14 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::BadMember(why) => write!(f, "{why}"),
+            Error::CannotWriteG64(from) => write!(
+                f,
+                "a G64 made from a {from} would lose its copy protection; {}",
+                match *from {
+                    "G64" => "copy the file instead",
+                    _ => "nibconv (of nibtools) makes one that keeps it",
+                }
+            ),
             Error::UnknownImageSize(n) => {
                 write!(f, "unknown D64 image size: {n} bytes")
             }

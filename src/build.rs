@@ -365,7 +365,7 @@ pub fn build(
     where_: &str,
     mut read: impl FnMut(&str) -> std::io::Result<Vec<u8>>,
 ) -> Result<Built, String> {
-    if !to.is_disk() {
+    if !to.is_disk() || to == Target::G64 {
         return Err("a build makes a disk: .d64, .d71, .d81, .d80 or .d82".into());
     }
     let mut disk = to.blank(&m.name, &m.id);

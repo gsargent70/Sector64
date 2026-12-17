@@ -544,7 +544,7 @@ fn cmd_build(image: &str, from: &str, force: bool) -> Result<String, String> {
     }
     let ext = out.extension().and_then(|e| e.to_str()).unwrap_or_default();
     let to = Target::from_ext(ext)
-        .filter(|t| t.is_disk())
+        .filter(|t| t.is_disk() && *t != Target::G64)
         .ok_or_else(|| format!("{image}: the image must end in .d64, .d71, .d81, .d80 or .d82"))?;
     let src = Path::new(from);
     let stem = |p: &Path| {
