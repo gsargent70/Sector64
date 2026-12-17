@@ -1335,7 +1335,9 @@ OpenCBM tools (cbmctrl, d64copy and imgcopy), and nibtools
 separately. It looks for them on your PATH and in the usual
 places; if they're somewhere else, click Choose Folder... and
 pick the folder they're in. The window shows each tool's output
-as it runs.
+as it runs; untick "Show the tools' output" to see only the
+progress bar and how it went. What the drive answers to Detect
+Drives, Status, Directory and DOS commands always shows.
 
   Drive          the drive's number, 8 to 11.
   Detect Drives  lists the drives on the bus (cbmctrl detect).

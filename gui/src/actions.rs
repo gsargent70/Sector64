@@ -49,6 +49,9 @@ impl App {
             if let Some(keep) = eframe::get_value(s, "drive_keep_nib") {
                 app.drive.keep_nib = keep;
             }
+            if let Some(show) = eframe::get_value(s, "drive_output") {
+                app.drive.show_output = show;
+            }
             // The look (APP-33); without them, a new install's.
             if let Some(z) = eframe::get_value::<f32>(s, "text_size") {
                 app.text_size = settings_ui::TextSize::from_saved(z);

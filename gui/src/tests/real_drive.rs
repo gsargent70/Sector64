@@ -772,6 +772,73 @@ fn format_disk_asks_first_and_reports_the_drives_error() {
     assert!(!app.drive.busy());
 }
 
+/// TOOL-09: with the output hidden, a job leaves its name, progress and
+/// how it went; what the drive was asked still shows.
+#[cfg(unix)]
+#[test]
+fn the_tools_output_can_be_hidden() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-hidden",
+        &[
+            // It waits, so the window can be looked at while it runs.
+            (
+                "d64copy",
+                "printf '\\r 1: ***   50%%   340/683'\n\
+                 while [ ! -e \"$(dirname \"$0\")/go\" ]; do sleep 0.02; done\n\
+                 echo '[Fatal] drive 8 not present' >&2",
+            ),
+            ("cbmctrl", "echo '00, ok,00,00'"),
+        ],
+    );
+    let mut app = app_with_disk();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive.show = true;
+    let ctx = egui::Context::default();
+    let shown = |app: &mut App, what: &str| {
+        let out = frames(app, &ctx);
+        drawn_texts(&out).iter().any(|(t, _)| t.contains(what))
+    };
+    assert!(shown(&mut app, "The tools' output shows here."));
+    click_text(&ctx, &mut app, "Show the tools' output");
+    assert!(!app.drive.show_output);
+    assert!(!shown(&mut app, "The tools' output shows here."));
+
+    app.drive_write(None);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while app.drive.console.lock().unwrap().progress.is_none() {
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(shown(&mut app, "Writing disk.d64 to drive 8…"));
+    assert!(shown(&mut app, "Cancel") && shown(&mut app, "49%"));
+    assert!(!shown(&mut app, "340/683") && !shown(&mut app, "$ d64copy"));
+    std::fs::write(tools.join("go"), "").unwrap();
+    finish_drive_job_in_frames(&mut app, &ctx, 20);
+    let outcome = app.drive.outcome.clone();
+    assert_eq!(
+        outcome,
+        Some(Err(
+            "Writing disk.d64 to drive 8: failed: drive 8 not present".into()
+        ))
+    );
+    app.status.clear();
+    assert!(shown(&mut app, "failed: drive 8 not present"));
+    assert!(!shown(&mut app, "[Fatal]"));
+
+    // Status answers in the output.
+    click_text(&ctx, &mut app, "Status");
+    finish_drive_job_in_frames(&mut app, &ctx, 20);
+    app.status.clear();
+    assert!(shown(&mut app, "00, ok,00,00"));
+
+    // It's remembered.
+    let mut store = MemStorage::default();
+    eframe::App::save(&mut app, &mut store);
+    assert!(!App::new(&[], Some(&store)).drive.show_output);
+    assert!(App::new(&[], None).drive.show_output);
+}
+
 /// The real 1541 as drive 8, WIPING the floppy in it: run by hand, with a
 /// scratch floppy. Writes a disk with a file, formatting the floppy first if
 /// it has to, then reads it back. `$S64_TRACKS` is 35 (unless set) or 40.

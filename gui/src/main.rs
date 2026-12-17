@@ -739,6 +739,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "drive_unit", &self.drive.unit);
         eframe::set_value(storage, "drive_dir", &self.drive.dir);
         eframe::set_value(storage, "drive_keep_nib", &self.drive.keep_nib);
+        eframe::set_value(storage, "drive_output", &self.drive.show_output);
         eframe::set_value(storage, "text_size", &self.text_size.size);
         eframe::set_value(storage, "preview_pane", &self.show_preview);
         eframe::set_value(storage, "hide_toolbar", &self.hide_toolbar);

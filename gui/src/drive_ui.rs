@@ -192,6 +192,13 @@ pub(crate) struct DriveState {
     pub(crate) read_format: Format,
     /// Reading a G64 keeps the NIB it's made from too (saved).
     pub(crate) keep_nib: bool,
+    /// Show the tools' output while a job runs (saved). What a button asked
+    /// the drive (Status, Directory…) shows either way: it's the answer.
+    pub(crate) show_output: bool,
+    /// The latest job is one of those.
+    pub(crate) answer: bool,
+    /// How the latest job went, for when its output is hidden.
+    pub(crate) outcome: Option<Result<String, String>>,
     /// The DOS command being typed.
     pub(crate) command: String,
     pub(crate) pending: Option<Pending>,
@@ -212,6 +219,9 @@ impl Default for DriveState {
             dir: String::new(),
             read_format: Format::D64(35),
             keep_nib: true,
+            show_output: true,
+            answer: false,
+            outcome: None,
             command: String::new(),
             pending: None,
             job: None,
@@ -277,6 +287,8 @@ impl DriveState {
             })?;
             programs.push(exe);
         }
+        self.outcome = None;
+        self.answer = false;
         let shared = self.console.clone();
         {
             let mut sh = shared.lock().unwrap();
@@ -942,8 +954,9 @@ impl App {
             after: After::Nothing,
             check: None,
         };
-        if let Err(e) = self.drive.start(plan, ctx) {
-            self.status = format!("Real Drive: {e}");
+        match self.drive.start(plan, ctx) {
+            Ok(()) => self.drive.answer = true,
+            Err(e) => self.status = format!("Real Drive: {e}"),
         }
     }
 
@@ -1093,6 +1106,11 @@ impl App {
         let Some((title, result)) = self.drive.poll() else {
             return;
         };
+        self.drive.outcome = Some(match &result {
+            Ok(_) => Ok(format!("{title}: done")),
+            Err(Failed::Why(e)) => Err(format!("{title}: failed: {e}")),
+            Err(e) => Err(format!("{title}: {e}")),
+        });
         match result {
             Ok(Ended {
                 drive, open, write, ..
@@ -1394,26 +1412,50 @@ impl App {
                     ui.add(egui::ProgressBar::new(p).show_percentage());
                 }
             }
-            let text = sh.console.text();
+            let shown = d.show_output || d.answer;
+            let text = if shown {
+                sh.console.text()
+            } else {
+                String::new()
+            };
             drop(sh);
-            egui::ScrollArea::vertical()
-                .max_height(240.0)
-                .min_scrolled_height(240.0)
-                .stick_to_bottom(true)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    if text.is_empty() {
-                        ui.label(
-                            egui::RichText::new("The tools' output shows here.")
-                                .color(c64::TEXT_DIM),
-                        );
-                    } else {
-                        ui.label(egui::RichText::new(text).monospace());
+            if shown {
+                egui::ScrollArea::vertical()
+                    .max_height(240.0)
+                    .min_scrolled_height(240.0)
+                    .stick_to_bottom(true)
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        if text.is_empty() {
+                            ui.label(
+                                egui::RichText::new("The tools' output shows here.")
+                                    .color(c64::TEXT_DIM),
+                            );
+                        } else {
+                            ui.label(egui::RichText::new(text).monospace());
+                        }
+                    });
+            } else {
+                match &d.outcome {
+                    Some(Ok(done)) => {
+                        ui.label(done);
                     }
-                });
-            if !busy && ui.button("Clear").clicked() {
-                d.console.lock().unwrap().console.clear();
+                    Some(Err(why)) => {
+                        ui.colored_label(c64::WARN, why);
+                    }
+                    None => {}
+                }
             }
+            ui.horizontal(|ui| {
+                ui.checkbox(&mut d.show_output, "Show the tools' output")
+                    .on_hover_text(
+                        "what OpenCBM and nibtools print as they work; what Detect, Status, \
+                         Directory and DOS commands answer shows either way",
+                    );
+                if shown && !busy && ui.button("Clear").clicked() {
+                    d.console.lock().unwrap().console.clear();
+                }
+            });
         });
         if !open {
             // A job keeps going with the window closed; its result shows in
