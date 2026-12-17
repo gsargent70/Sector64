@@ -48,8 +48,8 @@ case "$1 $3" in
 "upload 0x0000") od -An -tx1 "$4" | grep -q b0 || exit 1 ;;
 "download 0x0000")
   case " $(cat "$here/tracks") " in
-  *" $(cat "$here/track") "*) printf '' > "$5" ;;
-  *) printf '' > "$5" ;;
+  *" $(cat "$here/track") "*) printf '\001' > "$5" ;;
+  *) printf '\003' > "$5" ;;
   esac ;;
 esac"#;
 
