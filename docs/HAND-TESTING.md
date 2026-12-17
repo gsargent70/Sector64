@@ -224,12 +224,6 @@ the three scratch disks Sector64 wrote for TOOL-03: keep them for this.
 - [ ] **12.** The 1581's scratch disk ("SECTOR64 -B"): `LOAD"HELLO",8` and
       `RUN` prints HELLO FROM SECTOR64 ON A 1581, WRITTEN WITH -B. (TOOL-03,
       #124, v1.0.22)
-- [ ] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
-      D64: it finishes, and Tools > Disk Health shows the read errors.
-      (TOOL-03, #124, v1.0.22)
-      Tried from here 2026-12-11 with a 35-track floppy read as 40 tracks
-      (`d64copy -e 40`): it hung on track 37, so this would fail. Bug
-      TOOL-11.
 - [ ] **18.** If you have a SpeedDOS or DolphinDOS drive (or a ROM for one in
       VICE): File > New > Disk Image…, D64/40 in that DOS, add files past 664
       blocks, write it to a floppy (or attach it in VICE), and LOAD"$",8: it
@@ -554,6 +548,14 @@ then a different D81 written with `-b` (399 blocks, 2 min 21 s): every
 used block read back as the new image's, every free block kept the old
 disk's bytes.
 
+- [x] **16.** Read a floppy with a bad sector (or a copy-protected one) as a
+      D64: it finishes, and Tools > Disk Health shows the read errors.
+      (TOOL-03, #124, v1.0.22)
+      FAILED 2026-12-11 with a 35-track floppy read as 40 tracks: it hung
+      on track 37. Bug TOOL-11.
+      ✓ passed 2026-12-16, run from here on the real 1541 with TOOL-11's
+      fix: that floppy reads in 100 seconds, and with track 30 wiped it
+      finishes in 170 and the report names track 30's sectors, no others.
 - [x] **13.** Open Tools > Real Drive… and read a disk: it's clear what each
       button does, the output scrolls along as the tool runs, and the progress
       bar moves. (TOOL-03, #124, v1.0.22)

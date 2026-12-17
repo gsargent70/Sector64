@@ -123,6 +123,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     (`Console::insert_line`; OpenCBM writes `[Fatal] `, the text and
     `\n` separately). Feeding both raw garbled lines ("9c9, driver
     error") and made a test flaky.
+  - `d64copy` reads in warp mode by default, where the drive waits forever
+    for a track it can't find, and stopping it then can wedge the
+    ZoomFloppy (TOOL-11). D64 reads always pass `--no-warp`. `find_tracks`
+    asks the 1541's job queue first (track and sector at `$0006`, job `$80`
+    at `$0000`, answer 2 or 3 = not there), through `cbmctrl upload` and
+    `download`.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
     bus, so Cancel and quitting send that first.
   - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a
@@ -132,7 +138,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     leaves track 18 unwritten (then `74,drive not ready`); `UJ` first
     fixes it.
   Tests run fake tools (shell scripts printing d64copy's real output
-  format) from a chosen folder; they're Unix-only. The user's hardware:
+  format) from a chosen folder; they're Unix-only. `fake_drive_tools`
+  puts a failing stand-in for every tool a test doesn't give, since
+  `find_tool` would otherwise fall back to the real ones on the PATH and
+  the drive behind them. `#[ignore]`d tests named `on_a_real_1541_…` run
+  on the hardware, when asked for by name. The user's hardware:
   a ZoomFloppy, a JiffyDOS 1541 (no parallel cable), a 1571 and a
   JiffyDOS 1581, one at a time as drive 8. A 1571 starts in 1541 mode: `U0>M1` before a
   double-sided format.

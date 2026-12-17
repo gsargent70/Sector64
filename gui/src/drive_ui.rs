@@ -47,6 +47,19 @@ pub(crate) struct Plan {
     /// How many tracks a nibtools step goes through, for its progress.
     pub(crate) tracks: f32,
     pub(crate) after: After,
+    /// Look for the disk's tracks first (reading a D64).
+    pub(crate) check: Option<TrackCheck>,
+}
+
+/// Before a D64 is read: find which tracks the disk has, so none that
+/// isn't there is waited for (TOOL-11).
+#[derive(Clone)]
+pub(crate) struct TrackCheck {
+    pub(crate) unit: u8,
+    /// How many tracks the user asked for.
+    pub(crate) tracks: u8,
+    /// The image the read makes.
+    pub(crate) image: String,
 }
 
 /// A job running in the background.
@@ -148,7 +161,9 @@ impl DriveState {
             temp,
             tracks,
             after,
+            check,
         } = plan;
+        let cbmctrl = drive::find_tool(drive::CBMCTRL, &self.dir);
         let mut programs = Vec::new();
         for s in &steps {
             let exe = drive::find_tool(s.program, &self.dir).ok_or_else(|| {
@@ -176,6 +191,18 @@ impl DriveState {
         std::thread::spawn(move || {
             // Ok with the drive's last status, when a step printed one.
             let mut result = Ok(None);
+            let mut steps = steps;
+            if let (Some(check), Some(exe)) = (&check, &cbmctrl) {
+                match check_tracks(check, exe, &cwd, &sh, &c) {
+                    Ok(t) => {
+                        steps = drive::read_steps(Format::D64(t), &check.image, "", check.unit)
+                    }
+                    Err(e) => {
+                        result = Err(e);
+                        steps.clear();
+                    }
+                }
+            }
             for (step, exe) in steps.iter().zip(&programs) {
                 match run_step(step, exe, &cwd, tracks, &sh, &c, ctx.as_ref()) {
                     Ok(None) => {}
@@ -237,6 +264,128 @@ impl DriveState {
             Err(e) => sh.console.note(&format!("Failed: {e}.")),
         }
         Some((job.title, result))
+    }
+}
+
+/// Find which tracks the disk in the drive has, and so how many to read.
+/// An error when the disk isn't formatted, or the job was cancelled.
+fn check_tracks(
+    check: &TrackCheck,
+    cbmctrl: &Path,
+    cwd: &Path,
+    shared: &Arc<Mutex<Shared>>,
+    cancel: &AtomicBool,
+) -> Result<u8, String> {
+    let note = |text: &str| shared.lock().unwrap().console.note(text);
+    note("Looking for the disk's tracks…");
+    let found = find_tracks(
+        &drive::tracks_to_check(check.tracks),
+        check.unit,
+        cbmctrl,
+        cwd,
+        cancel,
+    );
+    if cancel.load(Ordering::SeqCst) {
+        return Err("cancelled".into());
+    }
+    let end = drive::tracks_to_read(check.tracks, &found)?;
+    if end < check.tracks {
+        note(&format!(
+            "The disk ends at track {end}, so {end} tracks are read, not {}.",
+            check.tracks
+        ));
+    }
+    Ok(end)
+}
+
+/// Ask a 1541 (or a 1571 working as one) whether each track is there, by
+/// having its controller read sector 0: the track and sector go to $0006,
+/// the read job ($80) to $0000, and the answer replaces the job. It takes
+/// the drive about a third of a second a track and never waits for a track
+/// that's missing. Stops at the first track the drive doesn't answer for.
+fn find_tracks(
+    tracks: &[u8],
+    unit: u8,
+    cbmctrl: &Path,
+    cwd: &Path,
+    cancel: &AtomicBool,
+) -> Vec<(u8, Option<bool>)> {
+    let u = unit.to_string();
+    let run = |args: &[&str]| run_quietly(cbmctrl, args, cwd, cancel);
+    let send = |address: &str, bytes: &[u8]| {
+        std::fs::write(cwd.join("job.bin"), bytes).is_ok()
+            && run(&["upload", &u, address, "job.bin"])
+    };
+    let ask = |track: u8| -> Option<bool> {
+        if !send("0x0006", &[track, 0]) || !send("0x0000", &[0x80]) {
+            return None;
+        }
+        // The motor may have to start, and the head to find its place.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        while std::time::Instant::now() < until {
+            let _ = std::fs::remove_file(cwd.join("answer.bin"));
+            if !run(&["download", &u, "0x0000", "1", "answer.bin"]) {
+                return None;
+            }
+            let answer = std::fs::read(cwd.join("answer.bin")).ok()?;
+            if let Some(there) = drive::track_there(*answer.first()?) {
+                return Some(there);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        None
+    };
+    let mut found = Vec::new();
+    // The drive learns the disk's ID, and where its head is.
+    if run(&["command", "--", &u, "I0"]) {
+        for &t in tracks {
+            let there = ask(t);
+            found.push((t, there));
+            if there.is_none() {
+                break;
+            }
+        }
+    }
+    for f in ["job.bin", "answer.bin"] {
+        let _ = std::fs::remove_file(cwd.join(f));
+    }
+    found
+}
+
+/// Run a quick command without showing it; whether it worked. It's stopped
+/// when the job is cancelled, or after 20 seconds.
+fn run_quietly(exe: &Path, args: &[&str], cwd: &Path, cancel: &AtomicBool) -> bool {
+    let Ok(mut child) = std::process::Command::new(exe)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let started = std::time::Instant::now();
+    let mut interrupted: Option<std::time::Instant> = None;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success() && interrupted.is_none(),
+            Ok(None) => {}
+            Err(_) => return false,
+        }
+        let stop =
+            cancel.load(Ordering::SeqCst) || started.elapsed() > std::time::Duration::from_secs(20);
+        match interrupted {
+            None if stop => {
+                interrupt(&mut child);
+                interrupted = Some(std::time::Instant::now());
+            }
+            Some(t) if t.elapsed() > std::time::Duration::from_secs(5) => {
+                let _ = child.kill();
+            }
+            _ => {}
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
 
@@ -366,7 +515,11 @@ fn run_step(
         let _ = r.join();
     }
     if cancel.load(Ordering::SeqCst) {
-        return Err("cancelled; the disk in the drive may be half written".into());
+        return Err(if step.writes {
+            "cancelled; the disk in the drive may be half written".into()
+        } else {
+            "cancelled".into()
+        });
     }
     let status = status.map_err(|e| format!("{} didn't finish: {e}", step.program))?;
     let all = all.lock().unwrap();
@@ -497,6 +650,7 @@ impl App {
             temp: None,
             tracks: 0.0,
             after: After::Nothing,
+            check: None,
         };
         if let Err(e) = self.drive.start(plan, ctx) {
             self.status = format!("Real Drive: {e}");
@@ -551,6 +705,7 @@ impl App {
             temp: Some(temp.clone()),
             tracks,
             after: After::Nothing,
+            check: None,
         };
         if let Err(e) = self.drive.start(plan, ctx) {
             let _ = std::fs::remove_dir_all(&temp);
@@ -578,6 +733,14 @@ impl App {
             to,
         };
         let tracks = drive::nib_tracks(false, &[]);
+        let check = match format {
+            Format::D64(tracks) => Some(TrackCheck {
+                unit,
+                tracks,
+                image: name,
+            }),
+            _ => None,
+        };
         let plan = Plan {
             title,
             steps,
@@ -585,6 +748,7 @@ impl App {
             temp: Some(temp.clone()),
             tracks,
             after,
+            check,
         };
         if let Err(e) = self.drive.start(plan, ctx) {
             let _ = std::fs::remove_dir_all(&temp);

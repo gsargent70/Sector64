@@ -3,14 +3,28 @@
 use super::*;
 
 /// TOOL-03: a folder of fake OpenCBM tools (shell scripts), for the Real
-/// Drive jobs. Each logs its arguments to `<tool>.args` beside it.
+/// Drive jobs. Each logs its arguments to `<tool>.args` beside it. A tool
+/// the test doesn't give is one that fails, so no test can reach the real
+/// ones on the PATH, and the drive behind them.
 #[cfg(unix)]
 fn fake_drive_tools(tag: &str, scripts: &[(&str, &str)]) -> (PathBuf, PathBuf) {
     use std::os::unix::fs::PermissionsExt;
     let d = scratch(tag);
     let tools = d.join("tools");
     std::fs::create_dir_all(&tools).unwrap();
-    for (name, body) in scripts {
+    let missing = [
+        "cbmctrl",
+        "cbmformat",
+        "d64copy",
+        "imgcopy",
+        "nibread",
+        "nibwrite",
+        "nibconv",
+    ]
+    .into_iter()
+    .filter(|t| !scripts.iter().any(|(name, _)| name == t))
+    .map(|t| (t, "exit 1"));
+    for (name, body) in scripts.iter().copied().chain(missing) {
         let p = tools.join(name);
         std::fs::write(
             &p,
@@ -24,10 +38,30 @@ fn fake_drive_tools(tag: &str, scripts: &[(&str, &str)]) -> (PathBuf, PathBuf) {
     (tools, temp)
 }
 
+/// A fake cbmctrl that answers for a 1541's job queue: the disk in its
+/// drive has the tracks in the file `tracks` beside it, separated by
+/// spaces. Track numbers it was asked for go to `asked`.
+#[cfg(unix)]
+const FAKE_JOB_QUEUE: &str = r#"here="$(dirname "$0")"
+case "$1 $3" in
+"upload 0x0006") od -An -tu1 -N1 "$4" | tr -d ' ' > "$here/track"; cat "$here/track" >> "$here/asked" ;;
+"upload 0x0000") od -An -tx1 "$4" | grep -q 80 || exit 1 ;;
+"download 0x0000")
+  case " $(cat "$here/tracks") " in
+  *" $(cat "$here/track") "*) printf '' > "$5" ;;
+  *) printf '' > "$5" ;;
+  esac ;;
+esac"#;
+
 /// Poll the drive job until it ends (at most 20 s).
 #[cfg(unix)]
 fn finish_drive_job(app: &mut App) {
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    finish_drive_job_within(app, 20);
+}
+
+#[cfg(unix)]
+fn finish_drive_job_within(app: &mut App, seconds: u64) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
     while app.drive.busy() {
         assert!(std::time::Instant::now() < until, "the job never ended");
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -93,7 +127,10 @@ fn read_from_drive_saves_the_image_and_opens_it() {
     // Writes a blank D64 as the disk "read", as d64copy would.
     let blank = scratch("drive-read-src").join("blank.d64");
     std::fs::write(&blank, Disk::format("FROM DRIVE", "FD").image_bytes()).unwrap();
-    let body = format!("cp '{}' \"$2\"\n{FAKE_D64COPY_OUTPUT}", blank.display());
+    let body = format!(
+        "for to; do :; done; cp '{}' \"$to\"\n{FAKE_D64COPY_OUTPUT}",
+        blank.display()
+    );
     let (tools, temp) = fake_drive_tools("drive-read", &[("d64copy", &body)]);
     let to = temp.parent().unwrap().join("read.d64");
     let mut app = App::default();
@@ -108,7 +145,7 @@ fn read_from_drive_saves_the_image_and_opens_it() {
         std::fs::read_to_string(tools.join("d64copy.args"))
             .unwrap()
             .trim(),
-        "8 disk.d64"
+        "--no-warp 8 disk.d64"
     );
     let loading = app.loading.as_ref().expect("the image is being opened");
     assert_eq!(loading.path, to);
@@ -126,6 +163,64 @@ fn read_from_drive_saves_the_image_and_opens_it() {
     app.drive_read(to.clone(), None);
     finish_drive_job(&mut app);
     assert!(matches!(&app.confirm, Some(Confirm::OpenFile(p)) if *p == to));
+}
+
+/// TOOL-11: in warp mode, d64copy waits forever for a track that isn't on
+/// the floppy. Reading a 35-track floppy as 40 tracks finds that out first
+/// and reads 35.
+#[cfg(unix)]
+#[test]
+fn a_35_track_floppy_read_as_40_tracks_is_read_to_its_end() {
+    let blank = scratch("drive-tracks-src").join("blank.d64");
+    std::fs::write(&blank, Disk::format("FROM DRIVE", "FD").image_bytes()).unwrap();
+    let body = format!(
+        "for to; do :; done; cp '{}' \"$to\"\n{FAKE_D64COPY_OUTPUT}",
+        blank.display()
+    );
+    let (tools, temp) = fake_drive_tools(
+        "drive-tracks",
+        &[("cbmctrl", FAKE_JOB_QUEUE), ("d64copy", &body)],
+    );
+    let to = temp.parent().unwrap().join("read.d64");
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp.clone();
+    app.drive.read_format = drive::Format::D64(40);
+    let log = |app: &App| app.drive.console.lock().unwrap().console.text();
+    let args = || std::fs::read_to_string(tools.join("d64copy.args")).unwrap();
+
+    std::fs::write(tools.join("tracks"), "1 18 35").unwrap();
+    app.drive_read(to.clone(), None);
+    finish_drive_job(&mut app);
+    assert_eq!(args().trim(), "--no-warp 8 disk.d64");
+    assert!(to.exists(), "{}", app.status);
+    assert!(
+        log(&app).contains("The disk ends at track 35, so 35 tracks are read, not 40."),
+        "{}",
+        log(&app)
+    );
+    assert_eq!(
+        std::fs::read_to_string(tools.join("asked")).unwrap(),
+        "18\n1\n35\n36\n37\n38\n39\n40\n"
+    );
+
+    std::fs::write(tools.join("tracks"), "1 18 35 36 37 38 39 40").unwrap();
+    app.drive_read(to.clone(), None);
+    finish_drive_job(&mut app);
+    assert_eq!(args().trim(), "--no-warp -e 40 8 disk.d64");
+
+    // A floppy with nothing on it says so, and nothing is copied.
+    std::fs::write(tools.join("tracks"), "").unwrap();
+    std::fs::remove_file(tools.join("d64copy.args")).unwrap();
+    app.drive.read_format = drive::Format::D64(35);
+    app.drive_read(to, None);
+    finish_drive_job(&mut app);
+    assert_eq!(
+        app.status,
+        "Reading drive 8 into read.d64: failed: there's no formatted disk in the drive"
+    );
+    assert!(!tools.join("d64copy.args").exists());
+    assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
 }
 
 #[cfg(unix)]
@@ -262,8 +357,20 @@ fn cancel_interrupts_the_tool_so_it_can_reset_the_bus() {
         tools.join("interrupted").exists(),
         "it got Ctrl+C, not a kill"
     );
-    assert!(app.status.contains("cancelled"), "{}", app.status);
+    assert!(app.status.contains("half written"), "{}", app.status);
     assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
+
+    // A read that's cancelled didn't touch the floppy.
+    std::fs::remove_file(tools.join("interrupted")).unwrap();
+    app.drive_read(temp.parent().unwrap().join("never.d64"), None);
+    while app.drive.console.lock().unwrap().progress.is_none() {
+        assert!(std::time::Instant::now() < until);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    app.drive.cancel();
+    finish_drive_job(&mut app);
+    assert!(tools.join("interrupted").exists());
+    assert!(app.status.ends_with("failed: cancelled"), "{}", app.status);
 }
 
 #[test]
@@ -443,4 +550,26 @@ fn lines_from_stdout_and_stderr_stay_whole() {
     assert!(log.contains("99, driver error,00,00\n"), "{log}");
     assert!(log.contains("cbmctrl: status: busy\n"), "{log}");
     assert!(log.contains("no newline"), "the last piece is kept: {log}");
+}
+
+/// The real 1541 as drive 8, only reading: run by hand with a formatted
+/// 35-track floppy in it.
+/// `cargo test -p sector64-gui on_a_real_1541_reads -- --ignored --nocapture`
+/// keeps the image as `$S64_READ_TO`, if that's set.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs a 1541 with a 35-track floppy in it"]
+fn on_a_real_1541_reads_a_35_track_floppy_as_40_tracks() {
+    let d = scratch("drive-hardware-read");
+    let to = std::env::var_os("S64_READ_TO").map_or_else(|| d.join("read.d64"), PathBuf::from);
+    let mut app = App::default();
+    app.drive.temp_root = d;
+    app.drive.read_format = drive::Format::D64(40);
+    app.drive_read(to.clone(), None);
+    finish_drive_job_within(&mut app, 900);
+    println!("{}", app.drive.console.lock().unwrap().console.text());
+    println!("{}", app.status);
+    // With an error table (a byte a sector) when it has bad sectors.
+    let size = std::fs::metadata(&to).unwrap().len();
+    assert!(size == 683 * 256 || size == 683 * 257, "{size}");
 }

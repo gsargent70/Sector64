@@ -150,6 +150,9 @@ pub(crate) struct Step {
     /// an error (a directory that can't be read, a command the drive
     /// refused). The Status button only shows it.
     pub(crate) drive_error_fails: bool,
+    /// The step writes to the disk in the drive, so one that's cancelled
+    /// can leave it half written.
+    pub(crate) writes: bool,
 }
 
 fn step(program: &'static str, args: &[&str]) -> Step {
@@ -157,7 +160,13 @@ fn step(program: &'static str, args: &[&str]) -> Step {
         program,
         args: args.iter().map(|s| s.to_string()).collect(),
         drive_error_fails: false,
+        writes: false,
     }
+}
+
+fn writing(mut s: Step) -> Step {
+    s.writes = true;
+    s
 }
 
 fn checked(mut s: Step) -> Step {
@@ -191,7 +200,7 @@ pub(crate) fn is_drive_error(code: u8) -> bool {
 /// The steps that write `image` (a file of `format`) to drive `unit`.
 pub(crate) fn write_steps(format: Format, image: &str, unit: u8) -> Vec<Step> {
     let u = unit.to_string();
-    vec![match format {
+    vec![writing(match format {
         Format::D64(35) => step(D64COPY, &[image, &u]),
         Format::D64(t) => step(D64COPY, &["-e", &t.to_string(), image, &u]),
         // d64copy can't use warp mode on both sides of a 1571 disk.
@@ -203,7 +212,7 @@ pub(crate) fn write_steps(format: Format, image: &str, unit: u8) -> Vec<Step> {
         // imgcopy, and free blocks just keep what the floppy held before.
         Format::D81 => step(IMGCOPY, &["-b", "-d", "1581", image, &u]),
         Format::G64 => step(NIBWRITE, &[&format!("-D{u}"), image]),
-    }]
+    })]
 }
 
 /// The steps that read the disk in drive `unit` into `image` (named with
@@ -212,8 +221,16 @@ pub(crate) fn write_steps(format: Format, image: &str, unit: u8) -> Vec<Step> {
 pub(crate) fn read_steps(format: Format, image: &str, nib: &str, unit: u8) -> Vec<Step> {
     let u = unit.to_string();
     match format {
-        Format::D64(35) => vec![step(D64COPY, &[&u, image])],
-        Format::D64(t) => vec![step(D64COPY, &["-e", &t.to_string(), &u, image])],
+        // In warp mode (d64copy's default) the drive waits for a track it
+        // can't find forever, and stopping it then can leave the ZoomFloppy
+        // stuck until it's unplugged (TOOL-11). Without it, a whole healthy
+        // disk takes 97 seconds rather than 73, and a bad sector is an error
+        // in the table.
+        Format::D64(35) => vec![step(D64COPY, &["--no-warp", &u, image])],
+        Format::D64(t) => vec![step(
+            D64COPY,
+            &["--no-warp", "-e", &t.to_string(), &u, image],
+        )],
         Format::D71 => vec![step(D64COPY, &["-2", "--no-warp", &u, image])],
         // imgcopy reads in warp mode by default, which isn't there for a
         // 1581: it calls a missing function and crashes at once.
@@ -244,13 +261,12 @@ pub(crate) fn reset_steps() -> Vec<Step> {
 /// The drive's status is read after it, as the answer.
 pub(crate) fn command_steps(unit: u8, command: &str) -> Vec<Step> {
     let u = unit.to_string();
-    vec![
-        step(
-            CBMCTRL,
-            &["command", "--", &u, &command.trim().to_ascii_uppercase()],
-        ),
-        checked(step(CBMCTRL, &["status", &u])),
-    ]
+    let mut send = step(
+        CBMCTRL,
+        &["command", "--", &u, &command.trim().to_ascii_uppercase()],
+    );
+    send.writes = command_changes_disk(command);
+    vec![send, checked(step(CBMCTRL, &["status", &u]))]
 }
 
 /// Whether a DOS command can change the disk, so it's confirmed first.
@@ -263,6 +279,31 @@ pub(crate) fn command_changes_disk(command: &str) -> bool {
         || c.starts_with("M-R")
         || (c.starts_with('I') && c[1..].chars().all(|ch| ch.is_ascii_digit()));
     !safe
+}
+
+/// What a 1541's job queue answers for a read of one sector: whether the
+/// track is there. 2 is "header not found" and 3 "no sync", an unformatted
+/// track; anything else (1 is fine, the others are damaged data or another
+/// disk ID) means the head found something. None while the job still runs.
+pub(crate) fn track_there(answer: u8) -> Option<bool> {
+    (answer < 0x80).then_some(!matches!(answer, 2 | 3))
+}
+
+/// The tracks to look for before a D64 of `tracks` tracks is read: three
+/// that every formatted disk has, then each one past 35.
+pub(crate) fn tracks_to_check(tracks: u8) -> Vec<u8> {
+    [18, 1, 35].into_iter().chain(36..=tracks).collect()
+}
+
+/// How many tracks to read, given which of `tracks_to_check` are there
+/// (None where the drive didn't say): up to the last one that may be there.
+/// An error when nothing is.
+pub(crate) fn tracks_to_read(wanted: u8, found: &[(u8, Option<bool>)]) -> Result<u8, String> {
+    let missing = |t: u8| found.contains(&(t, Some(false)));
+    if [18, 1, 35].into_iter().all(missing) {
+        return Err("there's no formatted disk in the drive".into());
+    }
+    Ok((36..=wanted).rev().find(|&t| !missing(t)).unwrap_or(35))
 }
 
 /// What the window shows of the tools' output: lines, with a carriage
@@ -457,11 +498,11 @@ mod tests {
         );
         assert_eq!(
             args(&read_steps(Format::D64(35), "d.d64", "d.nib", 8)),
-            ["d64copy 8 d.d64"]
+            ["d64copy --no-warp 8 d.d64"]
         );
         assert_eq!(
             args(&read_steps(Format::D64(40), "d.d64", "d.nib", 8)),
-            ["d64copy -e 40 8 d.d64"]
+            ["d64copy --no-warp -e 40 8 d.d64"]
         );
         assert_eq!(
             args(&read_steps(Format::D71, "d.d71", "d.nib", 8)),
@@ -551,6 +592,52 @@ mod tests {
             args(&command_steps(8, " v0 ")),
             ["cbmctrl command -- 8 V0", "cbmctrl status 8"]
         );
+    }
+
+    #[test]
+    fn only_jobs_that_write_say_the_disk_may_be_half_written() {
+        for f in Format::READ {
+            assert!(write_steps(f, "x", 8).iter().all(|s| s.writes), "{f:?}");
+            assert!(!read_steps(f, "x", "y", 8).iter().any(|s| s.writes));
+        }
+        assert!(command_steps(8, "n0:a,01")[0].writes);
+        assert!(!command_steps(8, "i0")[0].writes);
+        assert!(!dir_steps(8)[0].writes);
+    }
+
+    /// TOOL-11: what a real 1541 answered for a 35-track floppy was 1 for
+    /// tracks 1, 18 and 35, and 3 for 36, 37 and 40.
+    #[test]
+    fn a_read_stops_at_the_last_track_the_drive_finds() {
+        assert_eq!(track_there(0x80), None);
+        assert_eq!(track_there(1), Some(true));
+        assert_eq!(track_there(3), Some(false));
+        assert_eq!(track_there(2), Some(false));
+        // Damaged data (5) and another ID (11) are on a track that's there.
+        assert_eq!(track_there(5), Some(true));
+        assert_eq!(track_there(11), Some(true));
+
+        assert_eq!(tracks_to_check(35), [18, 1, 35]);
+        assert_eq!(tracks_to_check(40), [18, 1, 35, 36, 37, 38, 39, 40]);
+        let disk = |there: &[u8]| -> Vec<(u8, Option<bool>)> {
+            tracks_to_check(40)
+                .into_iter()
+                .map(|t| (t, Some(there.contains(&t))))
+                .collect()
+        };
+        assert_eq!(tracks_to_read(40, &disk(&[18, 1, 35])), Ok(35));
+        assert_eq!(
+            tracks_to_read(40, &disk(&[18, 1, 35, 36, 37, 38, 39, 40])),
+            Ok(40)
+        );
+        // A gap is read, its sectors as errors.
+        assert_eq!(tracks_to_read(40, &disk(&[18, 1, 35, 36, 38])), Ok(38));
+        // One damaged track isn't a blank disk.
+        assert_eq!(tracks_to_read(35, &disk(&[1, 35])), Ok(35));
+        assert!(tracks_to_read(35, &disk(&[])).is_err());
+        // The drive didn't say: read what was asked for.
+        assert_eq!(tracks_to_read(40, &[]), Ok(40));
+        assert_eq!(tracks_to_read(40, &[(18, None), (40, None)]), Ok(40));
     }
 
     #[test]

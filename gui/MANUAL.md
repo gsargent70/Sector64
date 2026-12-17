@@ -1402,6 +1402,13 @@ READ FROM DRIVE
 
   A disk with read errors is still read; the errors are kept in
   the D64's error table, and Tools > Disk Health shows them.
+  Each track the drive can't find at all adds a minute or two.
+
+  Before it reads a D64, Sector64 asks the drive which tracks the
+  floppy has. One formatted to 35 tracks is read as 35 even if you
+  picked 40, and the output says so. If nothing is found, it says
+  there's no formatted disk in the drive. A whole disk takes about
+  a minute and a half.
 
   Cancel stops the tool as Ctrl+C would, so it resets the drive.
   A write that's cancelled leaves the floppy half written. A job
