@@ -144,7 +144,7 @@ Checking and inspecting a disk's structure.
 | DISK-12 | Health report: a sector a G64 track holds twice (copy protection), and tracks past 35 in a G64 | S | Done v1.0.19 | `g64::to_d64_with_extras` → `G64Extras` (sectors held more than once with their copy counts, tracks 36-42 with a sync and how many sectors read there, half tracks with a sync), kept by `Disk::load` (`Disk::g64_extras`); health report: Tracks 36-40 covers the G64's, new Sectors held twice and Half tracks checks, each a sign of protection; the Epyx sample shows its known 13/3 duplicate and a written track 36; fixtures are G64s built with a test GCR encoder (`c1541` can't make tracks past 35) |
 | DISK-14 | BAM editor: allocate or free blocks by clicking in the Disk Map, with undo | S | Done v1.0.20 | Edit BAM in the Disk Map; `Disk::set_allocated` |
 | DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M | Idea | GUI window and a CLI tool |
-| DISK-16 | Identify images against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S | Idea | nothing fetched from the internet |
+| DISK-16 | Identify files against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S | Done (unreleased, #158) | Tools > Identify… and `s64val --dat`; Logiqx XML and ClrMamePro text, one file or a folder of them (remembered); a ZIP by each file in it; nothing fetched from the internet. `src/dat.rs`, checked against Python's `hashlib` (`tests/dat_python.rs`) |
 
 ## 5. Working with other tools (TOOL)
 

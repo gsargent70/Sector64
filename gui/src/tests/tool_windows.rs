@@ -719,3 +719,66 @@ fn the_disk_map_marks_blocks_used_or_free_as_undo_steps() {
         .iter()
         .any(|(t, _)| t.starts_with("Click a block to mark it used or free")));
 }
+
+/// DISK-16: the open file's checksums, and its name in the DAT chosen.
+#[test]
+fn identify_names_the_open_file_from_a_dat() {
+    let dir = scratch("identify");
+    let path = dir.join("mystery.d64");
+    let disk = Disk::format("MYSTERY", "MY");
+    std::fs::write(&path, disk.as_bytes()).unwrap();
+    let sums = sector64::dat::Sums::of(disk.as_bytes());
+    let dat = dir.join("c64.dat");
+    let listing = |name: &str, crc: &str| {
+        format!("clrmamepro (\n name \"C64 disks\"\n)\ngame (\n name \"{name}\"\n rom ( name \"{name}.d64\" size 174848 crc {crc} )\n)\n")
+    };
+    std::fs::write(&dat, listing("Known Game (1985)", &sums.crc32_hex())).unwrap();
+
+    let ctx = egui::Context::default();
+    let mut app = App::new(&[], None);
+    app.apply(Act::Identify);
+    assert!(app.identify.is_none());
+    assert_eq!(app.status, "Open a file to identify it");
+    let mut app = App::new(&[path.display().to_string()], None);
+    finish_loading(&mut app);
+    app.apply(Act::Identify);
+    let shown = |app: &mut App| -> Vec<String> {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while app.identify.as_ref().unwrap().answer.is_none() {
+            assert!(std::time::Instant::now() < until, "it never answered");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            let _ = frames(app, &ctx);
+        }
+        let out = frames(app, &ctx);
+        drawn_texts(&out).into_iter().map(|(t, _)| t).collect()
+    };
+    let has = |texts: &[String], what: &str| texts.iter().any(|t| t.contains(what));
+    // With no DAT, the checksums.
+    let texts = shown(&mut app);
+    assert!(has(&texts, &sums.sha1_hex()) && has(&texts, &sums.md5_hex()));
+    assert!(has(&texts, "Choose a DAT file"));
+    assert!(!has(&texts, "Not in the DAT"));
+
+    app.use_dat(&dat);
+    let texts = shown(&mut app);
+    assert!(has(&texts, "✓ Known Game (1985).d64"), "{texts:?}");
+    assert!(has(&texts, "listed in C64 disks"));
+    // The DAT is remembered.
+    let mut store = MemStorage::default();
+    eframe::App::save(&mut app, &mut store);
+    assert_eq!(
+        App::new(&[], Some(&store)).dat_path,
+        dat.display().to_string()
+    );
+
+    std::fs::write(&dat, listing("Other", "00000000")).unwrap();
+    app.identify();
+    assert!(has(&shown(&mut app), "Not in the DAT"));
+    app.use_dat(&path);
+    let texts = shown(&mut app);
+    assert!(has(&texts, "isn't a DAT file"), "{texts:?}");
+    assert!(!has(&texts, "Not in the DAT"));
+    click_text(&ctx, &mut app, "Forget");
+    assert!(app.dat_path.is_empty());
+    assert!(has(&shown(&mut app), "Choose a DAT file"));
+}

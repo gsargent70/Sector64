@@ -11,6 +11,7 @@ _arguments -s \
   '--dry-run' \
   '-o:file:_files' \
   '--relay' \
+  '--dat' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
   '*:file:_files'

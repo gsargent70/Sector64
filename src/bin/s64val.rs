@@ -7,6 +7,11 @@
 //! `--json`, as an array of reports, each with its `path`. The exit status
 //! is the worst any image gave.
 //!
+//! With `--dat`, looks each file up by its checksums in a DAT file (or a
+//! folder of them) and prints the name it's known by, or its checksums.
+//! Any file will do, and each file in a ZIP is looked up.
+//! Exits non-zero if one isn't in the DAT.
+//!
 //! Walks every file's block chain and compares it to the Block Availability
 //! Map, reporting cross-linked blocks and blocks used but marked free. Exits
 //! non-zero if the disk is inconsistent or structurally broken.
@@ -40,10 +45,10 @@ use std::process::ExitCode;
 
 use sector64::Disk;
 
-const ABOUT: &str = "validate, repair and re-lay a disk";
+const ABOUT: &str = "validate, repair, re-lay or identify a disk";
 
 const USAGE: &str =
-    "usage: s64val [--map | --json] [-r] <image>...\n       s64val --health [--json] [-r] <image>...\n       s64val --repair [--all] [--dry-run] [--json] [-o out] [-r] <image>...\n       s64val --relay [--dry-run] [-o out] [-r] <image>...";
+    "usage: s64val [--map | --json] [-r] <image>...\n       s64val --health [--json] [-r] <image>...\n       s64val --repair [--all] [--dry-run] [--json] [-o out] [-r] <image>...\n       s64val --relay [--dry-run] [-o out] [-r] <image>...\n       s64val --dat <dat file or folder> [--json] [-r] <file>...";
 
 /// What to do with each image.
 struct Opts {
@@ -87,6 +92,7 @@ fn main() -> ExitCode {
     let (mut map, mut json, mut health) = (false, false, false);
     let (mut repair, mut all, mut dry_run, mut relay) = (false, false, false, false);
     let mut out: Option<std::ffi::OsString> = None;
+    let mut dat: Option<std::ffi::OsString> = None;
     let mut inputs = Vec::new();
     let mut recursive = false;
     let mut args = std::env::args_os().skip(1);
@@ -107,6 +113,13 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
             },
+            Some("--dat") => match args.next() {
+                Some(d) => dat = Some(d),
+                None => {
+                    eprintln!("s64val: --dat needs a DAT file or a folder of them\n{USAGE}");
+                    return ExitCode::from(2);
+                }
+            },
             Some(a) if a.starts_with("--") => {
                 eprintln!("s64val: unknown option {a}\n{USAGE}");
                 return ExitCode::from(2);
@@ -117,6 +130,13 @@ fn main() -> ExitCode {
     if inputs.is_empty() {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
+    }
+    if let Some(dat) = dat {
+        if map || health || repair || relay || all || dry_run || out.is_some() {
+            eprintln!("s64val: only --json and -r go with --dat\n{USAGE}");
+            return ExitCode::from(2);
+        }
+        return identify(&dat, &inputs, recursive, json);
     }
     if map && json {
         eprintln!("s64val: --map draws a picture; it has no JSON form\n{USAGE}");
@@ -179,6 +199,91 @@ fn main() -> ExitCode {
         outln!("{}", common::Json::Arr(all).render());
     }
     ExitCode::from(worst)
+}
+
+/// `--dat`: what each file is, by its checksums.
+fn identify(
+    dat: &std::ffi::OsStr,
+    inputs: &[std::ffi::OsString],
+    recursive: bool,
+    json: bool,
+) -> ExitCode {
+    use common::Json;
+    let trouble = |e: String| {
+        eprintln!("s64val: {e}");
+        ExitCode::from(2)
+    };
+    let dats = match sector64::dat::load(std::path::Path::new(dat)) {
+        Ok(d) => d,
+        Err(e) => return trouble(e),
+    };
+    let paths = match common::expand_all_inputs(inputs, recursive) {
+        Ok(p) => p,
+        Err(e) => return trouble(e),
+    };
+    let mut all_known = true;
+    let mut reports = Vec::new();
+    for path in &paths {
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("s64val: cannot read {}: {e}", path.display());
+                all_known = false;
+                continue;
+            }
+        };
+        for f in sector64::dat::identify(&bytes, &dats) {
+            all_known &= !f.known.is_empty();
+            if json {
+                let known = f.known.iter().map(|(dat, k)| {
+                    Json::Obj(vec![
+                        ("name", Json::str(k.name.as_str())),
+                        ("set", Json::str(k.set.as_str())),
+                        ("dat", Json::str(dat.as_str())),
+                        ("bad_dump", Json::Bool(k.bad)),
+                    ])
+                });
+                let mut report = vec![
+                    ("path", Json::str(path.display().to_string())),
+                    ("member", f.member.map_or(Json::Null, Json::Str)),
+                    ("known", Json::Arr(known.collect())),
+                ];
+                match f.sums {
+                    Ok(s) => report.extend([
+                        ("size", Json::num(s.size)),
+                        ("crc32", Json::Str(s.crc32_hex())),
+                        ("md5", Json::Str(s.md5_hex())),
+                        ("sha1", Json::Str(s.sha1_hex())),
+                    ]),
+                    Err(e) => report.push(("error", Json::Str(e))),
+                }
+                reports.push(Json::Obj(report));
+                continue;
+            }
+            match &f.member {
+                Some(m) => outln!("{} > {m}", path.display()),
+                None => outln!("{}", path.display()),
+            }
+            for (dat, k) in &f.known {
+                let bad = if k.bad { ", a bad dump" } else { "" };
+                outln!("  {} ({dat}{bad})", k.name);
+            }
+            match f.sums {
+                Err(e) => outln!("  can't be read: {e}"),
+                Ok(s) if f.known.is_empty() => {
+                    outln!("  not in the DAT");
+                    outln!("  crc32 {}", s.crc32_hex());
+                    outln!("  md5   {}", s.md5_hex());
+                    outln!("  sha1  {}", s.sha1_hex());
+                }
+                Ok(_) => {}
+            }
+        }
+    }
+    if json {
+        outln!("{}", Json::Arr(reports).render());
+    }
+    ExitCode::from(u8::from(!all_known))
 }
 
 /// Check (or repair, map, re-lay) one image; its exit status.

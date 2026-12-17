@@ -38,6 +38,9 @@ impl App {
             if let Some(dir) = eframe::get_value::<String>(s, "vice_dir") {
                 app.vice_dir = dir;
             }
+            if let Some(p) = eframe::get_value::<String>(s, "dat_path") {
+                app.dat_path = p;
+            }
             if let Some(u) = eframe::get_value::<u8>(s, "drive_unit") {
                 if drive::UNITS.contains(&u) {
                     app.drive.unit = u;
@@ -705,6 +708,7 @@ impl App {
             Act::BasicAdd => self.basic_add(),
             Act::Validate => self.validate(),
             Act::Health => self.check_health(),
+            Act::Identify => self.identify(),
             Act::Relay => self.relay_disk(),
             Act::ToggleGallery => {
                 self.windows

@@ -22,6 +22,7 @@ mod drive_ui;
 mod files;
 mod frame;
 mod hexedit;
+mod identify_ui;
 mod listing;
 #[cfg(target_os = "macos")]
 mod mac;
@@ -344,6 +345,10 @@ struct App {
     repair: RepairPlan,
     /// The Disk Health window's report, while it's open.
     health: Option<sector64::health::HealthReport>,
+    /// The Identify window, while it's open, and the DAT file or folder it
+    /// looks in (saved; empty for none).
+    identify: Option<identify_ui::Identify>,
+    dat_path: String,
     /// The type the Undelete window restores files as (0 PRG, 1 SEQ, 2 USR).
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
@@ -477,6 +482,8 @@ enum Act {
     Validate,
     /// Tools > Disk Health: check the open disk and show the report.
     Health,
+    /// Tools > Identify…: the open file's checksums, looked up in a DAT.
+    Identify,
     /// Tools > Re-lay Disk: write every file again, laid out as the drive
     /// lays out a new file, as one step of Undo.
     Relay,
@@ -737,6 +744,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "recent_files", &self.recent);
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
         eframe::set_value(storage, "drive_unit", &self.drive.unit);
+        eframe::set_value(storage, "dat_path", &self.dat_path);
         eframe::set_value(storage, "drive_dir", &self.drive.dir);
         eframe::set_value(storage, "drive_keep_nib", &self.drive.keep_nib);
         eframe::set_value(storage, "drive_output", &self.drive.show_output);

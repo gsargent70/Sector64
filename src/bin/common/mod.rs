@@ -296,6 +296,16 @@ pub fn expand_disk_inputs(
     )
 }
 
+/// As [`expand_inputs`], but a folder stands for every file in it (hidden
+/// ones aside): a DAT can list anything.
+#[allow(dead_code)]
+pub fn expand_all_inputs(
+    args: &[std::ffi::OsString],
+    recursive: bool,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    expand(args, recursive, |_| true, "files")
+}
+
 #[allow(dead_code)]
 fn expand(
     args: &[std::ffi::OsString],

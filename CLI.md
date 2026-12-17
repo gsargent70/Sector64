@@ -168,13 +168,14 @@ file that isn't a BASIC program is an error (exit 1).
 s64extract --list games.d64 menu
 ```
 
-### `s64val` — validate, repair and re-lay a disk
+### `s64val` — validate, repair, re-lay or identify a disk
 
 ```
 s64val [--map | --json] [-r] <image or folder>...
 s64val --health [--json] [-r] <image or folder>...
 s64val --repair [--all] [--dry-run] [--json] [-o <out>] [-r] <image or folder>...
 s64val --relay [--dry-run] [-o <out>] [-r] <image or folder>...
+s64val --dat <dat file or folder> [--json] [-r] <file or folder>...
 ```
 
 A folder stands for the disk images in it only: archives beside them
@@ -312,6 +313,32 @@ $ s64val --relay --dry-run worn.d64
   "F4"
 Dry run: nothing written.
 ```
+
+With `--dat`, it looks each file up by its checksums in a DAT file: a list
+of known dumps, as TOSEC and No-Intro publish them (Logiqx XML or
+ClrMamePro text), which you supply; nothing is fetched. Given a folder, it
+looks in every `.dat` and `.xml` file in it and the folders in it. Any kind
+of file can be looked up, not only disks, and a folder stands for every
+file in it. A ZIP is looked up by each file in it, unless the DAT lists
+the ZIP itself. It prints the name each file is known by and the DAT that
+lists it, or the file's CRC-32, MD5 and SHA-1. It exits `0` when every file
+is in the DAT, `1` when some aren't, and `2` when the DAT can't be used.
+
+```
+$ s64val --dat c64-games.dat mystery.d64 other.d64
+mystery.d64
+  Known Game (1985).d64 (Commodore C64 - Games)
+other.d64
+  not in the DAT
+  crc32 b360f3cc
+  md5   0d03cb212bbf41ac1aee5ad60222972f
+  sha1  8bcbbbb80b0be1fb7f0f40f1dcf702e4fb892a71
+```
+
+With `--json`: an array with, for each file, `path`, `member` (its name in
+the ZIP, else `null`), `size`, `crc32`, `md5`, `sha1` and `known`, a list of
+`{name, set, dat, bad_dump}`; a file in a ZIP that can't be read has `error`
+in place of the size and checksums.
 
 ### `s64basic` — turn BASIC text into a program
 

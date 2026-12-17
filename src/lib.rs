@@ -32,6 +32,7 @@ pub mod container;
 pub mod convert;
 pub mod crt;
 pub mod cvt;
+pub mod dat;
 pub mod directory;
 pub mod diredit;
 pub mod dirlisting;

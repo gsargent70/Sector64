@@ -252,6 +252,11 @@ the three scratch disks Sector64 wrote for TOOL-03: keep them for this.
       with "Keep the NIB too" ticked: both are saved, both open, and Tools >
       Disk Health says the same of each. Needs the 1571, as nibread can't use
       the 1541 without a parallel cable. (TOOL-08, FMT-23, #154, unreleased)
+- [ ] **83.** With the 1571 connected, open a D64 with bad sectors in its
+      error table, File > Convert To > G64, open that G64 and write it to a
+      scratch floppy. Read the floppy back as a D64: Disk Health names the
+      same bad sectors. Needs the 1571, as nibwrite can't use the 1541
+      without a parallel cable. (FMT-24, #157, unreleased)
 
 ### Windows PC
 

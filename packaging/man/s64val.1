@@ -1,13 +1,14 @@
 .\" Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
 .TH S64VAL 1 "" "Sector64" "Sector64 command-line tools"
 .SH NAME
-s64val \- validate, repair and re\-lay a disk
+s64val \- validate, repair, re\-lay or identify a disk
 .SH SYNOPSIS
 .nf
 s64val [\-\-map | \-\-json] [\-r] <image or folder>...
 s64val \-\-health [\-\-json] [\-r] <image or folder>...
 s64val \-\-repair [\-\-all] [\-\-dry\-run] [\-\-json] [\-o <out>] [\-r] <image or folder>...
 s64val \-\-relay [\-\-dry\-run] [\-o <out>] [\-r] <image or folder>...
+s64val \-\-dat <dat file or folder> [\-\-json] [\-r] <file or folder>...
 .fi
 .SH DESCRIPTION
 .PP
@@ -105,6 +106,23 @@ $ s64val \-\-relay \-\-dry\-run worn.d64
 Dry run: nothing written.
 .fi
 .RE
+.PP
+With \fB\-\-dat\fR, it looks each file up by its checksums in a DAT file: a list of known dumps, as TOSEC and No\-Intro publish them (Logiqx XML or ClrMamePro text), which you supply; nothing is fetched. Given a folder, it looks in every \fB.dat\fR and \fB.xml\fR file in it and the folders in it. Any kind of file can be looked up, not only disks, and a folder stands for every file in it. A ZIP is looked up by each file in it, unless the DAT lists the ZIP itself. It prints the name each file is known by and the DAT that lists it, or the file's CRC\-32, MD5 and SHA\-1. It exits \fB0\fR when every file is in the DAT, \fB1\fR when some aren't, and \fB2\fR when the DAT can't be used.
+.PP
+.RS 4
+.nf
+$ s64val \-\-dat c64\-games.dat mystery.d64 other.d64
+mystery.d64
+  Known Game (1985).d64 (Commodore C64 \- Games)
+other.d64
+  not in the DAT
+  crc32 b360f3cc
+  md5   0d03cb212bbf41ac1aee5ad60222972f
+  sha1  8bcbbbb80b0be1fb7f0f40f1dcf702e4fb892a71
+.fi
+.RE
+.PP
+With \fB\-\-json\fR: an array with, for each file, \fBpath\fR, \fBmember\fR (its name in the ZIP, else \fBnull\fR), \fBsize\fR, \fBcrc32\fR, \fBmd5\fR, \fBsha1\fR and \fBknown\fR, a list of \fB{name, set, dat, bad_dump}\fR; a file in a ZIP that can't be read has \fBerror\fR in place of the size and checksums.
 .SH CONVENTIONS
 .IP \(bu 2
 \fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.

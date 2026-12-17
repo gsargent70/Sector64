@@ -680,6 +680,16 @@ impl App {
                     }
                     if menu_entry(
                         ui,
+                        self.pane.opened_path.is_some(),
+                        entry(&ic.blank, "Identify…", ""),
+                        "the file's checksums, and its name in a DAT file you choose \
+                         (a list of known dumps, such as TOSEC's)",
+                        "open a file to identify it",
+                    ) {
+                        acts.push(Act::Identify);
+                    }
+                    if menu_entry(
+                        ui,
                         is_disk,
                         entry(&ic.blank, "Re-lay Disk", ""),
                         "write every file again, laid out as the drive lays out a new \
@@ -1171,6 +1181,7 @@ impl App {
         self.undelete_window(ctx, &mut acts);
         self.validation_window(ctx, &mut acts);
         self.health_window(ctx);
+        self.identify_window(ctx);
         self.gallery_window(ctx, &mut acts);
         self.help_window(ctx);
         self.map_window(ctx, &mut acts, sel_now);

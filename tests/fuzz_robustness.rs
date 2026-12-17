@@ -120,6 +120,12 @@ fn no_panics_on_arbitrary_input() {
             let _ = parse_lbr(&buf);
             let _ = sector64::parse_p00(&buf);
             let _ = sector64::parse_cvt(&buf);
+            let _ = sector64::dat::Dat::parse(&buf);
+            // ...and as text that starts like each kind of DAT.
+            for start in ["<datafile><rom crc=\"", "game ( rom ( crc "] {
+                let text = String::from_utf8_lossy(&buf);
+                let _ = sector64::dat::Dat::parse(format!("{start}{text}").as_bytes());
+            }
             // ...and as a tape's pulses, through the KERNAL-format reader.
             let mut tap = b"C64-TAPE-RAW\x01\0\0\0".to_vec();
             tap.extend((buf.len() as u32).to_le_bytes());

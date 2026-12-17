@@ -384,6 +384,7 @@ fn every_menu_opens_whole_inside_a_narrow_window() {
             &[
                 "Validate / Repair",
                 "Disk Health…",
+                "Identify…",
                 "Re-lay Disk",
                 "Find in Files…",
                 "Run in VICE",
@@ -571,6 +572,8 @@ fn esc_closes_every_window_in_the_registrys_order() {
     std::mem::swap(&mut app.back, &mut other.pane);
     app.apply(Act::HexEdit);
     app.apply(Act::Health);
+    app.pane.opened_path = Some("disk.d64".into());
+    app.apply(Act::Identify);
     app.updates.show = true;
     app.drive.show = true;
     for w in Win::ESC_ORDER {

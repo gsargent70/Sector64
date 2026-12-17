@@ -184,8 +184,8 @@ the right and the listing makes room for it:
              (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
              turns with the preview pane) and Disk Map.
-    Tools    Validate / Repair, Disk Health, Re-lay Disk,
-             Undelete, Sector Editor, Hex Editor,
+    Tools    Validate / Repair, Disk Health, Identify,
+             Re-lay Disk, Undelete, Sector Editor, Hex Editor,
              Compare Panes, Find in Files, BASIC Editor and Run
              in VICE.
     Help     this manual, its keyboard shortcuts on their own,
@@ -933,6 +933,23 @@ At the top it lists signs of copy protection: read errors no
 file explains, data hidden on tracks 36-40 or in lost blocks, an
 unusual DOS type. They're signs, not proof: damage can look the
 same. The command line has the same report: s64val --health.
+
+IDENTIFY
+
+Tools > Identify… shows the open file's checksums (CRC-32, MD5 and
+SHA-1), and tells you what it is if it's a dump other people know.
+For that it needs a DAT file: a list of known dumps with their
+checksums, such as the ones TOSEC publishes. Sector64 doesn't come
+with one or fetch one; download it yourself, then click Choose
+File…, or Choose Folder… to look in every DAT in a folder. It's
+remembered until you click Forget.
+
+A match means the file is the same, byte for byte, as the one
+listed. "Not in the DAT" means only that: a disk that has been
+saved to once, even a high score, no longer matches. In a ZIP, each
+file is looked up. It looks at the file on disk, so changes you
+haven't saved don't count. For a whole collection: s64val --dat
+(see CLI.md).
 
 Close or Esc hides the window.
 
