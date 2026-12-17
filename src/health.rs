@@ -233,6 +233,8 @@ impl Disk {
         }
         checks.push(check);
 
+        // What the image of the raw tracks is called, for a disk read from one.
+        let raw = self.raw_format().unwrap_or("G64");
         // Tracks 36 to 40 (or 42) of a 40- or 42-track disk.
         if let Geometry::Cbm1541 { tracks } = geom {
             let mut check = HealthCheck {
@@ -247,7 +249,7 @@ impl Disk {
                 check.level = Level::Note;
                 let list: Vec<String> = past.iter().map(|(t, _)| t.to_string()).collect();
                 check.summary = format!(
-                    "the G64 has something on track{} {}, past where a 1541 formats",
+                    "the {raw} has something on track{} {}, past where a 1541 formats",
                     if past.len() == 1 { "" } else { "s" },
                     list.join(", ")
                 );
@@ -259,7 +261,7 @@ impl Disk {
                     });
                 }
                 protection.push(format!(
-                    "the G64 has something on track{} {} (the disk made from it ends at 35)",
+                    "the {raw} has something on track{} {} (the disk made from it ends at 35)",
                     if past.len() == 1 { "" } else { "s" },
                     list.join(", ")
                 ));
@@ -324,14 +326,14 @@ impl Disk {
             let mut twice = HealthCheck {
                 title: "Sectors held twice",
                 level: Level::Good,
-                summary: "no track of the G64 holds a sector twice".into(),
+                summary: format!("no track of the {raw} holds a sector twice"),
                 details: Vec::new(),
             };
             if !x.duplicates.is_empty() {
                 let n = x.duplicates.len();
                 twice.level = Level::Note;
                 twice.summary = format!(
-                    "{n} sector{} the G64 holds more than once; the first copy is the one read",
+                    "{n} sector{} the {raw} holds more than once; the first copy is the one read",
                     if n == 1 { "" } else { "s" }
                 );
                 for &(t, s, copies) in &x.duplicates {
@@ -349,14 +351,14 @@ impl Disk {
             let mut half = HealthCheck {
                 title: "Half tracks",
                 level: Level::Good,
-                summary: "nothing is on the G64's half tracks".into(),
+                summary: format!("nothing is on the {raw}'s half tracks"),
                 details: Vec::new(),
             };
             if !x.half_tracks.is_empty() {
                 let list: Vec<String> = x.half_tracks.iter().map(|t| format!("{t}.5")).collect();
                 half.level = Level::Note;
                 half.summary = format!(
-                    "the G64 has something on half track{} {}",
+                    "the {raw} has something on half track{} {}",
                     if list.len() == 1 { "" } else { "s" },
                     list.join(", ")
                 );

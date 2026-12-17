@@ -433,9 +433,9 @@ impl App {
                 let dlg = open_dialog(
                     "Commodore disks & archives",
                     &[
-                        "d64", "d71", "d81", "d80", "d82", "x64", "g64", "d2m", "arc", "sda",
-                        "lha", "lzh", "sfx", "lbr", "t64", "lnx", "wr3", "p00", "sid", "zip",
-                        "tap", "crt",
+                        "d64", "d71", "d81", "d80", "d82", "x64", "g64", "nib", "nbz", "d2m",
+                        "arc", "sda", "lha", "lzh", "sfx", "lbr", "t64", "lnx", "wr3", "p00",
+                        "sid", "zip", "tap", "crt",
                     ],
                 );
                 self.ask(Pick::File, dlg, |app, p| {

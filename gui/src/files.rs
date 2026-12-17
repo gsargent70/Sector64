@@ -356,7 +356,8 @@ pub(crate) fn open_path_counted(
 
     if let Ok(disk) = Disk::load(bytes.clone()) {
         // The sector formats are editable, as is a CMD-native (DNP) D2M (its
-        // header byte at 1/1 is 'H'); G64 and 1581-partition D2Ms are read-only.
+        // header byte at 1/1 is 'H'); G64s, NIBs and 1581-partition
+        // D2Ms are read-only.
         let dnp_d2m = ext == "d2m" && bytes.get(258) == Some(&b'H');
         if matches!(ext.as_str(), "d64" | "d71" | "d81" | "d80" | "d82" | "x64") || dnp_d2m {
             return Ok(Opened::Disk(disk));
@@ -605,6 +606,8 @@ fn disk_kind(ext: &str) -> Option<(&'static str, &'static str)> {
         "x64" => ("X64", "a D64's size plus a 64-byte header"),
         "d2m" => ("D2M", "a CMD FD-2000 disk of 6,480 blocks"),
         "g64" => ("G64", "a GCR image starting \"GCR-1541\""),
+        "nib" => ("NIB", "an image nibread made, starting \"MNIB-1541-RAW\""),
+        "nbz" => ("NBZ", "a packed NIB, as nibtools makes them"),
         _ => return None,
     })
 }
@@ -628,7 +631,7 @@ fn unknown_type(path: &Path, ext: &str) -> String {
     };
     format!(
         "Sector64 doesn't open {what} ({}). It opens disk images (D64, D71, D81, \
-         D80, D82, X64, G64, D2M), archives (ARC, SDA, LHA, LZH, SFX, LBR, T64, \
+         D80, D82, X64, G64, NIB, NBZ, D2M), archives (ARC, SDA, LHA, LZH, SFX, LBR, T64, \
          LNX, WR3, P00), SID, TAP and CRT files, and ZIPs of any of them.",
         file_name(path)
     )

@@ -113,6 +113,10 @@ can't have.
 - [ ] **45.** Open the CRT files in your collection. The hardware names and
       banks should look right, and an extracted bank should match what you
       expect. (FMT-17, #85, v1.0.17)
+- [ ] **81.** Open the NIB and NBZ files in your collection: each lists its
+      files, and Tools > Disk Health reports on it. Those checked here were
+      made by `nibconv`, not read from a floppy by `nibread`. (FMT-23, #153,
+      unreleased)
 
 ### VICE, or a C64
 

@@ -21,7 +21,7 @@ s64val suspect.d64 && echo "disk is clean"
 .fi
 .RE
 .PP
-With \fB\-\-health\fR, it prints a health report instead, the GUI's Tools > Disk Health: read errors from the image's error table (with the file each bad block is in; a G64's sectors that don't decode count), data on tracks 36\-40 (on a G64, anything on tracks 36\-42), sectors a G64 track holds twice and anything on its half tracks, lost blocks, each file's interleave, the DOS type and block counts, then any signs of copy protection. It exits non\-zero only when a check warns: blocks that can't be read, or a broken structure.
+With \fB\-\-health\fR, it prints a health report instead, the GUI's Tools > Disk Health: read errors from the image's error table (with the file each bad block is in; a G64's sectors that don't decode count), data on tracks 36\-40 (on a G64, anything on tracks 36\-42), sectors a G64 track holds twice and anything on its half tracks, lost blocks, each file's interleave, the DOS type and block counts, then any signs of copy protection. What it says of a G64 goes for a NIB or NBZ too. It exits non\-zero only when a check warns: blocks that can't be read, or a broken structure.
 .PP
 .RS 4
 .nf
@@ -59,7 +59,7 @@ With \fB\-\-map\fR, it prints a disk map instead: one line per track (long track
 .fi
 .RE
 .PP
-Each file's blocks show its letter (\fBA\fR\[u2013]\fBZ\fR, \fBa\fR\[u2013]\fBz\fR, \fB0\fR\[u2013]\fB9\fR, then \fB*\fR). \fB?\fR blocks are allocated but no file uses them: lost blocks, or data a copy\-protected disk or boot loader keeps outside the directory. The map follows broken chains as far as they go and lists the faults at the end. It exits non\-zero only when a block is in conflict or a chain is broken. It works on every disk image, G64 and D2M included.
+Each file's blocks show its letter (\fBA\fR\[u2013]\fBZ\fR, \fBa\fR\[u2013]\fBz\fR, \fB0\fR\[u2013]\fB9\fR, then \fB*\fR). \fB?\fR blocks are allocated but no file uses them: lost blocks, or data a copy\-protected disk or boot loader keeps outside the directory. The map follows broken chains as far as they go and lists the faults at the end. It exits non\-zero only when a block is in conflict or a chain is broken. It works on every disk image, G64, NIB and D2M included.
 .PP
 With \fB\-\-json\fR (not with \fB\-\-map\fR): \fBclean\fR, \fBblocks_used\fR, \fBblocks_free\fR, and \fBcross_linked\fR and \fBused_but_free\fR as lists of \fB{track, sector}\fR.
 .PP
@@ -69,7 +69,7 @@ It ends broken chains (a file's or the directory's) at their last readable block
 .IP \(bu 2
 It removes entries that can't be read, and rebuilds the BAM: blocks in use get marked used, lost blocks are freed, and wrong free counts are corrected.
 .PP
-Only the safe fixes are applied unless you add \fB\-\-all\fR. The others can lose data, such as removing a file that was never closed, and are listed as \fBskipped\fR. The image is written back to the same file, or to \fB\-o <out>\fR. \fB\-\-dry\-run\fR lists what it would do and writes nothing. A G64 can't be written back as it was read, so it needs \fB\-o\fR (a \fB.d64\fR). Freeing lost blocks counts as safe, but copy\-protected disks can hide data in blocks no file uses: on one of those, look at \fB\-\-dry\-run\fR (or \fB\-\-map\fR) first, or write to a copy with \fB\-o\fR.
+Only the safe fixes are applied unless you add \fB\-\-all\fR. The others can lose data, such as removing a file that was never closed, and are listed as \fBskipped\fR. The image is written back to the same file, or to \fB\-o <out>\fR. \fB\-\-dry\-run\fR lists what it would do and writes nothing. A G64 or NIB can't be written back as it was read, so it needs \fB\-o\fR (a \fB.d64\fR). Freeing lost blocks counts as safe, but copy\-protected disks can hide data in blocks no file uses: on one of those, look at \fB\-\-dry\-run\fR (or \fB\-\-map\fR) first, or write to a copy with \fB\-o\fR.
 .PP
 .RS 4
 .nf
@@ -90,7 +90,7 @@ With \fB\-\-relay\fR, it writes every file again, in directory order, laid out a
 .IP \(bu 2
 A disk that needs repairing first (damaged files, BAM errors) is refused, as are 1581 partitions and a file that reads the header, BAM or directory as its own data (a loader's trick re\-laying would break).
 .IP \(bu 2
-The image is written back, or to \fB\-o <out>\fR; a G64 needs \fB\-o\fR. \fB\-\-dry\-run\fR lists the files that would move and writes nothing.
+The image is written back, or to \fB\-o <out>\fR; a G64 or NIB needs \fB\-o\fR. \fB\-\-dry\-run\fR lists the files that would move and writes nothing.
 .IP \(bu 2
 It exits \fB0\fR when the disk was re\-laid (or had nothing to move) and \fB1\fR when it was refused.
 .PP

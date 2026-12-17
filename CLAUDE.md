@@ -265,6 +265,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   and checks our error table says read exactly where it can, with the same
   bytes. The Epyx sample's track 13 holds sector 3 twice; the first copy
   counts.
+- `tests/nibconv_nib.rs` checks NIB and NBZ (`src/nib.rs`) against
+  nibtools' **`nibconv`**: it writes both, though its help only lists D64
+  and G64 as outputs, and exits with 0 whether or not it worked.
 - `tests/cli_docs.rs` makes the man pages (`packaging/man`) and shell
   completions (`packaging/completions`) from CLI.md and fails when the
   committed ones differ. **After any CLI.md edit, run

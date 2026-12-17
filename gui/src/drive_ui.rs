@@ -427,7 +427,7 @@ fn check_format(
                 .and_then(|answer| drive::drive_status(&answer))
                 .is_none_or(|(code, _)| !drive::unformatted(code))
         }
-        Format::G64 => true,
+        Format::G64 | Format::Nib => true,
     };
     if cancel.load(Ordering::SeqCst) {
         Err(Failed::Why("cancelled".into()))
@@ -832,15 +832,34 @@ fn interrupt(child: &mut std::process::Child) {
     let _ = child.kill();
 }
 
+/// The G64 or NIB that was opened from `path`: the file itself, the one in
+/// a ZIP, or an NBZ unpacked.
+fn raw_image(path: Option<&str>) -> Result<Vec<u8>, String> {
+    let path = path.ok_or("its file isn't known")?;
+    let mut bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    if sector64::zip::is_zip(&bytes) {
+        if let Some((_, data)) = sector64::listing::zip_inner(&bytes) {
+            bytes = data;
+        }
+    }
+    if sector64::nib::is_nib(&bytes) {
+        return sector64::nib::unpacked(&bytes).map_err(|e| e.to_string());
+    }
+    if bytes.starts_with(b"GCR-1541") {
+        return Ok(bytes);
+    }
+    Err("the file has changed since it was opened".into())
+}
+
 impl App {
     /// What Write to Drive would write: the format, and the file's name.
     pub(crate) fn drive_write_plan(&self) -> Result<(Format, String), String> {
         let opened = self.pane.opened_path.as_deref().map(Path::new);
-        let g64 = self.pane.read_only_disk
-            && opened
-                .and_then(|p| p.extension())
-                .is_some_and(|e| e.eq_ignore_ascii_case("g64"));
-        let format = drive::write_format(self.pane.map_disk().map(|d| d.geometry()), g64)?;
+        let disk = self.pane.map_disk();
+        let format = drive::write_format(
+            disk.map(|d| d.geometry()),
+            disk.and_then(|d| d.raw_format()),
+        )?;
         let stem = opened
             .and_then(|p| p.file_stem())
             .and_then(|s| s.to_str())
@@ -889,18 +908,12 @@ impl App {
                 return;
             }
         };
-        let bytes: Vec<u8> = if format == Format::G64 {
-            // A G64 is written as the file it is, track by track.
-            match self
-                .pane
-                .opened_path
-                .as_deref()
-                .map(std::fs::read)
-                .unwrap_or_else(|| Err(std::io::ErrorKind::NotFound.into()))
-            {
+        let bytes: Vec<u8> = if matches!(format, Format::G64 | Format::Nib) {
+            // Written as the file it is, track by track.
+            match raw_image(self.pane.opened_path.as_deref()) {
                 Ok(b) => b,
                 Err(e) => {
-                    self.status = format!("Write to Drive failed: can't read the G64: {e}");
+                    self.status = format!("Write to Drive failed: can't read the image: {e}");
                     return;
                 }
             }

@@ -198,8 +198,9 @@ block is in; a G64's sectors that don't decode count), data on tracks
 36-40 (on a G64, anything on tracks 36-42), sectors a G64 track holds
 twice and anything on its half tracks, lost blocks, each file's
 interleave, the DOS type and block counts, then any signs of copy
-protection. It exits non-zero only when a check
-warns: blocks that can't be read, or a broken structure.
+protection. What it says of a G64 goes for a NIB or NBZ too. It exits
+non-zero only when a check warns: blocks that can't be read, or a broken
+structure.
 
 ```
 $ s64val --health "9 to 5 Typing.g64"
@@ -240,7 +241,7 @@ Each file's blocks show its letter (`A`–`Z`, `a`–`z`, `0`–`9`, then `*`).
 copy-protected disk or boot loader keeps outside the directory. The map
 follows broken chains as far as they go and lists the faults at the end.
 It exits non-zero only when a block is in conflict or a chain is broken.
-It works on every disk image, G64 and D2M included.
+It works on every disk image, G64, NIB and D2M included.
 
 With `--json` (not with `--map`): `clean`, `blocks_used`, `blocks_free`,
 and `cross_linked` and `used_but_free` as lists of `{track, sector}`.
@@ -258,7 +259,7 @@ Only the safe fixes are applied unless you add `--all`. The others can
 lose data, such as removing a file that was never closed, and are listed
 as `skipped`. The image is written back to the same file, or to `-o
 <out>`. `--dry-run` lists what it would do and writes nothing. A G64
-can't be written back as it was read, so it needs `-o` (a `.d64`).
+or NIB can't be written back as it was read, so it needs `-o` (a `.d64`).
 Freeing lost blocks counts as safe, but copy-protected disks can hide
 data in blocks no file uses: on one of those, look at `--dry-run` (or
 `--map`) first, or write to a copy with `-o`.
@@ -297,7 +298,7 @@ made again with its files written into it, and files keep their dates.
   refused, as are 1581 partitions and a file that
   reads the header, BAM or directory as its own data (a loader's trick
   re-laying would break).
-- The image is written back, or to `-o <out>`; a G64 needs `-o`.
+- The image is written back, or to `-o <out>`; a G64 or NIB needs `-o`.
   `--dry-run` lists the files that would move and writes nothing.
 - It exits `0` when the disk was re-laid (or had nothing to move) and `1`
   when it was refused.
@@ -453,8 +454,8 @@ The second form converts many at once: each input (folders expanded) to
 there is left alone unless given `--force`, and two inputs with the same
 name don't overwrite each other.
 
-Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, D2M, or a Zip-Code
-set) or archive (any Sector64 reads) to a new disk or archive, whose
+Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, NIB, NBZ, D2M, or a
+Zip-Code set) or archive (any Sector64 reads) to a new disk or archive, whose
 format the output's extension picks.
 
 - Disk to disk keeps each entry exactly: its name, type and lock flag,

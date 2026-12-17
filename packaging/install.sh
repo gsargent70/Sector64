@@ -97,7 +97,7 @@ echo "  CLI : $CLI"
 echo "  docs: $DOC"
 echo "  man pages: $MAN (man s64ls ...)"
 echo "  completions: bash, fish; for zsh add $ZSHC to fpath in ~/.zshrc"
-echo "  file types: .d64 .d71 .d81 .d80 .d82 .g64 .x64 .d2m .t64 .tap .crt"
+echo "  file types: .d64 .d71 .d81 .d80 .d82 .g64 .nib .nbz .x64 .d2m .t64 .tap .crt"
 echo "              .p00 .sid open in Sector64 (unless already set to another app)"
 echo
 

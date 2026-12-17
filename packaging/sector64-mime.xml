@@ -31,6 +31,11 @@
     <comment>Commodore 1541 GCR floppy disk image</comment>
     <glob pattern="*.g64"/>
   </mime-type>
+  <mime-type type="application/x-commodore-nib-disk">
+    <comment>Commodore 1541 nibtools disk image</comment>
+    <glob pattern="*.nib"/>
+    <glob pattern="*.nbz"/>
+  </mime-type>
   <mime-type type="application/x-commodore-x64-disk">
     <comment>Commodore C64 headered disk image</comment>
     <glob pattern="*.x64"/>

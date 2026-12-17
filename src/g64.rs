@@ -128,8 +128,12 @@ fn rank(code: u8) -> u8 {
     }
 }
 
-/// What a G64 holds that the D64 made from it can't show, each a thing
-/// copy protection uses.
+/// What a G64 or NIB decodes to: the D64, its error table, and what the D64
+/// can't show.
+pub type Decoded = (Vec<u8>, Vec<u8>, G64Extras);
+
+/// What a G64 or NIB holds that the D64 made from it can't show, each a
+/// thing copy protection uses.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct G64Extras {
     /// Sectors a track holds more than once, as (track, sector, copies that
@@ -169,7 +173,7 @@ pub fn to_d64_with_errors(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
 
 /// [`to_d64_with_errors`], and what else the G64 holds: sectors held twice,
 /// tracks past 35 and half tracks ([`G64Extras`]).
-pub fn to_d64_with_extras(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>, G64Extras)> {
+pub fn to_d64_with_extras(bytes: &[u8]) -> Result<Decoded> {
     if bytes.len() < 12 || &bytes[..8] != MAGIC {
         return Err(Error::InvalidContainer);
     }
@@ -181,12 +185,13 @@ pub fn to_d64_with_extras(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>, G64Extras)>
     // whole-track images step one.
     let stride = if num_entries > 42 { 2 } else { 1 };
 
-    let mut d64 = vec![0u8; geometry::total_blocks(D64_TRACKS) as usize * SECTOR];
-    let mut errors = vec![NO_SYNC; geometry::total_blocks(D64_TRACKS) as usize];
-    let mut extras = G64Extras::default();
-
     // Each entry's GCR bytes, if it has any.
-    let track_at = |entry: usize| -> Option<&[u8]> {
+    Ok(decode_tracks(|half| {
+        let entry = match stride {
+            2 => half - 2,
+            _ if half % 2 == 0 => half / 2 - 1,
+            _ => return None,
+        };
         if entry >= num_entries {
             return None;
         }
@@ -201,9 +206,18 @@ pub fn to_d64_with_extras(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>, G64Extras)>
         bytes
             .get(off + 2..off + 2 + gcr_len)
             .filter(|t| t.len() >= 2)
-    };
+    }))
+}
+
+/// Decode a disk from its tracks' GCR bytes. `track_at` gives one turn of a
+/// track by its number in half tracks, as the drive counts them: 2 for track
+/// 1, 3 for 1.5, 4 for 2.
+pub(crate) fn decode_tracks<'a>(track_at: impl Fn(usize) -> Option<&'a [u8]>) -> Decoded {
+    let mut d64 = vec![0u8; geometry::total_blocks(D64_TRACKS) as usize * SECTOR];
+    let mut errors = vec![NO_SYNC; geometry::total_blocks(D64_TRACKS) as usize];
+    let mut extras = G64Extras::default();
     for t in 1..=D64_TRACKS {
-        if let Some(track) = track_at((t as usize - 1) * stride) {
+        if let Some(track) = track_at(usize::from(t) * 2) {
             let copies = decode_track(track, t, &mut d64, &mut errors);
             for (sec, &n) in copies.iter().enumerate() {
                 if n > 1 {
@@ -214,21 +228,19 @@ pub fn to_d64_with_extras(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>, G64Extras)>
     }
     // Past track 35 (as far as 42), sectors numbered as tracks 31-35 are.
     for t in D64_TRACKS + 1..=42 {
-        let Some(track) = track_at((t as usize - 1) * stride) else {
+        let Some(track) = track_at(usize::from(t) * 2) else {
             continue;
         };
         if has_sync(track) {
             extras.extra_tracks.push((t, count_sectors(track, t)));
         }
     }
-    if stride == 2 {
-        for t in 1..=41u8 {
-            if track_at((t as usize - 1) * 2 + 1).is_some_and(has_sync) {
-                extras.half_tracks.push(t);
-            }
+    for t in 1..=41u8 {
+        if track_at(usize::from(t) * 2 + 1).is_some_and(has_sync) {
+            extras.half_tracks.push(t);
         }
     }
-    Ok((d64, errors, extras))
+    (d64, errors, extras)
 }
 
 /// Whether a track has a sync mark: something written on it.

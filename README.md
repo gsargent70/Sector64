@@ -133,6 +133,14 @@ job with those failure modes designed out:
   (`tests/c1541_g64.rs`). `s64ls`/`s64extract`/`s64val` therefore work on a
   `.g64` directly.
 
+- **NIB, NBZ** (`nib::to_d64_with_extras`, and `Disk::load` auto-detects them):
+  the raw bytes nibtools' `nibread` got from each track, a little more than
+  one turn of it, and the same packed with a small LZ77 scheme. Each track is
+  cut to one turn, from a header to the same header come round again, then
+  decoded as a G64's is. Checked against `nibconv` (`tests/nibconv_nib.rs`):
+  the NIB and NBZ it makes of a D64, of one with read errors, and of a real
+  protected Epyx disk all read as the original does.
+
 - **Disk health** (`Disk::health` → `HealthReport`, `s64val --health`, GUI
   Tools > Disk Health): read errors from the error table (`Disk::error_table`)
   with the file each bad block is in, data on tracks 36-40 (36-42 on a G64,
@@ -319,7 +327,7 @@ cargo run -p sector64-gui                 # open the window
 cargo run -p sector64-gui -- disk.d64     # open a file on launch
 ```
 
-Open a `.d64/.d71/.d81/.d80/.d82/.x64/.g64/.d2m` disk, an `.arc/.sda/.lha/.lzh/.sfx/.lbr/
+Open a `.d64/.d71/.d81/.d80/.d82/.x64/.g64/.nib/.nbz/.d2m` disk, an `.arc/.sda/.lha/.lzh/.sfx/.lbr/
 .t64/.lnx/.p00/.wr3` archive, a `.sid` tune or a `.zip` holding any of them, click a file, and **Extract selected** (or
 **Extract all**) to the chosen output directory. The side pane **previews** the
 selected file as a hex dump, PETSCII text, or a BASIC program listed as
@@ -432,7 +440,7 @@ It installs `sector64-gui` (also in your app launcher as **Sector64**) and the
 command-line tools to `~/.local/bin`, a desktop entry and app icon, and the
 manuals to `~/.local/share/doc/sector64`, with a man page for each command-line
 tool (`man s64ls`) and their bash, zsh and fish completions. It also registers the Commodore file
-types (`.d64`, `.d71`, `.d81`, `.d80`, `.d82`, `.g64`, `.x64`, `.d2m`, `.t64`,
+types (`.d64`, `.d71`, `.d81`, `.d80`, `.d82`, `.g64`, `.nib`, `.nbz`, `.x64`, `.d2m`, `.t64`,
 `.tap`, `.crt`, `.p00`, `.sid`) so double-clicking one opens Sector64, except a
 type already set to open in another program. Requires `cargo` (install Rust from
 <https://rustup.rs>).
@@ -519,6 +527,7 @@ against a real disk.
 | `src/bam.rs`       | Block Availability Map: free counts + allocation bitmap |
 | `src/container.rs` | T64 / LNX / LBR / Zip-Code importers |
 | `src/g64.rs`       | G64 GCR bitstream decode → D64 |
+| `src/nib.rs`       | NIB and NBZ (nibtools raw tracks) decode → D64 |
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
 | `src/crt.rs`       | CRT cartridge images: header and chip packets |
 | `src/vlir.rs`      | GEOS VLIR files on a disk, read whole as a CVT |

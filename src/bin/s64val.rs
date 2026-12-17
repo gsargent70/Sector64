@@ -200,9 +200,6 @@ fn run_one(path: &std::ffi::OsStr, o: &Opts) -> u8 {
             return 1;
         }
     };
-    // A G64 loads as its decoded sectors; writing those back would turn the
-    // file into a D64 with the wrong name.
-    let is_g64 = bytes.starts_with(b"GCR-1541");
     let disk = match Disk::load(bytes) {
         Ok(d) => d,
         Err(e) => {
@@ -226,16 +223,18 @@ fn run_one(path: &std::ffi::OsStr, o: &Opts) -> u8 {
         return print_health(&disk, json);
     }
     if repair || relay {
-        let target = match (&out, is_g64 && !dry_run) {
+        // A G64 or NIB loads as its decoded sectors; writing those back
+        // would turn the file into a D64 with the wrong name.
+        let target = match (&out, disk.raw_format().filter(|_| !dry_run)) {
             (Some(o), _) => o.clone(),
-            (None, true) => {
+            (None, Some(format)) => {
                 eprintln!(
-                    "s64val: a G64 can't be written back as it was read; \
+                    "s64val: a {format} can't be written back as it was read; \
                      give a .d64 to write to with -o"
                 );
                 return 2;
             }
-            (None, false) => path.to_os_string(),
+            (None, None) => path.to_os_string(),
         };
         if relay {
             return run_relay(&disk, dry_run, &target);

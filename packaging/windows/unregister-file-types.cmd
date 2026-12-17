@@ -3,7 +3,7 @@ rem Sector64: undo register-file-types.cmd. Removes Sector64 from "Open with"
 rem and from the file types it opens, for this Windows user.
 setlocal EnableExtensions
 set "K=HKCU\Software\Classes"
-set "TYPES=d64 d71 d81 d80 d82 g64 x64 d2m t64 tap crt p00 sid lnx lbr wr3"
+set "TYPES=d64 d71 d81 d80 d82 g64 nib nbz x64 d2m t64 tap crt p00 sid lnx lbr wr3"
 for %%e in (%TYPES%) do call :one %%e
 reg delete "%K%\Applications\Sector64.exe" /f >nul 2>&1
 reg delete "%K%\Sector64.File" /f >nul 2>&1

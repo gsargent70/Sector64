@@ -65,6 +65,8 @@ pub(crate) enum Format {
     /// A G64, track by track as the drive's head sees it (nibtools), for
     /// copy-protected disks.
     G64,
+    /// The bytes nibread got from each track, more than a G64 keeps.
+    Nib,
 }
 
 impl Format {
@@ -83,6 +85,7 @@ impl Format {
             Format::D71 => "d71",
             Format::D81 => "d81",
             Format::G64 => "g64",
+            Format::Nib => "nib",
         }
     }
 
@@ -94,6 +97,7 @@ impl Format {
             Format::D71 => "D71 (1571, both sides)".into(),
             Format::D81 => "D81 (1581)".into(),
             Format::G64 => "G64 (copy-protected; a 1571, or a 1541 with a parallel cable)".into(),
+            Format::Nib => "NIB (as a G64, with all nibread got)".into(),
         }
     }
 
@@ -102,8 +106,8 @@ impl Format {
         match self {
             Format::D64(_) | Format::D71 => D64COPY,
             Format::D81 => IMGCOPY,
-            Format::G64 if write => NIBWRITE,
-            Format::G64 => NIBREAD,
+            Format::G64 | Format::Nib if write => NIBWRITE,
+            Format::G64 | Format::Nib => NIBREAD,
         }
     }
 
@@ -111,7 +115,8 @@ impl Format {
     pub(crate) fn tools(self, write: bool) -> &'static [&'static str] {
         match (self, write) {
             (Format::G64, false) => &[NIBREAD, NIBCONV],
-            (Format::G64, true) => &[NIBWRITE],
+            (Format::Nib, false) => &[NIBREAD],
+            (Format::G64 | Format::Nib, true) => &[NIBWRITE],
             (Format::D81, _) => &[IMGCOPY],
             _ => &[D64COPY],
         }
@@ -119,14 +124,17 @@ impl Format {
 }
 
 /// What can be written from the open disk, or why it can't.
-/// `g64` says the open file is a G64 (written as it is, with nibwrite).
+/// `raw` is `Disk::raw_format`: an open G64 or NIB is written as the file it
+/// is, with nibwrite.
 pub(crate) fn write_format(
     geometry: Option<sector64::geometry::Geometry>,
-    g64: bool,
+    raw: Option<&str>,
 ) -> Result<Format, String> {
     use sector64::geometry::Geometry;
-    if g64 {
-        return Ok(Format::G64);
+    match raw {
+        Some("NIB") => return Ok(Format::Nib),
+        Some(_) => return Ok(Format::G64),
+        None => {}
     }
     match geometry {
         None => Err("open a disk image to write it to a drive".into()),
@@ -221,7 +229,7 @@ pub(crate) fn write_steps(format: Format, image: &str, unit: u8) -> Vec<Step> {
         // directory among them): a whole 1581 disk takes about 25 minutes through
         // imgcopy, and free blocks just keep what the floppy held before.
         Format::D81 => step(IMGCOPY, &["-b", "-d", "1581", image, &u]),
-        Format::G64 => step(NIBWRITE, &[&format!("-D{u}"), image]),
+        Format::G64 | Format::Nib => step(NIBWRITE, &[&format!("-D{u}"), image]),
     })]
 }
 
@@ -245,6 +253,7 @@ pub(crate) fn read_steps(format: Format, image: &str, nib: &str, unit: u8) -> Ve
         // imgcopy reads in warp mode by default, which isn't there for a
         // 1581: it calls a missing function and crashes at once.
         Format::D81 => vec![step(IMGCOPY, &["--no-warp", "-d", "1581", &u, image])],
+        Format::Nib => vec![step(NIBREAD, &[&format!("-D{u}"), image])],
         Format::G64 => vec![
             step(NIBREAD, &[&format!("-D{u}"), nib]),
             step(NIBCONV, &[nib, image]),
@@ -343,14 +352,14 @@ impl FormatKind {
     }
 
     /// The format a floppy needs before `format` can be written to it. None
-    /// for a G64: nibwrite writes whole tracks, formatted or not.
+    /// for a G64 or NIB: nibwrite writes whole tracks, formatted or not.
     pub(crate) fn needed_by(format: Format) -> Option<FormatKind> {
         match format {
             Format::D64(t) if t > 35 => Some(FormatKind::Cbm1541Tracks40),
             Format::D64(_) => Some(FormatKind::Cbm1541),
             Format::D71 => Some(FormatKind::Cbm1571),
             Format::D81 => Some(FormatKind::Cbm1581),
-            Format::G64 => None,
+            Format::G64 | Format::Nib => None,
         }
     }
 }
@@ -599,7 +608,7 @@ pub(crate) fn failure(program: &str, output: &str) -> Option<String> {
 /// unless told otherwise; nibwrite writes the G64's tracks (byte 9 of its
 /// header counts half tracks).
 pub(crate) fn nib_tracks(write: bool, g64: &[u8]) -> f32 {
-    if write {
+    if write && g64.starts_with(b"GCR-1541") {
         match g64.get(9) {
             Some(&h) if h > 0 => h as f32 / 2.0,
             _ => 42.0,
@@ -644,6 +653,14 @@ mod tests {
             ["nibwrite -D8 a.g64"]
         );
         assert_eq!(
+            args(&write_steps(Format::Nib, "a.nib", 8)),
+            ["nibwrite -D8 a.nib"]
+        );
+        assert_eq!(
+            args(&read_steps(Format::Nib, "d.nib", "", 8)),
+            ["nibread -D8 d.nib"]
+        );
+        assert_eq!(
             args(&read_steps(Format::D64(35), "d.d64", "d.nib", 8)),
             ["d64copy --no-warp 8 d.d64"]
         );
@@ -678,41 +695,35 @@ mod tests {
     #[test]
     fn the_open_disk_picks_the_format_or_says_why_not() {
         assert_eq!(
-            write_format(Some(Geometry::Cbm1541 { tracks: 35 }), false),
+            write_format(Some(Geometry::Cbm1541 { tracks: 35 }), None),
             Ok(Format::D64(35))
         );
         assert_eq!(
-            write_format(Some(Geometry::Cbm1541 { tracks: 40 }), false),
+            write_format(Some(Geometry::Cbm1541 { tracks: 40 }), None),
             Ok(Format::D64(40))
         );
         // FMT-26: d64copy's end track goes to 42.
         assert_eq!(
-            write_format(Some(Geometry::Cbm1541 { tracks: 42 }), false),
+            write_format(Some(Geometry::Cbm1541 { tracks: 42 }), None),
             Ok(Format::D64(42))
         );
         assert_eq!(
             args(&write_steps(Format::D64(42), "a.d64", 8))[0],
             "d64copy -e 42 a.d64 8"
         );
+        assert_eq!(write_format(Some(Geometry::Cbm1571), None), Ok(Format::D71));
+        assert_eq!(write_format(Some(Geometry::Cbm1581), None), Ok(Format::D81));
         assert_eq!(
-            write_format(Some(Geometry::Cbm1571), false),
-            Ok(Format::D71)
-        );
-        assert_eq!(
-            write_format(Some(Geometry::Cbm1581), false),
-            Ok(Format::D81)
-        );
-        assert_eq!(
-            write_format(Some(Geometry::Cbm1541 { tracks: 35 }), true),
+            write_format(Some(Geometry::Cbm1541 { tracks: 35 }), Some("G64")),
             Ok(Format::G64)
         );
         assert!(
-            write_format(Some(Geometry::CmdNative { blocks: 3200 }), false)
+            write_format(Some(Geometry::CmdNative { blocks: 3200 }), None)
                 .unwrap_err()
                 .contains("CMD")
         );
-        assert!(write_format(Some(Geometry::Cbm8050), false).is_err());
-        assert!(write_format(None, false)
+        assert!(write_format(Some(Geometry::Cbm8050), None).is_err());
+        assert!(write_format(None, None)
             .unwrap_err()
             .contains("open a disk"));
     }
@@ -984,7 +995,8 @@ mod tests {
         assert_eq!(nib_tracks(true, &g64), 42.0);
         g64[9] = 70;
         assert_eq!(nib_tracks(true, &g64), 35.0);
-        assert_eq!(nib_tracks(true, b""), 42.0);
+        assert_eq!(nib_tracks(true, b"GCR-1541"), 42.0);
+        assert_eq!(nib_tracks(true, b"MNIB-1541-RAW"), 41.0);
         assert_eq!(nib_tracks(false, &g64), 41.0);
     }
 

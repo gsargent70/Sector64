@@ -76,6 +76,7 @@ left it.
 
 Disk images (read):
     .d64  .d71  .d81  .d80  .d82  .x64  .g64  .d2m
+    .nib  .nbz   (what nibtools reads from a 1541 disk)
     Zip-Code sets  (1!NAME … 4!NAME — open any one of the four
                     parts; all four must be in the same folder)
 
@@ -220,9 +221,9 @@ Five ways:
 
 OPENING FILES BY DOUBLE-CLICKING
 
-  Sector64 opens .d64, .d71, .d81, .d80, .d82, .g64, .x64, .d2m,
-  .t64, .tap, .crt (cartridges, not certificates), .p00 and .sid
-  files from the file manager:
+  Sector64 opens .d64, .d71, .d81, .d80, .d82, .g64, .nib, .nbz,
+  .x64, .d2m, .t64, .tap, .crt (cartridges, not certificates),
+  .p00 and .sid files from the file manager:
     - Linux: packaging/install.sh sets this up. For the download,
       INSTALL.txt has the commands. A type you already open with
       another program (VICE, say) keeps it; pick Sector64 for it
@@ -891,7 +892,8 @@ DISK HEALTH
 
 Tools > Disk Health… looks at what a validate doesn't, the
 things you want to know about an old disk dump. It works on any
-disk you can open, G64 and D2M included:
+disk you can open, G64, NIB and D2M included (what it says of a
+G64 goes for a NIB too):
 
     Read errors      blocks the drive couldn't read, from the
                      error table some D64s carry after the
@@ -1378,8 +1380,8 @@ WRITE TO DRIVE
     D71     with d64copy, both sides, on a 1571
     D81     with imgcopy, on a 1581: only the blocks the disk
             uses (see below)
-    G64     with nibwrite, track by track, for copy-protected
-            disks (a 1571, or a 1541 with a parallel cable; see
+    G64,    with nibwrite, track by track, for copy-protected
+    NIB     disks (a 1571, or a 1541 with a parallel cable; see
             below)
 
   CMD native disks and 8050/8250 disks can't be written.

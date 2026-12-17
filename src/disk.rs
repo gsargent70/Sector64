@@ -24,9 +24,11 @@ pub struct Disk {
     /// Where the disk starts in `data`: 64 past an X64 file's header, else 0.
     /// The header is kept, so the image saves back as the X64 it came from.
     base: usize,
-    /// For a disk read from a G64: what the G64 held that the disk can't
-    /// (sectors held twice, tracks past 35, half tracks).
+    /// For a disk read from a G64 or NIB: what that held that the disk
+    /// can't (sectors held twice, tracks past 35, half tracks).
     g64: Option<crate::g64::G64Extras>,
+    /// For the same disk, which of the two it was: "G64" or "NIB".
+    raw_format: Option<&'static str>,
     /// The CMD subdirectory file operations act in, as CMD DOS's `CD`
     /// sets it: its header block. `None` for the top directory. See
     /// [`Disk::enter_subdirectory`].
@@ -94,12 +96,22 @@ impl Disk {
         } else {
             0
         };
-        // A G64 is a GCR bitstream image; decode it to a sector-level D64 first,
-        // then read it with the ordinary machinery.
+        // A G64 or NIB is a GCR bitstream image; decode it to a sector-level D64
+        // first, then read it with the ordinary machinery.
         // Where a sector didn't decode, the D64's error table says why.
         let mut g64 = None;
-        if data.starts_with(b"GCR-1541") {
-            let (d64, errors, extras) = crate::g64::to_d64_with_extras(&data)?;
+        let raw_format = if data.starts_with(b"GCR-1541") {
+            Some("G64")
+        } else if crate::nib::is_nib(&data) {
+            Some("NIB")
+        } else {
+            None
+        };
+        if let Some(format) = raw_format {
+            let (d64, errors, extras) = match format {
+                "NIB" => crate::nib::to_d64_with_extras(&data)?,
+                _ => crate::g64::to_d64_with_extras(&data)?,
+            };
             g64 = Some(extras);
             data = d64;
             if errors.iter().any(|&e| e != 1) {
@@ -144,6 +156,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base,
             g64,
+            raw_format,
             cwd: None,
         };
         // For 1541 40- and 42-track images, guess the extended-BAM format
@@ -169,6 +182,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            raw_format: None,
             cwd: None,
         };
 
@@ -255,6 +269,12 @@ impl Disk {
         self.g64.as_ref()
     }
 
+    /// For a disk read from an image of the raw tracks, which kind: "G64" or
+    /// "NIB" (an NBZ is a packed NIB).
+    pub fn raw_format(&self) -> Option<&'static str> {
+        self.raw_format
+    }
+
     /// The error table the image carries after the disk, if it has one: a
     /// byte per block in the image's block order (track by track), `$01`
     /// (or `$00`) where the drive read the block, else the code for the
@@ -336,6 +356,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            raw_format: None,
             cwd: None,
         };
         let id_bytes = petscii::encode_field(id, 2);
@@ -414,6 +435,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            raw_format: None,
             cwd: None,
         };
         {
@@ -476,6 +498,7 @@ impl Disk {
             dos: DosFormat::Cbm,
             base: 0,
             g64: None,
+            raw_format: None,
             cwd: None,
         };
 

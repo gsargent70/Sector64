@@ -387,8 +387,11 @@ fn write_to_drive_names_the_tool_a_g64_needs_and_refuses_cmd_disks() {
         Ok((drive::Format::D64(35), "Protected.d64".to_string())),
         "an editable disk is written as a D64"
     );
-    let disk = app.pane.disk.take().unwrap().disk;
-    app.pane.ro_disk = Some(disk);
+    // An empty G64: a header and no tracks.
+    let mut g64 = b"GCR-1541\x00\x54\x40\x1f".to_vec();
+    g64.resize(12 + 84 * 8, 0);
+    app.pane.disk = None;
+    app.pane.ro_disk = Some(Disk::load(g64).unwrap());
     app.pane.read_only_disk = true;
     assert_eq!(
         app.drive_write_plan(),
@@ -398,6 +401,43 @@ fn write_to_drive_names_the_tool_a_g64_needs_and_refuses_cmd_disks() {
     app.pane.read_only_disk = false;
     app.pane.opened_path = None;
     assert!(app.drive_write_plan().unwrap_err().contains("open a disk"));
+}
+
+/// An open NIB or NBZ is written with nibwrite as what nibread got, not as
+/// the D64 made from it.
+#[cfg(unix)]
+#[test]
+fn an_open_nbz_is_written_as_its_nib() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-nib",
+        &[("nibwrite", "cp \"$2\" \"$(dirname \"$0\")/written.nib\"")],
+    );
+    let mut nib = b"MNIB-1541-RAW\x03\x00\x00\x02\x03".to_vec();
+    nib.resize(0x100, 0);
+    nib.resize(0x2100, 0x55);
+    // Packed, with $00 as the marker.
+    let mut nbz = vec![0u8];
+    for &b in &nib {
+        nbz.push(b);
+        if b == 0 {
+            nbz.push(0);
+        }
+    }
+    let path = temp.parent().unwrap().join("Game.nbz");
+    std::fs::write(&path, &nbz).unwrap();
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.start_open(path, None);
+    finish_loading(&mut app);
+    assert_eq!(
+        app.drive_write_plan(),
+        Ok((drive::Format::Nib, "Game.nib".to_string()))
+    );
+    app.drive_write(None);
+    finish_drive_job(&mut app);
+    assert_eq!(app.status, "Writing Game.nib to drive 8: done");
+    assert!(std::fs::read(tools.join("written.nib")).unwrap() == nib);
 }
 
 #[test]

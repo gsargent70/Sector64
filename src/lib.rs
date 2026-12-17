@@ -38,6 +38,7 @@ pub mod dirlisting;
 pub mod disasm;
 pub mod error;
 pub mod g64;
+pub mod nib;
 pub mod geometry;
 pub mod gfx;
 pub mod health;

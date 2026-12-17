@@ -2,7 +2,7 @@
 rem Sector64: open Commodore disk images and archives from Explorer.
 rem
 rem Adds Sector64 to "Open with" for .d64, .d71, .d81, .d80, .d82, .g64,
-rem .x64, .d2m, .t64, .tap, .crt, .p00, .sid, .lnx, .lbr and .wr3, and makes
+rem .nib, .nbz, .x64, .d2m, .t64, .tap, .crt, .p00, .sid, .lnx, .lbr and .wr3, and makes
 rem it the app that opens each one nothing else opens yet. A type you
 rem already open with something else (VICE, say) keeps that app: pick
 rem Sector64 for it with "Open with" > "Choose another app".
@@ -13,7 +13,7 @@ setlocal EnableExtensions
 set "EXE=%~dp0Sector64.exe"
 if not exist "%EXE%" goto noexe
 set "K=HKCU\Software\Classes"
-set "TYPES=d64 d71 d81 d80 d82 g64 x64 d2m t64 tap crt p00 sid lnx lbr wr3"
+set "TYPES=d64 d71 d81 d80 d82 g64 nib nbz x64 d2m t64 tap crt p00 sid lnx lbr wr3"
 
 reg add "%K%\Sector64.File" /ve /d "Commodore disk image or archive" /f >nul || goto failed
 reg add "%K%\Sector64.File\DefaultIcon" /ve /d "\"%EXE%\",0" /f >nul || goto failed

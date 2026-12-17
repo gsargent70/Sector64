@@ -203,6 +203,14 @@ fn no_panics_on_arbitrary_input() {
             g64.extend_from_slice(&buf);
             let _ = Disk::load(g64.clone());
             let _ = sector64::g64_to_d64(&g64);
+            // The same for a NIB, plain and packed.
+            let mut nib = b"MNIB-1541-RAW\x03\x00\x01\x02\x03\x03\x03".to_vec();
+            nib.resize(0x100, 0);
+            nib.extend(buf.iter().cycle().take(if buf.is_empty() { 0 } else { 0x4000 }));
+            let _ = Disk::load(nib);
+            let mut nbz = b"\x60MNIB-1541-RAW".to_vec();
+            nbz.extend_from_slice(&buf);
+            let _ = Disk::load(nbz);
             if let Ok(entries) = parse_arc(&buf) {
                 for e in entries {
                     let _ = e.decode();
