@@ -1,6 +1,7 @@
 //! Real drives (TOOL-03), with fake OpenCBM and nibtools programs.
 
 use super::*;
+use crate::drive_ui::Pending;
 
 /// TOOL-03: a folder of fake OpenCBM tools (shell scripts), for the Real
 /// Drive jobs. Each logs its arguments to `<tool>.args` beside it. A tool
@@ -51,6 +52,10 @@ case "$1 $3" in
   *" $(cat "$here/track") "*) printf '\001' > "$5" ;;
   *) printf '\003' > "$5" ;;
   esac ;;
+"command "*)
+  echo "$4" >> "$here/sent"
+  case "$4" in N0:*) echo '1 18 35' > "$here/tracks" ;; esac ;;
+"status "*) cat "$here/status" 2>/dev/null || echo '00, ok,00,00' ;;
 esac"#;
 
 /// Poll the drive job until it ends (at most 20 s).
@@ -65,7 +70,7 @@ fn finish_drive_job_within(app: &mut App, seconds: u64) {
     while app.drive.busy() {
         assert!(std::time::Instant::now() < until, "the job never ended");
         std::thread::sleep(std::time::Duration::from_millis(20));
-        app.drive_poll();
+        app.drive_poll(None);
     }
 }
 
@@ -550,6 +555,198 @@ fn lines_from_stdout_and_stderr_stay_whole() {
     assert!(log.contains("99, driver error,00,00\n"), "{log}");
     assert!(log.contains("cbmctrl: status: busy\n"), "{log}");
     assert!(log.contains("no newline"), "the last piece is kept: {log}");
+}
+
+/// Frames until the job ends, as the window runs them.
+#[cfg(unix)]
+fn finish_drive_job_in_frames(app: &mut App, ctx: &egui::Context, seconds: u64) {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
+    while app.drive.busy() {
+        assert!(std::time::Instant::now() < until, "the job never ended");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let _ = frames(app, ctx);
+    }
+}
+
+/// TOOL-10: writing to a floppy that isn't formatted offers to format it,
+/// and writes the image once it is.
+#[cfg(unix)]
+#[test]
+fn writing_to_a_blank_floppy_offers_to_format_it_first() {
+    let body = format!("cp \"$1\" \"$(dirname \"$0\")/written.d64\"\n{FAKE_D64COPY_OUTPUT}");
+    let (tools, temp) = fake_drive_tools(
+        "drive-blank",
+        &[("cbmctrl", FAKE_JOB_QUEUE), ("d64copy", &body)],
+    );
+    std::fs::write(tools.join("tracks"), "").unwrap();
+    let mut app = app_with_disk();
+    app.add("GAME".into(), b"\x01\x08\x0b\x08");
+    let image = app.pane.map_disk().unwrap().image_bytes().to_vec();
+    let id = app.pane.map_disk().unwrap().header().unwrap().id;
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp.clone();
+    let ctx = egui::Context::default();
+
+    // The window was closed while it ran: the offer opens it again.
+    app.drive_write(None);
+    finish_drive_job_in_frames(&mut app, &ctx, 20);
+    assert!(app.drive.show);
+    assert_eq!(
+        app.status,
+        "Writing disk.d64 to drive 8: the floppy in the drive isn't formatted for disk.d64"
+    );
+    assert!(!tools.join("written.d64").exists());
+    let Some(Pending::Format(form)) = &app.drive.pending else {
+        panic!("{:?}", app.drive.pending);
+    };
+    assert_eq!(form.kind, drive::FormatKind::Cbm1541);
+    assert_eq!(form.id, id);
+
+    // Opening something else meanwhile doesn't change what's written.
+    let other = app_with_disk();
+    app.pane = other.pane;
+    click_text(&ctx, &mut app, "Format and Write");
+    assert!(app.drive.busy(), "{}", app.status);
+    // The format, then the write it starts.
+    finish_drive_job_in_frames(&mut app, &ctx, 20);
+    assert_eq!(app.status, "Writing disk.d64 to drive 8: done");
+    assert_eq!(std::fs::read(tools.join("written.d64")).unwrap(), image);
+    let sent = std::fs::read_to_string(tools.join("sent")).unwrap();
+    assert_eq!(
+        sent,
+        format!("I0\nUJ\nN0:SECTOR64,{}\nI0\nI0\n", id.to_uppercase())
+    );
+    assert_eq!(app.drive.pending, None);
+    assert_eq!(std::fs::read_dir(&temp).unwrap().count(), 0);
+}
+
+/// A 40-track image needs a floppy with 40 tracks, not just a formatted one.
+#[cfg(unix)]
+#[test]
+fn a_40_track_image_needs_a_40_track_floppy() {
+    let (tools, temp) = fake_drive_tools("drive-forty", &[("cbmctrl", FAKE_JOB_QUEUE)]);
+    std::fs::write(tools.join("tracks"), "1 18 35").unwrap();
+    let mut app = app_with_disk();
+    app.pane.disk.as_mut().unwrap().disk =
+        Disk::format_40("FORTY", "40", sector64::DosFormat::Speed);
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive_write(None);
+    finish_drive_job(&mut app);
+    let Some(Pending::Format(form)) = &app.drive.pending else {
+        panic!("{:?} {}", app.drive.pending, app.status);
+    };
+    assert_eq!(form.kind, drive::FormatKind::Cbm1541Tracks40);
+    assert!(!tools.join("d64copy.args").exists());
+}
+
+/// A drive with no job queue to ask (a 1581) says it with a read error.
+#[cfg(unix)]
+#[test]
+fn a_blank_1581_disk_is_found_by_the_drives_error() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-blank-81",
+        &[
+            ("cbmctrl", FAKE_JOB_QUEUE),
+            ("imgcopy", "echo '40 blocks copied.'"),
+        ],
+    );
+    let mut app = app_with_disk();
+    app.pane.disk.as_mut().unwrap().disk = Disk::format_d81("BIG", "81");
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    std::fs::write(tools.join("status"), "74,drive not ready,00,00\n").unwrap();
+    app.drive_write(None);
+    finish_drive_job(&mut app);
+    assert!(
+        matches!(&app.drive.pending, Some(Pending::Format(f)) if f.kind == drive::FormatKind::Cbm1581)
+    );
+    assert!(!tools.join("imgcopy.args").exists());
+    // Write-protected is another matter: imgcopy says what's wrong.
+    app.drive.pending = None;
+    std::fs::write(tools.join("status"), "26,write protect on,18,00\n").unwrap();
+    app.drive_write(None);
+    finish_drive_job(&mut app);
+    assert_eq!(app.drive.pending, None);
+    assert!(tools.join("imgcopy.args").exists());
+}
+
+/// Format Disk asks for a name, and a failed format says why.
+#[cfg(unix)]
+#[test]
+fn format_disk_asks_first_and_reports_the_drives_error() {
+    let (tools, temp) = fake_drive_tools("drive-format", &[("cbmctrl", FAKE_JOB_QUEUE)]);
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive.show = true;
+    let ctx = egui::Context::default();
+    click_text(&ctx, &mut app, "Format Disk in 8…");
+    // Without a name, Format does nothing.
+    click_text(&ctx, &mut app, "Format");
+    assert!(!app.drive.busy());
+    let Some(Pending::Format(form)) = &mut app.drive.pending else {
+        panic!("{:?}", app.drive.pending);
+    };
+    form.name = "games 1".into();
+    std::fs::write(tools.join("status"), "26,write protect on,00,00\n").unwrap();
+    click_text(&ctx, &mut app, "Format");
+    assert!(app.drive.busy());
+    finish_drive_job_in_frames(&mut app, &ctx, 20);
+    assert_eq!(
+        app.status,
+        "Formatting the floppy in drive 8 (about half a minute): failed: \
+         the drive says 26,write protect on,00,00"
+    );
+    assert_eq!(
+        std::fs::read_to_string(tools.join("sent")).unwrap(),
+        "UJ\nN0:GAMES 1,64\n"
+    );
+    // Cancel closes the questions.
+    click_text(&ctx, &mut app, "Format Disk in 8…");
+    click_text(&ctx, &mut app, "Cancel");
+    assert_eq!(app.drive.pending, None);
+    assert!(!app.drive.busy());
+}
+
+/// The real 1541 as drive 8, WIPING the floppy in it: run by hand, with a
+/// scratch floppy. Writes a disk with a file, formatting the floppy first if
+/// it has to, then reads it back. `$S64_TRACKS` is 35 (unless set) or 40.
+#[cfg(unix)]
+#[test]
+#[ignore = "wipes the floppy in a real 1541"]
+fn on_a_real_1541_formats_writes_and_reads_back() {
+    assert_eq!(
+        std::env::var("S64_WIPE_FLOPPY").as_deref(),
+        Ok("yes"),
+        "set S64_WIPE_FLOPPY=yes to let this wipe the floppy in drive 8"
+    );
+    let forty = std::env::var("S64_TRACKS").is_ok_and(|t| t == "40");
+    let d = scratch("drive-hardware-write");
+    let mut app = app_with_disk();
+    if forty {
+        app.pane.disk.as_mut().unwrap().disk =
+            Disk::format_40("FORTY", "40", sector64::DosFormat::Speed);
+    }
+    app.add("HELLO".into(), &[0x5A; 5000]);
+    let image = app.pane.map_disk().unwrap().image_bytes().to_vec();
+    app.drive.temp_root = d.clone();
+    let ctx = egui::Context::default();
+    app.drive_write(None);
+    finish_drive_job_in_frames(&mut app, &ctx, 600);
+    println!("{}", app.status);
+    if let Some(Pending::Format(form)) = app.drive.pending.take() {
+        println!("formatting as {:?}", form.kind);
+        app.drive_format(form, None);
+        finish_drive_job_in_frames(&mut app, &ctx, 600);
+    }
+    println!("{}", app.drive.console.lock().unwrap().console.text());
+    assert_eq!(app.status, "Writing disk.d64 to drive 8: done");
+    let to = d.join("back.d64");
+    app.drive.read_format = drive::Format::D64(40);
+    app.drive_read(to.clone(), None);
+    finish_drive_job_within(&mut app, 600);
+    assert!(std::fs::read(&to).unwrap() == image, "{}", app.status);
 }
 
 /// The real 1541 as drive 8, only reading: run by hand with a formatted

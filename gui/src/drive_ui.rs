@@ -1,7 +1,7 @@
 //! Real drives (TOOL-03): the Real Drive window and the jobs it runs in the
 //! background. The command lines and output reading are in `drive.rs`.
 
-use crate::drive::{self, Console, Format, Step};
+use crate::drive::{self, Console, Format, FormatKind, Step};
 use crate::*;
 use std::io::Read as _;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,6 +23,8 @@ pub(crate) struct Ended {
     pub(crate) drive: Option<String>,
     /// The disk image read in, to open.
     pub(crate) open: Option<PathBuf>,
+    /// What to write now.
+    pub(crate) write: Option<Staged>,
 }
 
 /// What to do once a job has worked.
@@ -34,6 +36,8 @@ pub(crate) enum After {
         read: PathBuf,
         to: PathBuf,
     },
+    /// The floppy is formatted: write this to it.
+    Write(Staged),
 }
 
 /// A job to start: what it's called, the programs it runs and where.
@@ -47,8 +51,52 @@ pub(crate) struct Plan {
     /// How many tracks a nibtools step goes through, for its progress.
     pub(crate) tracks: f32,
     pub(crate) after: After,
-    /// Look for the disk's tracks first (reading a D64).
-    pub(crate) check: Option<TrackCheck>,
+    /// What to find out about the floppy first.
+    pub(crate) check: Option<Check>,
+}
+
+/// What a job finds out about the floppy before it starts.
+pub(crate) enum Check {
+    /// Which tracks a D64 read will find.
+    Read(TrackCheck),
+    /// Whether the floppy is formatted for the image to be written
+    /// (TOOL-10). The image comes back with `Failed::NotFormatted`.
+    Write { unit: u8, image: Staged },
+}
+
+/// An image ready to write to the drive.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Staged {
+    pub(crate) format: Format,
+    pub(crate) name: String,
+    pub(crate) bytes: Arc<Vec<u8>>,
+}
+
+/// Why a job didn't work.
+#[derive(Debug)]
+pub(crate) enum Failed {
+    Why(String),
+    /// The floppy has to be formatted before this can be written to it.
+    NotFormatted(Staged),
+}
+
+impl From<String> for Failed {
+    fn from(why: String) -> Self {
+        Failed::Why(why)
+    }
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Failed::Why(why) => f.write_str(why),
+            Failed::NotFormatted(image) => write!(
+                f,
+                "the floppy in the drive isn't formatted for {}",
+                image.name
+            ),
+        }
+    }
 }
 
 /// Before a D64 is read: find which tracks the disk has, so none that
@@ -70,7 +118,7 @@ pub(crate) struct Job {
     shared: Arc<Mutex<Shared>>,
     cancel: Arc<AtomicBool>,
     /// How it ended: Ok with the drive's last status, if it gave one.
-    done: Receiver<Result<Option<String>, String>>,
+    done: Receiver<Result<Option<String>, Failed>>,
     after: After,
     /// Its temporary folder, removed when it ends.
     temp: Option<PathBuf>,
@@ -83,6 +131,48 @@ pub(crate) enum Pending {
     Write(Format),
     /// Send this DOS command.
     Command(String),
+    /// Format the floppy.
+    Format(FormatForm),
+}
+
+/// The questions Format… asks.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct FormatForm {
+    pub(crate) kind: FormatKind,
+    pub(crate) name: String,
+    pub(crate) id: String,
+    /// The image that couldn't be written, as the floppy isn't formatted:
+    /// it's written once it is.
+    pub(crate) then: Option<Staged>,
+}
+
+impl FormatForm {
+    fn new(kind: FormatKind) -> Self {
+        FormatForm {
+            kind,
+            name: String::new(),
+            id: "64".into(),
+            then: None,
+        }
+    }
+
+    /// For a floppy that `image` is to be written to. The name only lasts
+    /// until the image's own replaces it; the ID, which stays in every
+    /// sector's header, is the image's if the drive can take it.
+    fn before(image: Staged) -> Self {
+        let id = Disk::load(image.bytes.to_vec())
+            .and_then(|d| d.header())
+            .map(|h| h.id)
+            .ok()
+            .filter(|id| drive::format_label("X", id).is_ok())
+            .unwrap_or_else(|| "64".into());
+        FormatForm {
+            name: "SECTOR64".into(),
+            id,
+            then: Some(image.clone()),
+            ..FormatForm::new(FormatKind::needed_by(image.format).unwrap_or(FormatKind::Cbm1541))
+        }
+    }
 }
 
 /// Everything the Real Drive window keeps.
@@ -141,6 +231,7 @@ impl DriveState {
     pub(crate) fn missing(&self, tools: &[&str]) -> Vec<&'static str> {
         [
             drive::CBMCTRL,
+            drive::CBMFORMAT,
             drive::D64COPY,
             drive::IMGCOPY,
             drive::NIBREAD,
@@ -190,17 +281,18 @@ impl DriveState {
         let (sh, c) = (shared.clone(), cancel.clone());
         std::thread::spawn(move || {
             // Ok with the drive's last status, when a step printed one.
-            let mut result = Ok(None);
+            let mut result: Result<Option<String>, Failed> = Ok(None);
             let mut steps = steps;
-            if let (Some(check), Some(exe)) = (&check, &cbmctrl) {
-                match check_tracks(check, exe, &cwd, &sh, &c) {
-                    Ok(t) => {
+            if let (Some(check), Some(exe)) = (check, &cbmctrl) {
+                let checked = match check {
+                    Check::Read(check) => check_tracks(&check, exe, &cwd, &sh, &c).map(|t| {
                         steps = drive::read_steps(Format::D64(t), &check.image, "", check.unit)
-                    }
-                    Err(e) => {
-                        result = Err(e);
-                        steps.clear();
-                    }
+                    }),
+                    Check::Write { unit, image } => check_format(unit, image, exe, &cwd, &sh, &c),
+                };
+                if let Err(e) = checked {
+                    result = Err(e);
+                    steps.clear();
                 }
             }
             for (step, exe) in steps.iter().zip(&programs) {
@@ -208,7 +300,7 @@ impl DriveState {
                     Ok(None) => {}
                     Ok(Some(status)) => result = Ok(Some(status)),
                     Err(e) => {
-                        result = Err(e);
+                        result = Err(e.into());
                         break;
                     }
                 }
@@ -232,27 +324,33 @@ impl DriveState {
     /// Whether the running job has ended: its title and how it went (the
     /// drive's last status, if it gave one, and a disk read in to open).
     /// Cleans up after it.
-    pub(crate) fn poll(&mut self) -> Option<(String, Result<Ended, String>)> {
+    pub(crate) fn poll(&mut self) -> Option<(String, Result<Ended, Failed>)> {
         let job = self.job.as_ref()?;
         let result = match job.done.try_recv() {
             Ok(r) => r,
             Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("the job stopped unexpectedly".into()),
+            Err(TryRecvError::Disconnected) => {
+                Err(Failed::Why("the job stopped unexpectedly".into()))
+            }
         };
         let job = self.job.take()?;
         let result = result.and_then(|drive| {
             let open = match &job.after {
-                After::Nothing => None,
+                After::Nothing | After::Write(_) => None,
                 After::Open { read, to } => match std::fs::metadata(read) {
                     Ok(m) if m.len() > 0 => Some(
                         std::fs::copy(read, to)
                             .map(|_| to.clone())
                             .map_err(|e| format!("can't save {}: {e}", to.display()))?,
                     ),
-                    _ => return Err("no disk image was made".into()),
+                    _ => return Err(Failed::Why("no disk image was made".into())),
                 },
             };
-            Ok(Ended { drive, open })
+            let write = match &job.after {
+                After::Write(image) => Some(image.clone()),
+                _ => None,
+            };
+            Ok(Ended { drive, open, write })
         });
         if let Some(t) = &job.temp {
             let _ = std::fs::remove_dir_all(t);
@@ -275,7 +373,7 @@ fn check_tracks(
     cwd: &Path,
     shared: &Arc<Mutex<Shared>>,
     cancel: &AtomicBool,
-) -> Result<u8, String> {
+) -> Result<u8, Failed> {
     let note = |text: &str| shared.lock().unwrap().console.note(text);
     note("Looking for the disk's tracks…");
     let found = find_tracks(
@@ -286,7 +384,7 @@ fn check_tracks(
         cancel,
     );
     if cancel.load(Ordering::SeqCst) {
-        return Err("cancelled".into());
+        return Err(Failed::Why("cancelled".into()));
     }
     let end = drive::tracks_to_read(check.tracks, &found)?;
     if end < check.tracks {
@@ -296,6 +394,48 @@ fn check_tracks(
         ));
     }
     Ok(end)
+}
+
+/// Before `image` is written: whether the floppy is formatted for it. A
+/// drive that doesn't answer is left for the writing tool to report.
+fn check_format(
+    unit: u8,
+    image: Staged,
+    cbmctrl: &Path,
+    cwd: &Path,
+    shared: &Arc<Mutex<Shared>>,
+    cancel: &AtomicBool,
+) -> Result<(), Failed> {
+    shared
+        .lock()
+        .unwrap()
+        .console
+        .note("Checking that the floppy is formatted…");
+    let formatted = match image.format {
+        Format::D64(tracks) => {
+            // cbmformat makes 40 tracks at most.
+            let tracks = drive::tracks_to_check(tracks.min(40));
+            !find_tracks(&tracks, unit, cbmctrl, cwd, cancel)
+                .iter()
+                .any(|(_, there)| *there == Some(false))
+        }
+        Format::D71 | Format::D81 => {
+            let u = unit.to_string();
+            let ask = |args: &[&str]| run_quietly(cbmctrl, args, cwd, cancel);
+            ask(&["command", "--", &u, "I0"])
+                .and_then(|_| ask(&["status", &u]))
+                .and_then(|answer| drive::drive_status(&answer))
+                .is_none_or(|(code, _)| !drive::unformatted(code))
+        }
+        Format::G64 => true,
+    };
+    if cancel.load(Ordering::SeqCst) {
+        Err(Failed::Why("cancelled".into()))
+    } else if formatted {
+        Ok(())
+    } else {
+        Err(Failed::NotFormatted(image))
+    }
 }
 
 /// Ask a 1541 (or a 1571 working as one) whether each track is there, by
@@ -312,7 +452,7 @@ fn find_tracks(
     cancel: &AtomicBool,
 ) -> Vec<(u8, Option<bool>)> {
     let u = unit.to_string();
-    let run = |args: &[&str]| run_quietly(cbmctrl, args, cwd, cancel);
+    let run = |args: &[&str]| run_quietly(cbmctrl, args, cwd, cancel).is_some();
     let send = |address: &str, bytes: &[u8]| {
         std::fs::write(cwd.join("job.bin"), bytes).is_ok()
             && run(&["upload", &u, address, "job.bin"])
@@ -353,26 +493,32 @@ fn find_tracks(
     found
 }
 
-/// Run a quick command without showing it; whether it worked. It's stopped
-/// when the job is cancelled, or after 20 seconds.
-fn run_quietly(exe: &Path, args: &[&str], cwd: &Path, cancel: &AtomicBool) -> bool {
+/// Run a quick command without showing it: what it printed, or None if it
+/// didn't work. It's stopped when the job is cancelled, or after 20 seconds.
+fn run_quietly(exe: &Path, args: &[&str], cwd: &Path, cancel: &AtomicBool) -> Option<String> {
     let Ok(mut child) = std::process::Command::new(exe)
         .args(args)
         .current_dir(cwd)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
     else {
-        return false;
+        return None;
     };
     let started = std::time::Instant::now();
     let mut interrupted: Option<std::time::Instant> = None;
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return status.success() && interrupted.is_none(),
+            Ok(Some(status)) => {
+                // A line or two at most, so it can't have filled the pipe.
+                let mut out = Vec::new();
+                child.stdout.take()?.read_to_end(&mut out).ok()?;
+                let worked = status.success() && interrupted.is_none();
+                return worked.then(|| String::from_utf8_lossy(&out).into_owned());
+            }
             Ok(None) => {}
-            Err(_) => return false,
+            Err(_) => return None,
         }
         let stop =
             cancel.load(Ordering::SeqCst) || started.elapsed() > std::time::Duration::from_secs(20);
@@ -544,6 +690,7 @@ fn run_step(
     if let Some(why) = drive::failure(step.program, &all) {
         return Err(why);
     }
+    std::thread::sleep(step.settle);
     let status = drive::drive_status(&all);
     match status {
         Some((code, line)) if step.drive_error_fails && drive::is_drive_error(code) => {
@@ -551,6 +698,80 @@ fn run_step(
         }
         _ => Ok(status.map(|(_, line)| line)),
     }
+}
+
+/// Format…'s questions and its warning. Some(true) when the user says to
+/// format, Some(false) when they cancel.
+fn format_form_ui(
+    ui: &mut egui::Ui,
+    form: &mut FormatForm,
+    unit: u8,
+    missing: &[&str],
+) -> Option<bool> {
+    let mut answer = None;
+    ui.add_space(6.0);
+    if let Some(image) = &form.then {
+        ui.label(format!(
+            "The floppy in drive {unit} isn't formatted for {}. Format it, then write?",
+            image.name
+        ));
+    }
+    ui.horizontal(|ui| {
+        ui.label("Format as:");
+        // What's to be written decides the format.
+        ui.add_enabled_ui(form.then.is_none(), |ui| {
+            egui::ComboBox::from_id_salt("drive_format_kind")
+                .width(150.0)
+                .selected_text(form.kind.label())
+                .show_ui(ui, |ui| {
+                    for k in FormatKind::ALL {
+                        ui.selectable_value(&mut form.kind, k, k.label());
+                    }
+                });
+        });
+        ui.label("Name:");
+        ui.add(
+            egui::TextEdit::singleline(&mut form.name)
+                .char_limit(drive::NAME_MAX)
+                .desired_width(150.0),
+        );
+        ui.label("ID:");
+        ui.add(
+            egui::TextEdit::singleline(&mut form.id)
+                .char_limit(2)
+                .desired_width(28.0),
+        );
+    });
+    ui.colored_label(
+        c64::WARN,
+        format!(
+            "This wipes the whole floppy in drive {unit}: everything on it will be lost. \
+             It takes about {}.",
+            form.kind.time()
+        ),
+    );
+    let label = drive::format_label(&form.name, &form.id);
+    ui.horizontal(|ui| {
+        let yes = if form.then.is_some() {
+            "Format and Write"
+        } else {
+            "Format"
+        };
+        if ui
+            .add_enabled(label.is_ok() && missing.is_empty(), egui::Button::new(yes))
+            .clicked()
+        {
+            answer = Some(true);
+        }
+        if ui.button("Cancel").clicked() {
+            answer = Some(false);
+        }
+        missing_label(ui, missing);
+        if let Err(why) = &label {
+            ui.label(egui::RichText::new(why.as_str()).color(c64::TEXT_DIM));
+        }
+    });
+    answer
 }
 
 /// Names the tools a button needs that aren't installed.
@@ -689,9 +910,28 @@ impl App {
                 None => return,
             }
         };
+        self.drive_write_image(
+            Staged {
+                format,
+                name,
+                bytes: Arc::new(bytes),
+            },
+            ctx,
+        );
+    }
+
+    /// Write an image over the disk in the drive, if the floppy is
+    /// formatted for it; `drive_poll` offers to format it when it isn't.
+    fn drive_write_image(&mut self, image: Staged, ctx: Option<egui::Context>) {
+        let Staged {
+            format,
+            name,
+            bytes,
+        } = image.clone();
         let temp = self.drive_temp();
         let file = temp.join(&name);
-        if let Err(e) = std::fs::create_dir_all(&temp).and_then(|_| std::fs::write(&file, &bytes)) {
+        if let Err(e) = std::fs::create_dir_all(&temp).and_then(|_| std::fs::write(&file, &*bytes))
+        {
             self.status = format!("Write to Drive failed: can't write {}: {e}", file.display());
             return;
         }
@@ -706,11 +946,39 @@ impl App {
             temp: Some(temp.clone()),
             tracks,
             after: After::Nothing,
-            check: None,
+            check: Some(Check::Write { unit, image }),
         };
         if let Err(e) = self.drive.start(plan, ctx) {
             let _ = std::fs::remove_dir_all(&temp);
             self.status = format!("Write to Drive: {e}");
+        }
+    }
+
+    /// Format the floppy in the drive, then write the image that was
+    /// waiting for it, if one was. The user has said yes.
+    pub(crate) fn drive_format(&mut self, form: FormatForm, ctx: Option<egui::Context>) {
+        let label = match drive::format_label(&form.name, &form.id) {
+            Ok(l) => l,
+            Err(e) => {
+                self.status = format!("Format: {e}");
+                return;
+            }
+        };
+        let unit = self.drive.unit;
+        let plan = Plan {
+            title: format!(
+                "Formatting the floppy in drive {unit} (about {})",
+                form.kind.time()
+            ),
+            steps: drive::format_steps(form.kind, &label, unit),
+            cwd: self.drive.temp_root.clone(),
+            temp: None,
+            tracks: 40.0,
+            after: form.then.map_or(After::Nothing, After::Write),
+            check: None,
+        };
+        if let Err(e) = self.drive.start(plan, ctx) {
+            self.status = format!("Format: {e}");
         }
     }
 
@@ -735,11 +1003,11 @@ impl App {
         };
         let tracks = drive::nib_tracks(false, &[]);
         let check = match format {
-            Format::D64(tracks) => Some(TrackCheck {
+            Format::D64(tracks) => Some(Check::Read(TrackCheck {
                 unit,
                 tracks,
                 image: name,
-            }),
+            })),
             _ => None,
         };
         let plan = Plan {
@@ -758,16 +1026,19 @@ impl App {
     }
 
     /// Each frame: whether a drive job has ended, and what follows.
-    pub(crate) fn drive_poll(&mut self) {
+    pub(crate) fn drive_poll(&mut self, ctx: Option<&egui::Context>) {
         let Some((title, result)) = self.drive.poll() else {
             return;
         };
         match result {
-            Ok(Ended { drive, open }) => {
+            Ok(Ended { drive, open, write }) => {
                 self.status = match drive {
                     Some(answer) => format!("{title}: {answer}"),
                     None => format!("{title}: done"),
                 };
+                if let Some(image) = write {
+                    self.drive_write_image(image, ctx.cloned());
+                }
                 let Some(path) = open else { return };
                 if self.pane.is_dirty() {
                     self.confirm = Some(Confirm::OpenFile(path));
@@ -775,7 +1046,13 @@ impl App {
                     self.start_open(path, None);
                 }
             }
-            Err(e) => self.status = format!("{title}: failed: {e}"),
+            Err(Failed::NotFormatted(image)) => {
+                self.status = format!("{title}: {}", Failed::NotFormatted(image.clone()));
+                self.drive.pending = Some(Pending::Format(FormatForm::before(image)));
+                // The offer is in the window, which may have been closed.
+                self.drive.show = true;
+            }
+            Err(Failed::Why(e)) => self.status = format!("{title}: failed: {e}"),
         }
     }
 
@@ -789,6 +1066,7 @@ impl App {
         let mut run: Option<(String, Vec<Step>)> = None;
         let mut write = false;
         let mut read = false;
+        let mut format: Option<FormatForm> = None;
         let mut choose_dir = false;
         let screen = ctx.screen_rect();
         egui::Window::new(
@@ -957,10 +1235,29 @@ impl App {
                         });
                     missing_label(ui, &d.missing(d.read_format.tools(false)));
                 });
+                ui.horizontal(|ui| {
+                    if ui
+                        .button(format!("Format Disk in {unit}…"))
+                        .on_hover_text("format a new floppy, or wipe an old one")
+                        .clicked()
+                    {
+                        d.pending = Some(Pending::Format(FormatForm::new(FormatKind::Cbm1541)));
+                    }
+                });
             });
 
             // A step that changes the disk waits for an OK.
-            if let Some(p) = d.pending.clone() {
+            if let Some(Pending::Format(mut form)) = d.pending.clone() {
+                let missing = d.missing(form.kind.tools());
+                let answer = format_form_ui(ui, &mut form, unit, &missing);
+                d.pending = match answer {
+                    None => Some(Pending::Format(form)),
+                    Some(yes) => {
+                        format = yes.then_some(form);
+                        None
+                    }
+                };
+            } else if let Some(p) = d.pending.clone() {
                 ui.add_space(6.0);
                 let (question, yes) = match &p {
                     Pending::Write(_) => (
@@ -981,6 +1278,7 @@ impl App {
                         ),
                         "Send",
                     ),
+                    Pending::Format(_) => return,
                 };
                 ui.colored_label(c64::WARN, question);
                 ui.horizontal(|ui| {
@@ -993,6 +1291,7 @@ impl App {
                                     drive::command_steps(unit, c),
                                 ))
                             }
+                            Pending::Format(_) => {}
                         }
                         d.pending = None;
                     }
@@ -1059,6 +1358,9 @@ impl App {
         }
         if write {
             self.drive_write(ctx.clone());
+        }
+        if let Some(form) = format {
+            self.drive_format(form, ctx.clone());
         }
         if read {
             let format = self.drive.read_format;

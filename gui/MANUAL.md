@@ -1352,10 +1352,20 @@ The status line shows the drive's answer ("00, ok,00,00"). A
 Directory or DOS command that gets an error back (20 and up, such
 as "74,drive not ready") counts as failed.
 
-A brand-new, never-formatted floppy: send UJ (resets the drive)
-before N0:NAME,ID. A drive that has just failed to read a blank
-floppy can answer the format with "00, ok" without writing the
-directory, and then says "74,drive not ready".
+FORMAT DISK
+
+  Format Disk makes a new floppy ready to use, or wipes an old one:
+  everything on it is lost. Pick what to format it as, give it a
+  name and a two-character ID, and click Format.
+
+    1541 (35 tracks)   the drive's own N0: command, about half a
+                       minute
+    1541, 40 tracks    with OpenCBM's cbmformat, for 40-track D64s
+    1571, both sides   N0: with the drive switched to both sides
+    1581               N0:, about two minutes
+
+  The floppy is read back afterwards, and the status line shows
+  what the drive says about it.
 
 WRITE TO DRIVE
 
@@ -1373,6 +1383,11 @@ WRITE TO DRIVE
             below)
 
   CMD native disks and 8050/8250 disks can't be written.
+
+  If the floppy isn't formatted, or has 35 tracks when the image
+  has 40, Sector64 says so and offers to format it; click Format
+  and Write, and the image is written as soon as that's done. A G64
+  doesn't need a formatted floppy.
 
   A 1581 is slow to copy through a ZoomFloppy: imgcopy has no
   fast mode for it, and a whole disk (3200 blocks) takes about 25
@@ -1422,10 +1437,9 @@ serial cable; without one, nibread and nibwrite stop with "Failed
 port transfer test", and Sector64 says a parallel cable is needed.
 D64, D71 and D81 need only the serial cable.
 
-A 1571 starts up working as a 1541, with one side. To format both
-sides, send U0>M1 first (a blank floppy answers it with "21,read
-error", but the switch still happens), then N0:NAME,ID: a
-double-sided disk shows 1328 blocks free.
+A 1571 starts up working as a 1541, with one side. Format Disk as
+"1571, both sides" switches it first; a double-sided disk shows
+1328 blocks free. (By hand, that's U0>M1, then N0:NAME,ID.)
 
 
 ----------------------------------------------------------------

@@ -12,6 +12,7 @@ use crate::*;
 pub(crate) const CBMCTRL: &str = "cbmctrl";
 pub(crate) const D64COPY: &str = "d64copy";
 pub(crate) const IMGCOPY: &str = "imgcopy";
+pub(crate) const CBMFORMAT: &str = "cbmformat";
 pub(crate) const NIBREAD: &str = "nibread";
 pub(crate) const NIBWRITE: &str = "nibwrite";
 pub(crate) const NIBCONV: &str = "nibconv";
@@ -153,7 +154,15 @@ pub(crate) struct Step {
     /// The step writes to the disk in the drive, so one that's cancelled
     /// can leave it half written.
     pub(crate) writes: bool,
+    /// Wait this long after it. A drive that's been told to reset itself
+    /// (UJ) doesn't answer for about a second, and a tool that asks it
+    /// something in that time waits for good.
+    pub(crate) settle: std::time::Duration,
 }
+
+/// How long a drive gets to reset itself: a JiffyDOS 1541 answered after one
+/// second, not after half.
+const RESET_TIME: std::time::Duration = std::time::Duration::from_secs(2);
 
 fn step(program: &'static str, args: &[&str]) -> Step {
     Step {
@@ -161,6 +170,7 @@ fn step(program: &'static str, args: &[&str]) -> Step {
         args: args.iter().map(|s| s.to_string()).collect(),
         drive_error_fails: false,
         writes: false,
+        settle: std::time::Duration::ZERO,
     }
 }
 
@@ -266,6 +276,10 @@ pub(crate) fn command_steps(unit: u8, command: &str) -> Vec<Step> {
         &["command", "--", &u, &command.trim().to_ascii_uppercase()],
     );
     send.writes = command_changes_disk(command);
+    let c = command.trim().to_ascii_uppercase();
+    if c.starts_with("UI") || c.starts_with("UJ") {
+        send.settle = RESET_TIME;
+    }
     vec![send, checked(step(CBMCTRL, &["status", &u]))]
 }
 
@@ -279,6 +293,135 @@ pub(crate) fn command_changes_disk(command: &str) -> bool {
         || c.starts_with("M-R")
         || (c.starts_with('I') && c[1..].chars().all(|ch| ch.is_ascii_digit()));
     !safe
+}
+
+/// How to format the floppy in the drive (TOOL-10).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum FormatKind {
+    /// 35 tracks, by the drive's own N0:.
+    Cbm1541,
+    /// 40 tracks, by `cbmformat`: a 1541 has no command for it.
+    Cbm1541Tracks40,
+    /// Both sides of a 1571 disk.
+    Cbm1571,
+    Cbm1581,
+}
+
+impl FormatKind {
+    pub(crate) const ALL: [FormatKind; 4] = [
+        FormatKind::Cbm1541,
+        FormatKind::Cbm1541Tracks40,
+        FormatKind::Cbm1571,
+        FormatKind::Cbm1581,
+    ];
+
+    /// How the list names it.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            FormatKind::Cbm1541 => "1541 (35 tracks)",
+            FormatKind::Cbm1541Tracks40 => "1541, 40 tracks",
+            FormatKind::Cbm1571 => "1571, both sides",
+            FormatKind::Cbm1581 => "1581",
+        }
+    }
+
+    /// About how long it takes. Measured on JiffyDOS drives, except the
+    /// 1571, which does what a 1541 does twice.
+    pub(crate) fn time(self) -> &'static str {
+        match self {
+            FormatKind::Cbm1541 | FormatKind::Cbm1541Tracks40 => "half a minute",
+            FormatKind::Cbm1571 => "a minute",
+            FormatKind::Cbm1581 => "two minutes",
+        }
+    }
+
+    pub(crate) fn tools(self) -> &'static [&'static str] {
+        match self {
+            FormatKind::Cbm1541Tracks40 => &[CBMCTRL, CBMFORMAT],
+            _ => &[CBMCTRL],
+        }
+    }
+
+    /// The format a floppy needs before `format` can be written to it. None
+    /// for a G64: nibwrite writes whole tracks, formatted or not.
+    pub(crate) fn needed_by(format: Format) -> Option<FormatKind> {
+        match format {
+            Format::D64(t) if t > 35 => Some(FormatKind::Cbm1541Tracks40),
+            Format::D64(_) => Some(FormatKind::Cbm1541),
+            Format::D71 => Some(FormatKind::Cbm1571),
+            Format::D81 => Some(FormatKind::Cbm1581),
+            Format::G64 => None,
+        }
+    }
+}
+
+/// The most characters a disk's name can have.
+pub(crate) const NAME_MAX: usize = 16;
+
+/// A disk name and ID made ready for a format command (in capitals), or
+/// what's wrong with them.
+pub(crate) fn format_label(name: &str, id: &str) -> Result<String, String> {
+    let (name, id) = (
+        name.trim().to_ascii_uppercase(),
+        id.trim().to_ascii_uppercase(),
+    );
+    if name.is_empty() {
+        return Err("give the disk a name".into());
+    }
+    if name.chars().count() > NAME_MAX {
+        return Err(format!("a disk name has at most {NAME_MAX} characters"));
+    }
+    // Without an ID, the drive only empties the directory of a floppy that's
+    // already formatted.
+    if id.chars().count() != 2 {
+        return Err("the ID is two characters".into());
+    }
+    // ASCII's letters, digits and signs that PETSCII has in the same place,
+    // less those that mean something in a DOS command.
+    let allowed = |c: char| (' '..='Z').contains(&c) && !",:;*?=\"@#$".contains(c);
+    match name.chars().chain(id.chars()).find(|&c| !allowed(c)) {
+        Some(c) => Err(format!("a disk name or ID can't have {c} in it")),
+        None => Ok(format!("{name},{id}")),
+    }
+}
+
+/// The steps that format the floppy in drive `unit`. `label` is from
+/// `format_label`.
+pub(crate) fn format_steps(kind: FormatKind, label: &str, unit: u8) -> Vec<Step> {
+    let u = unit.to_string();
+    let command = |c: &str| step(CBMCTRL, &["command", "--", &u, c]);
+    let mut steps = Vec::new();
+    if kind != FormatKind::Cbm1581 {
+        // A 1541 that has just failed to read a blank floppy can answer N0:
+        // with "00, ok" and leave the directory unwritten, unless it's
+        // reset first.
+        let mut reset = command("UJ");
+        reset.settle = RESET_TIME;
+        steps.push(reset);
+    }
+    if kind == FormatKind::Cbm1571 {
+        // It starts up as a 1541, with one side.
+        steps.push(command("U0>M1"));
+    }
+    if kind == FormatKind::Cbm1541Tracks40 {
+        // Not its -s: that answered "70,NO CHANNEL" after a good format.
+        steps.push(writing(step(CBMFORMAT, &["-x", "-p", &u, label])));
+    } else {
+        steps.push(writing(command(&format!("N0:{label}"))));
+        // The drive answers when the format is done, so this is the step
+        // that takes the time.
+        steps.push(checked(writing(step(CBMCTRL, &["status", &u]))));
+    }
+    // Read the new disk back.
+    steps.push(command("I0"));
+    steps.push(checked(step(CBMCTRL, &["status", &u])));
+    steps
+}
+
+/// Whether a drive's answer to I0 says the floppy isn't formatted: a read
+/// error (20 to 24, 27), or "drive not ready".
+pub(crate) fn unformatted(status: u8) -> bool {
+    matches!(status, 20..=24 | 27 | 74)
 }
 
 /// What a 1541's job queue answers when it's sent to a track: whether the
@@ -396,6 +539,10 @@ impl Console {
 /// line with its number (`17.0:`), out of `tracks`.
 pub(crate) fn progress(line: &str, tracks: f32) -> Option<f32> {
     let line = line.trim();
+    // cbmformat prints a # for each track.
+    if !line.is_empty() && line.bytes().all(|b| b == b'#') && tracks > 0.0 {
+        return Some((line.len() as f32 / tracks).clamp(0.0, 1.0));
+    }
     if let Some(p) = line.rfind('%') {
         let (done, total) = line[p + 1..].trim().split_once('/')?;
         let done: f32 = done.trim().parse().ok()?;
@@ -595,6 +742,94 @@ mod tests {
     }
 
     #[test]
+    fn each_kind_of_disk_is_formatted_its_own_way() {
+        assert_eq!(
+            args(&format_steps(FormatKind::Cbm1541, "GAMES,01", 8)),
+            [
+                "cbmctrl command -- 8 UJ",
+                "cbmctrl command -- 8 N0:GAMES,01",
+                "cbmctrl status 8",
+                "cbmctrl command -- 8 I0",
+                "cbmctrl status 8",
+            ]
+        );
+        assert_eq!(
+            args(&format_steps(FormatKind::Cbm1541Tracks40, "GAMES,01", 9)),
+            [
+                "cbmctrl command -- 9 UJ",
+                "cbmformat -x -p 9 GAMES,01",
+                "cbmctrl command -- 9 I0",
+                "cbmctrl status 9",
+            ]
+        );
+        assert_eq!(
+            args(&format_steps(FormatKind::Cbm1571, "GAMES,01", 8))[..3],
+            [
+                "cbmctrl command -- 8 UJ",
+                "cbmctrl command -- 8 U0>M1",
+                "cbmctrl command -- 8 N0:GAMES,01",
+            ]
+        );
+        assert_eq!(
+            args(&format_steps(FormatKind::Cbm1581, "GAMES,01", 8))[0],
+            "cbmctrl command -- 8 N0:GAMES,01"
+        );
+        for k in FormatKind::ALL {
+            let steps = format_steps(k, "A,01", 8);
+            assert!(steps.iter().all(|s| k.tools().contains(&s.program)));
+            assert!(steps.iter().any(|s| s.writes));
+            // The drive's answer to the format, and to reading it back.
+            assert!(steps.last().unwrap().drive_error_fails);
+            // A drive told to reset gets time to.
+            for s in &steps {
+                assert_eq!(!s.settle.is_zero(), s.args.last().unwrap() == "UJ");
+            }
+        }
+        assert!(!command_steps(8, "uj")[0].settle.is_zero());
+        assert!(command_steps(8, "i0")[0].settle.is_zero());
+
+        assert_eq!(
+            FormatKind::needed_by(Format::D64(35)),
+            Some(FormatKind::Cbm1541)
+        );
+        assert_eq!(
+            FormatKind::needed_by(Format::D64(40)),
+            Some(FormatKind::Cbm1541Tracks40)
+        );
+        assert_eq!(FormatKind::needed_by(Format::G64), None);
+    }
+
+    #[test]
+    fn a_disk_name_and_id_are_checked_before_they_reach_the_drive() {
+        assert_eq!(
+            format_label(" My games 1 ", "g1").as_deref(),
+            Ok("MY GAMES 1,G1")
+        );
+        for (name, id, why) in [
+            ("", "01", "name"),
+            ("SEVENTEEN LETTERS", "01", "16"),
+            ("GAMES", "", "two characters"),
+            ("GAMES", "1", "two characters"),
+            ("A,B", "01", "can't have ,"),
+            ("A:B", "01", "can't have :"),
+            ("GAMES", "0*", "can't have *"),
+            ("CAFÉ", "01", "can't have"),
+            ("A_B", "01", "can't have _"),
+        ] {
+            let e = format_label(name, id).unwrap_err();
+            assert!(e.contains(why), "{name},{id}: {e}");
+        }
+    }
+
+    #[test]
+    fn read_errors_mean_an_unformatted_floppy_and_others_dont() {
+        // 21 is a real 1541's answer to I0 with a blank floppy in it, 74 a
+        // real 1581's to a directory.
+        assert!([20, 21, 27, 74].into_iter().all(unformatted));
+        assert!(![0, 1, 25, 26, 29, 31, 73].into_iter().any(unformatted));
+    }
+
+    #[test]
     fn only_jobs_that_write_say_the_disk_may_be_half_written() {
         for f in Format::READ {
             assert!(write_steps(f, "x", 8).iter().all(|s| s.writes), "{f:?}");
@@ -679,6 +914,9 @@ mod tests {
         let p = progress("17.0: (1:3", 41.0).unwrap();
         assert!((p - 17.0 / 41.0).abs() < 1e-6);
         assert_eq!(progress("41.0: (0", 35.0), Some(1.0));
+        // cbmformat, a # for each track.
+        assert_eq!(progress("##########", 40.0), Some(0.25));
+        assert_eq!(progress("####", 0.0), None);
         // Not progress: a drive found, a status, plain text.
         assert_eq!(progress(" 8: JiffyDOS 1541", 41.0), None);
         assert_eq!(progress("00, ok,00,00", 41.0), None);

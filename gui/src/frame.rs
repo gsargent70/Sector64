@@ -1180,7 +1180,7 @@ impl App {
         self.compare_window(ctx, &mut acts);
         self.basic_window(ctx, &mut acts, editable, is_archive, sel_now);
         if self.asking.is_none() {
-            self.drive_poll();
+            self.drive_poll(Some(ctx));
         }
         self.drive_window_ui(ctx);
         self.settings_window(ctx, &mut acts);

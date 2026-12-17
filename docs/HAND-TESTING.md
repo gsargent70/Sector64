@@ -235,6 +235,15 @@ the three scratch disks Sector64 wrote for TOOL-03: keep them for this.
       on the drive. (FMT-26, #141, v1.0.22)
 - [ ] **20.** If you have one: G64 on a 1541 with an XP1541 parallel cable.
       (TOOL-03, #124, v1.0.22)
+- [ ] **78.** With the 1571 connected: Format Disk in 8… as "1571, both
+      sides" on a scratch floppy, then Directory shows 1328 blocks free.
+      Needs you because the drives are connected one at a time. (TOOL-10,
+      #152, unreleased)
+- [ ] **79.** The same with the 1581 and a scratch disk, as "1581": 3160
+      blocks free. (TOOL-10, #152, unreleased)
+- [ ] **80.** Put a write-protect tab on a scratch floppy in the 1541 and
+      format it, as 35 tracks and then as 40: each fails and says it's
+      write-protected. Needs you for the tab. (TOOL-10, #152, unreleased)
 
 ### Windows PC
 

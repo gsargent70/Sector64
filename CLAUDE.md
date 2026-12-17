@@ -130,6 +130,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     `$0000`, answer 2 or 3 = not there), through `cbmctrl upload` and
     `download`. Not a read job (`$80`): the ROM never finishes one on a
     track past 35 that's there.
+  - A tool killed part way, or two at once, can leave the ZoomFloppy
+    answering `99, driver error` or `LIBUSB_ERROR_PIPE`, or hanging in the
+    next write. Run one drive command at a time, stop it with SIGINT, and
+    give it minutes (a whole write takes 90 s). A USB reset of the adapter
+    (`USBDEVFS_RESET` on 16d0:0504), then `cbmctrl status 8`, clears it;
+    power-cycling only the drive doesn't always.
   - Ctrl+C (SIGINT, sent with `kill -INT`) makes the tools reset the
     bus, so Cancel and quitting send that first.
   - `cbmctrl dir` and `status` exit with 0 whatever the drive says; a
@@ -138,12 +144,18 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     failed to read a blank floppy answers `N0:` with `00, ok` but
     leaves track 18 unwritten (then `74,drive not ready`); `UJ` first
     fixes it.
+  - After `UJ` a 1541 doesn't answer for about a second, and a `cbmctrl
+    status` sent in that time waits for good: `Step::settle` (2 s).
+  - `cbmformat -s` answers `70,NO CHANNEL` after a good format; read the
+    status in a step of its own. `cbmctrl status` after `N0:` waits until
+    the format is done (22 s on the 1541).
   Tests run fake tools (shell scripts printing d64copy's real output
   format) from a chosen folder; they're Unix-only. `fake_drive_tools`
   puts a failing stand-in for every tool a test doesn't give, since
   `find_tool` would otherwise fall back to the real ones on the PATH and
   the drive behind them. `#[ignore]`d tests named `on_a_real_1541_…` run
-  on the hardware, when asked for by name. The user's hardware:
+  on the hardware, when asked for by name; the one that writes needs
+  `S64_WIPE_FLOPPY=yes`. The user's hardware:
   a ZoomFloppy, a JiffyDOS 1541 (no parallel cable), a 1571 and a
   JiffyDOS 1581, one at a time as drive 8. A 1571 starts in 1541 mode: `U0>M1` before a
   double-sided format.
