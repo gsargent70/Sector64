@@ -217,6 +217,14 @@ fn the_update_question_waits_while_a_file_is_open() {
     assert!(app.updates.ask_now && app.pane.disk.is_some());
     assert!(!shown(&mut app), "asked over the file");
     assert!(app.updates.ask_now, "still to ask");
+    // APP-43: nor over why a file couldn't be opened.
+    let bad = dir.join("cut-short.d64");
+    std::fs::write(&bad, [0u8; 1000]).unwrap();
+    let mut app = App::new(&[bad.display().to_string()], Some(&store));
+    finish_loading(&mut app);
+    assert!(app.pane.open_error.is_some());
+    assert!(!shown(&mut app), "asked over the message");
+    assert!(app.updates.ask_now, "still to ask");
     let mut app = App::new(&[], Some(&store));
     assert!(shown(&mut app), "asked on the start screen");
 }

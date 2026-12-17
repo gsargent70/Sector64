@@ -189,11 +189,11 @@ impl App {
 
     /// The question on the first run: check for updates by itself or not.
     pub(crate) fn update_question_ui(&mut self, ctx: &egui::Context) {
-        // Asked on the start screen, never over a file just opened: with
-        // one open, it waits (until a later start, if need be).
-        let start_screen = self.loading.is_none()
-            && self.pane.nothing_open()
-            && (!self.dual || self.back.nothing_open());
+        // Asked on the start screen, never over a file just opened, or the
+        // reason one couldn't be: it waits (until a later start, if need be).
+        let clear = |p: &Pane| p.nothing_open() && p.open_error.is_none();
+        let start_screen =
+            self.loading.is_none() && clear(&self.pane) && (!self.dual || clear(&self.back));
         if !self.updates.ask_now || !start_screen {
             return;
         }

@@ -29,7 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
-| APP-43 | Bug: on a first run started with a file that can't be opened, the "Check for Updates" question covers the "Couldn't open that" message on the start screen; it should wait, as it does while a file is open | seen 2026-12-11 in a 1000×700 window; S |
 
 ---
 
@@ -226,6 +225,7 @@ Checking and inspecting a disk's structure.
 | APP-40 | A built-in C64 font, so C64 Pro Mono needn't be installed | M | Done v1.0.22 | user's idea and choice 2026-12-08: an installed C64 Pro Mono wins, Settings > Use the built-in C64 font switches; `gui/assets/sector64-c64.ttf` made by `tools/c64-font/make_font.py` from Viznut's public-domain Unscii-8 (as NightCarrier's built-in Commodore font, same shapes and shades), each pixel a square, C64 Pro Mono's metrics and PETSCII code points (U+E000/U+E100 + PETSCII, U+EE00/U+EF00 + screen code); directory pictures and text-screen previews no longer need C64 Pro Mono; all 512 screen-code glyphs checked pixel for pixel against NightCarrier's table; egui's font covers what Unscii lacks (⚠) |
 | APP-41 | Bug (tests): the GUI tests left a temp folder per test per run (~800 `/tmp/s64gui-*` after a day), and a cancel test that hung could leave its fake `d64copy` looping for ever | S | Done v1.0.22 | found at the 2026-12-08 wrap-up; now one root per run, `<temp>/s64gui-tests/<pid>` (`gui/src/test_temp.rs`), and each run removes the roots of runs that have ended (Linux: PID gone; elsewhere: untouched for a day); the fake loop gives up after 10 s |
 | APP-42 | Bug: with the preview pane on, in a narrow window at a large text size, the start screen's "or drop a disk image" line ran under the bottom panel (Windows, macOS and X11; Wayland doesn't draw it) | S | Done v1.0.22 | found 2026-12-09 from failing CI; the logo makes way when the rest doesn't fit. Two GUI tests also passed only here: they used this desktop's Wayland session and its installed `nibconv` |
+| APP-43 | Fix: on a first run started with a file that can't be opened, the "Check for Updates" question covered the "Couldn't open that" message | S | Done (unreleased, #156) | it waits while the message is up, as it does while a file is open |
 | APP-44 | Bug (Linux, NVIDIA): the window stopped answering while hidden on another workspace, so the desktop said it wasn't responding | S | Done v1.0.22 | user's report 2026-12-11. With vsync on, NVIDIA's Wayland driver blocks `swap_buffers` on the UI thread until the window is shown again; vsync is now off on Linux, and `FramePacer` limits drawing to 120 frames a second |
 | APP-45 | Bug (Linux): while a file window was open the program waited for it and answered nothing, so the desktop said it wasn't responding | M | Done v1.0.22 | user's report 2026-12-11, while choosing a disk. Every file window now runs on its own thread (`gui/src/ask.rs`); the main window dims, takes no input and says what it's waiting for |
 
