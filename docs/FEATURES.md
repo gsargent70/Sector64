@@ -29,7 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
-| APP-48 | Full screen with F11 and Alt+Enter, on Windows first | a standing rule for every Windows build of a windowed app; found missing at the v1.0.23 release |
 
 ---
 
@@ -231,6 +230,7 @@ Checking and inspecting a disk's structure.
 | APP-44 | Bug (Linux, NVIDIA): the window stopped answering while hidden on another workspace, so the desktop said it wasn't responding | S | Done v1.0.22 | user's report 2026-12-11. With vsync on, NVIDIA's Wayland driver blocks `swap_buffers` on the UI thread until the window is shown again; vsync is now off on Linux, and `FramePacer` limits drawing to 120 frames a second |
 | APP-45 | Bug (Linux): while a file window was open the program waited for it and answered nothing, so the desktop said it wasn't responding | M | Done v1.0.22 | user's report 2026-12-11, while choosing a disk. Every file window now runs on its own thread (`gui/src/ask.rs`); the main window dims, takes no input and says what it's waiting for |
 | APP-47 | A setting for the interface font: Regular (an ordinary font) for menus, buttons, windows and messages, with the C64 font kept for the directory, the previews and the editors | M | Done (unreleased, #160) | the user's idea and choices, 2026-12-16: C64 stays the default, for v1.0.24. Edit > Settings > Interface font; `load_font` sets the Proportional family, `fixed_text()` is for interface text in columns; symbols the ordinary font lacks come from the fixed-width one. Also: the folder rows in Settings no longer cut off their last button |
+| APP-48 | Full screen with F11 and Alt+Enter, on Windows first | S | Planned | set C (the user's choice, 2026-12-19); a standing rule for every Windows build of a windowed app; found missing at the v1.0.23 release |
 
 ---
 
@@ -246,7 +246,7 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 |---|---|---|---|
 | A | v1.0.23 (Dec 18) | Preservation, with the real drives | FMT-23, TOOL-08, FMT-24, DISK-16, TOOL-10, TOOL-09 |
 | B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29, APP-47 |
-| C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16 |
+| C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
 | D | v1.0.26 (Jan 8) | Fix and edit | EDIT-09, DISK-07, FMT-25 |
 | E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
 
@@ -280,6 +280,7 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
     VICE.
   - VIEW-16: disassembler labels, and assembler source that builds back to
     the same bytes.
+  - APP-48: full screen with F11 and Alt+Enter (added 2026-12-19).
 - **Set D: Fix and edit.**
   - EDIT-09: BASIC renumber and find/replace.
   - DISK-07: repair broken REL and GEOS files, where today DISK-04 can
