@@ -628,7 +628,7 @@ that plays it on a C64. `<device>` is `sd2iec`, `pi1541` or `kungfuflash`.
   brings a card up to date. A different file of the same name is left alone
   unless given `--force`, and the files being exported are never written
   over. Nothing is ever deleted.
-- Two files that would get the same name are told apart by `-2`, `-3` and so
+- Two files that would get the same name are told apart by `_2`, `_3` and so
   on, in the order of their names. A new file that sorts before them can
   move the numbers along, so look at the list before using `--force`.
 

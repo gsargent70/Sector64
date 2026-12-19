@@ -892,7 +892,7 @@ EXPORTING FOR SD2IEC, PI1541 OR KUNG FU FLASH
       are left alone unless you tick Replace. Nothing on the card
       is ever deleted.
     - Two files that would get the same name are told apart by
-      -2, -3 and so on, in name order. If you add a file that
+      _2, _3 and so on, in name order. If you add a file that
       sorts before them, the numbers can move along, so look at
       the list before ticking Replace.
   The list says what was left out or changed, and why. Closing the

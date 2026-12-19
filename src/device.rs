@@ -628,8 +628,9 @@ impl Names {
             name = if n == 1 {
                 shorten(&stem, then)
             } else {
-                // Not `~2`: FAT cards give long names short ones like it.
-                let mark = format!("-{n}");
+                // Not `~2`: FAT cards give long names short ones like it. Not
+                // `-2` either: that's disk 2.
+                let mark = format!("_{n}");
                 let short = shorten(&stem, then);
                 let keep = short.len().min(then - mark.len().min(then - 1));
                 format!("{}{mark}", short[..keep].trim_end())
@@ -773,7 +774,7 @@ mod tests {
             p.file_name().unwrap().to_str().unwrap().to_string()
         };
         assert_eq!(got("Elite"), "Elite.d64");
-        assert_eq!(got("ELITE"), "ELITE-2.d64");
+        assert_eq!(got("ELITE"), "ELITE_2.d64");
         assert_eq!(
             got("Maniac Mansion (1987)(Lucasfilm)(Disk 1 of 2 Side A)"),
             "Maniac Ma-1A.d64"
@@ -784,7 +785,7 @@ mod tests {
         );
         assert_eq!(got("Summer Games II disk2"), "Summer Gam-2.d64");
         assert_eq!(got("Wizball: the \"best\", really"), "Wizball_ the.d64");
-        assert_eq!(got("Wizball: the \"best\", truly"), "Wizball_ t-2.d64");
+        assert_eq!(got("Wizball: the \"best\", truly"), "Wizball_ t_2.d64");
         assert_eq!(got("Pokémon"), "Pok_mon.d64");
         assert_eq!(got("..."), "FILE.d64");
         assert_eq!(got("aux"), "_aux.d64");
@@ -800,7 +801,7 @@ mod tests {
             "Pool of Radiance (Disk 1).g64"
         );
         assert_eq!(got("Pool of Radiance (Disk 2)"), "Pool of Radian-2.g64");
-        assert_eq!(got("Pool of Radiance"), "Pool of Radian-2.g64");
+        assert_eq!(got("Pool of Radiance"), "Pool of Radian_2.g64");
     }
 
     #[test]
