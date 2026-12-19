@@ -246,6 +246,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - `tests/device_export.rs` runs `s64conv --for` on one of everything. No
   emulator runs an SD2IEC's, Pi1541's or Kung Fu Flash's firmware, so what
   each takes comes from its docs (listed in `src/device.rs`).
+- `a_second_run_uses_the_vice_thats_open` (GUI) runs the real `x64sc`
+  through a stand-in script that hides it. VICE's monitor port takes orders
+  from anyone who can reach it, so `ViceLine` closes it as soon as it's
+  connected (`resourceset "MonitorServer" "0"`; the line stays). Never leave
+  it open. `autostart` in the monitor answers one line and no prompt.
+  Don't give VICE 3.10 `-logfile` in a test: it crashes as it starts in two
+  runs of three.
 - `tests/vice_cartridge.rs` starts the cartridges we make
   (`src/cartridge.rs`) in `x64sc -cartcrt` and checks the program in
   memory, and reads them with `cartconv -f`. A 16K cartridge hides BASIC's

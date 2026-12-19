@@ -1,6 +1,10 @@
-//! Run in VICE: what to start and where VICE is.
+//! Run in VICE: what to start, where VICE is, and the line to a VICE that's
+//! already open.
 
 use crate::*;
+use std::io::ErrorKind;
+use std::sync::mpsc::{Receiver, Sender, TryRecvError};
+use std::time::{Duration, Instant};
 
 /// What Run in VICE starts.
 pub(crate) struct VicePlan {
@@ -16,6 +20,17 @@ pub(crate) struct VicePlan {
     pub(crate) sid: bool,
     /// The program, for the status line.
     pub(crate) what: String,
+}
+
+impl VicePlan {
+    /// The status line for it: what's running, and where.
+    pub(crate) fn running(&self, place: &str) -> String {
+        if self.sid {
+            return format!("Playing {} in VICE's SID player", self.what);
+        }
+        let machine = if self.c128 { "C128" } else { "C64" };
+        format!("Running {} {place} ({machine})", self.what)
+    }
 }
 
 /// Whether a program loads where a C128 keeps BASIC ($1C01, or $4001 with a
@@ -99,4 +114,192 @@ pub(crate) fn find_vice(names: &[&str], dir: &str) -> Option<PathBuf> {
             .map(|d| d.join(format!("{n}{ext}")))
             .find(|p| p.is_file())
     })
+}
+
+/// A VICE that Run in VICE started.
+pub(crate) struct ViceRun {
+    pub(crate) child: std::process::Child,
+    /// The emulator, so a C128 program isn't sent to a C64.
+    pub(crate) exe: PathBuf,
+    /// The temporary folders of what it has run, removed once it closes.
+    pub(crate) dirs: Vec<PathBuf>,
+    /// How to give it another program to run, if it can take one.
+    pub(crate) line: Option<ViceLine>,
+}
+
+impl ViceRun {
+    /// Whether it's still open.
+    pub(crate) fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    pub(crate) fn remove_dirs(&self) {
+        for dir in &self.dirs {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
+/// Something sent to a VICE that's open, until it says it's running it.
+pub(crate) struct ViceAsk {
+    answer: Receiver<bool>,
+    pub(crate) start: Box<ViceStart>,
+}
+
+/// All it takes to start something in VICE.
+pub(crate) struct ViceStart {
+    pub(crate) plan: VicePlan,
+    pub(crate) exe: PathBuf,
+    /// The temporary folder the disk or program was written to.
+    pub(crate) dir: PathBuf,
+    /// The file, and the program in it, as `-autostart` takes them.
+    pub(crate) target: std::ffi::OsString,
+}
+
+impl ViceAsk {
+    /// Whether VICE took it, once that's known.
+    pub(crate) fn poll(&self) -> Option<bool> {
+        match self.answer.try_recv() {
+            Ok(took) => Some(took),
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) => Some(false),
+        }
+    }
+}
+
+/// A line to a running VICE, through its remote monitor.
+///
+/// That monitor listens on a port of this computer and takes orders from
+/// whoever connects, a web page included, so the port must not stay open.
+/// VICE is started with it, Sector64 connects, and the first thing it says
+/// is to close the port: the line already made goes on working, and nobody
+/// else can connect. It also means VICE has no open port to keep if it saves
+/// its settings. All of it happens on a thread of its own.
+pub(crate) struct ViceLine {
+    asks: Sender<(String, Sender<bool>)>,
+}
+
+impl ViceLine {
+    /// The options to start VICE with, and the line to it.
+    pub(crate) fn open() -> Option<([String; 3], ViceLine)> {
+        // A port that's free now. Should something else take it first, VICE
+        // starts all the same, and the next program starts another.
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .and_then(|l| l.local_addr())
+            .ok()?
+            .port();
+        let (asks, asked) = std::sync::mpsc::channel::<(String, Sender<bool>)>();
+        std::thread::spawn(move || {
+            let mut line = match Monitor::connect(port) {
+                Ok(line) => line,
+                // Dropping `asked` answers no to anything sent.
+                Err(_) => return,
+            };
+            for (target, answer) in asked {
+                let took = line.autostart(&target).is_ok();
+                let _ = answer.send(took);
+                if !took {
+                    return;
+                }
+            }
+        });
+        let options = [
+            "-remotemonitor".to_string(),
+            "-remotemonitoraddress".into(),
+            format!("ip4://127.0.0.1:{port}"),
+        ];
+        Some((options, ViceLine { asks }))
+    }
+
+    /// Ask VICE to start something. `Err` gives it back when the line can't
+    /// carry it.
+    pub(crate) fn ask(&self, start: Box<ViceStart>) -> Result<ViceAsk, Box<ViceStart>> {
+        // The monitor's command is one line with the name in quotes.
+        let target = match start.target.to_str() {
+            Some(t) if !t.contains(['"', '\n', '\r']) => t.to_string(),
+            _ => return Err(start),
+        };
+        let (tx, answer) = std::sync::mpsc::channel();
+        match self.asks.send((target, tx)) {
+            Ok(()) => Ok(ViceAsk { answer, start }),
+            Err(_) => Err(start),
+        }
+    }
+}
+
+/// The far end of a [`ViceLine`]: VICE's remote monitor. It stops the
+/// emulated machine at each command, until `x`, and takes one command from
+/// each packet, so each waits for the reply to the last.
+struct Monitor(std::net::TcpStream);
+
+impl Monitor {
+    /// Connect to a VICE that's starting, and have it close the port.
+    fn connect(port: u16) -> std::io::Result<Monitor> {
+        let until = Instant::now() + Duration::from_secs(15);
+        let stream = loop {
+            match std::net::TcpStream::connect(("127.0.0.1", port)) {
+                Ok(s) => break s,
+                Err(e) if Instant::now() > until => return Err(e),
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+        };
+        let mut line = Monitor(stream);
+        // The answer is the prompt, after the one the monitor opens with.
+        line.command("resourceset \"MonitorServer\" \"0\"", until, |r| {
+            r.matches("(C:$").count() >= 2
+        })?;
+        line.resume()?;
+        Ok(line)
+    }
+
+    /// Reset the machine, attach `target` and run it.
+    fn autostart(&mut self, target: &str) -> std::io::Result<()> {
+        let until = Instant::now() + Duration::from_secs(5);
+        self.command(&format!("autostart \"{target}\""), until, |r| {
+            r.contains("autostarting") && r.contains('\n')
+        })?;
+        self.resume()
+    }
+
+    /// Send a command until `done` says its reply is all there. VICE drops
+    /// what arrives while it's starting, or right behind another command, so
+    /// one that isn't answered within a second is sent again.
+    fn command(
+        &mut self,
+        command: &str,
+        until: Instant,
+        done: impl Fn(&str) -> bool,
+    ) -> std::io::Result<()> {
+        use std::io::{Read as _, Write as _};
+        let (mut reply, mut buf) = (String::new(), [0; 4096]);
+        self.0.set_read_timeout(Some(Duration::from_secs(1)))?;
+        while Instant::now() < until {
+            self.0.write_all(format!("{command}\n").as_bytes())?;
+            loop {
+                match self.0.read(&mut buf) {
+                    Ok(0) => return Err(ErrorKind::UnexpectedEof.into()),
+                    Ok(n) => reply.push_str(&String::from_utf8_lossy(&buf[..n])),
+                    // Unix says the first, Windows the second.
+                    Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                        break
+                    }
+                    Err(e) => return Err(e),
+                }
+                if done(&reply) {
+                    return Ok(());
+                }
+            }
+        }
+        Err(ErrorKind::TimedOut.into())
+    }
+
+    /// Let the machine go on. There's no reply to wait for, so this gives
+    /// VICE time to read it (it looks once a frame) before anything else is
+    /// sent.
+    fn resume(&mut self) -> std::io::Result<()> {
+        use std::io::Write as _;
+        self.0.write_all(b"x\n")?;
+        std::thread::sleep(Duration::from_millis(200));
+        Ok(())
+    }
 }

@@ -264,6 +264,10 @@ impl App {
                     }
                 });
                 ui.end_row();
+                ui.label("");
+                ui.checkbox(&mut self.vice_each_new, "A new VICE for each run")
+                    .on_hover_text("off, a program runs in the VICE that's already open");
+                ui.end_row();
                 ui.label("OpenCBM");
                 ui.horizontal(|ui| {
                     let w = field_w(ui, &["Choose…", "Clear"]);
@@ -287,9 +291,8 @@ impl App {
             });
         hint(
             ui,
-            "Extracted files go to Output. VICE runs programs (Tools > Run in \
-             VICE); OpenCBM talks to a real drive (Tools > Real Drive). Leave \
-             those two empty to find them on the PATH.",
+            "Extracted files go to Output. VICE is for Tools > Run in VICE, \
+             OpenCBM for Tools > Real Drive: leave them empty to use the PATH.",
         );
 
         heading(ui, "UPDATES");

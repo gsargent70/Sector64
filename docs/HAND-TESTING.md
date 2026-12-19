@@ -229,6 +229,13 @@ You need: an SD2IEC, a Pi1541 or a Kung Fu Flash, and its SD card.
       full and loads, and the images open. No emulator runs these devices'
       own firmware. (TOOL-06, #164, unreleased)
 
+### VICE on Windows or a Mac
+
+- [ ] **87.** With VICE there: Tools > Run in VICE on one program, then on
+      another with that VICE still open: the second runs in the same window.
+      Tested on Linux by a test; there's no VICE for Windows or macOS in the
+      automatic builds. (TOOL-05, #165, unreleased)
+
 ### Real drives
 
 You need: a C64 or C128 with its drives, and the ZoomFloppy. For 10-12,

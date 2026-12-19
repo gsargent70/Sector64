@@ -838,3 +838,94 @@ fn export_copies_a_folder_for_a_device() {
     }
     assert!(app.status.starts_with("Export failed: there's no folder"), "{}", app.status);
 }
+
+/// The second program runs in the VICE the first one opened, and nobody
+/// else can get at that VICE. Needs `x64sc`; skipped without it.
+#[cfg(unix)]
+#[test]
+fn a_second_run_uses_the_vice_thats_open() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let Some(real) = find_vice(&["x64sc"], "") else {
+        eprintln!("skipping: x64sc (VICE) not found on PATH");
+        return;
+    };
+    // A stand-in that runs the real one with no window or sound, and its own
+    // settings. (Not with `-logfile`: VICE 3.10 often crashes as it starts.)
+    let dir = scratch("vice-reuse");
+    let fake = dir.join("x64sc");
+    std::fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\ncd '{0}'\necho \"$@\" >>args\nunset DISPLAY WAYLAND_DISPLAY\n\
+             export HOME='{0}' XDG_CONFIG_HOME='{0}' XDG_STATE_HOME='{0}'\n\
+             exec '{1}' -console -sounddev dummy -warp \"$@\"\n",
+            dir.display(),
+            real.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let ctx = egui::Context::default();
+    let mut app = app_with_disk();
+    app.vice_dir = dir.display().to_string();
+    app.add("FIRST".into(), b"\x01\x08\x00\x00");
+    app.add("SECOND".into(), b"\x01\x08\x00\x00");
+    let started = || {
+        let args = std::fs::read_to_string(dir.join("args")).unwrap_or_default();
+        args.lines().count()
+    };
+    let run = |app: &mut App, row: usize, vices: usize| {
+        app.pane.selected = Some(row);
+        app.run_vice();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while started() < vices {
+            assert!(std::time::Instant::now() < until);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        while !app.vice_asks.is_empty() {
+            assert!(std::time::Instant::now() < until);
+            frames(app, &ctx);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    run(&mut app, 0, 1);
+    assert_eq!(app.status, "Running \"FIRST\" in VICE (C64)");
+    run(&mut app, 1, 1);
+    let (status, runs) = (app.status.clone(), app.vice_runs.len());
+    let args = std::fs::read_to_string(dir.join("args")).unwrap();
+    let port = args.split("127.0.0.1:").nth(1).unwrap();
+    let port: u16 = port.split_whitespace().next().unwrap().parse().unwrap();
+    let open_port = std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
+    let folders = app.vice_runs[0].dirs.clone();
+
+    // With that VICE gone, the next run starts another.
+    let stop = |app: &mut App, i: usize| {
+        let child = &mut app.vice_runs[i].child;
+        child.kill().unwrap();
+        child.wait().unwrap();
+    };
+    stop(&mut app, 0);
+    run(&mut app, 0, 2);
+    let after = (app.status.clone(), app.vice_runs.len());
+    let cleaned = folders.iter().all(|d| !d.exists());
+    // And each has its own when Settings says so.
+    app.vice_each_new = true;
+    run(&mut app, 1, 3);
+    let each = app.vice_runs.len();
+    for i in 0..each {
+        stop(&mut app, i);
+        app.vice_runs[i].remove_dirs();
+    }
+    let args = std::fs::read_to_string(dir.join("args")).unwrap();
+
+    assert_eq!(status, "Running \"SECOND\" in the VICE that's open (C64)");
+    assert_eq!((runs, folders.len()), (1, 2));
+    assert!(!open_port, "the port is closed once Sector64 is connected");
+    assert_eq!(after, ("Running \"FIRST\" in VICE (C64)".into(), 1));
+    assert!(cleaned, "a closed VICE's folders are removed");
+    assert_eq!(each, 2);
+    assert_eq!(args.lines().count(), 3);
+    assert!(!args.lines().last().unwrap().contains("monitor"), "{args}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

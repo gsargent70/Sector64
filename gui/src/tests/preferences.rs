@@ -20,11 +20,12 @@ fn settings_are_kept_and_old_or_bad_ones_load() {
     app.out_dir = "/tmp/out".into();
     app.vice_dir = "/opt/vice/bin".into();
     app.drive.dir = "/opt/opencbm".into();
+    app.vice_each_new = true;
     eframe::App::save(&mut app, &mut store);
     let app = App::new(&[], Some(&store));
     assert_eq!(app.text_size.size, 1.3);
     assert!(app.show_preview && app.dual && app.hide_toolbar);
-    assert!(app.builtin_font && app.regular_font);
+    assert!(app.builtin_font && app.regular_font && app.vice_each_new);
     assert!(app.preview_mode == PreviewMode::Dis);
     assert_eq!(
         (

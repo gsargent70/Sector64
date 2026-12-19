@@ -1370,6 +1370,12 @@ package).
     an archive) plays in VICE's SID player, vsid, starting with
     the tune's first song; vsid's own controls pick the others.
 
+While that VICE is open, the next program runs in it: the C64 is
+reset and the new disk goes in drive 8. A C128 program, or a
+VICE you opened yourself, gets or keeps its own window. To open
+another VICE each time, tick "A new VICE for each run" in Edit >
+Settings.
+
 VICE gets a copy, written to a temporary folder, so:
   - unsaved edits are included: you can add a file and try it
     before you save, and
@@ -1651,7 +1657,8 @@ three headings:
 
     FOLDERS     Output (where extracted files go; Open shows it
                 in your file manager), VICE and OpenCBM (leave
-                these empty to find them on the PATH).
+                these empty to find them on the PATH). Whether
+                each run opens another VICE.
     UPDATES     How often to check by itself, and Check Now.
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
                 Ctrl+- change it too). The interface font: C64,

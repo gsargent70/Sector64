@@ -38,6 +38,9 @@ impl App {
             if let Some(dir) = eframe::get_value::<String>(s, "vice_dir") {
                 app.vice_dir = dir;
             }
+            if let Some(on) = eframe::get_value::<bool>(s, "vice_each_new") {
+                app.vice_each_new = on;
+            }
             if let Some(p) = eframe::get_value::<String>(s, "dat_path") {
                 app.dat_path = p;
             }
@@ -875,14 +878,13 @@ impl App {
     /// user's own file.
     pub(crate) fn run_vice(&mut self) {
         // Reap emulators that have closed.
-        self.vice_runs
-            .retain_mut(|(child, dir)| match child.try_wait() {
-                Ok(None) => true,
-                _ => {
-                    let _ = std::fs::remove_dir_all(&*dir);
-                    false
-                }
-            });
+        self.vice_runs.retain_mut(|run| {
+            let alive = run.alive();
+            if !alive {
+                run.remove_dirs();
+            }
+            alive
+        });
         let plan = match self.vice_plan() {
             Ok(p) => p,
             Err(e) => {
@@ -932,11 +934,52 @@ impl App {
             target.push(":");
             target.push(p);
         }
+        let mut start = Box::new(ViceStart {
+            plan,
+            exe,
+            dir,
+            target,
+        });
+        // A VICE that's open already takes it, if it's the same machine.
+        // (vsid's player has no such command.)
+        if !self.vice_each_new && !start.plan.sid {
+            for run in self.vice_runs.iter().rev() {
+                let Some(line) = run.line.as_ref().filter(|_| run.exe == start.exe) else {
+                    continue;
+                };
+                match line.ask(start) {
+                    Ok(ask) => {
+                        self.status = format!("Running {} in VICE…", ask.start.plan.what);
+                        self.vice_asks.push(ask);
+                        return;
+                    }
+                    Err(s) => start = s,
+                }
+            }
+        }
+        self.start_vice(*start);
+    }
+
+    /// Start a VICE of its own for this.
+    fn start_vice(&mut self, start: ViceStart) {
+        let ViceStart {
+            plan,
+            exe,
+            dir,
+            target,
+        } = start;
         let mut command = std::process::Command::new(&exe);
+        let mut line = None;
         if plan.sid {
             // vsid takes the tune itself, and plays its start song.
             command.arg(target);
         } else {
+            if !self.vice_each_new {
+                if let Some((options, l)) = ViceLine::open() {
+                    command.args(options);
+                    line = Some(l);
+                }
+            }
             command.arg("-autostart").arg(target);
         }
         match command
@@ -946,17 +989,49 @@ impl App {
             .spawn()
         {
             Ok(child) => {
-                self.vice_runs.push((child, dir));
-                self.status = if plan.sid {
-                    format!("Playing {} in VICE's SID player", plan.what)
-                } else {
-                    let machine = if plan.c128 { "C128" } else { "C64" };
-                    format!("Running {} in VICE ({machine})", plan.what)
-                };
+                self.vice_runs.push(ViceRun {
+                    child,
+                    exe,
+                    dirs: vec![dir],
+                    line,
+                });
+                self.status = plan.running("in VICE");
             }
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&dir);
                 self.status = format!("Run in VICE failed: can't start {}: {e}", exe.display());
+            }
+        }
+    }
+
+    /// See whether an open VICE has taken what it was sent. One that hasn't
+    /// (it's closing, or stopped in its own monitor) is left alone, and a
+    /// new one started.
+    pub(crate) fn poll_vice(&mut self, ctx: &egui::Context) {
+        let mut i = 0;
+        while i < self.vice_asks.len() {
+            let Some(took) = self.vice_asks[i].poll() else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(30));
+                i += 1;
+                continue;
+            };
+            let start = *self.vice_asks.remove(i).start;
+            let run = self
+                .vice_runs
+                .iter_mut()
+                .rev()
+                .find(|r| r.line.is_some() && r.exe == start.exe);
+            match run {
+                Some(run) if took => {
+                    run.dirs.push(start.dir);
+                    self.status = start.plan.running("in the VICE that's open");
+                }
+                run => {
+                    if let Some(run) = run {
+                        run.line = None;
+                    }
+                    self.start_vice(start);
+                }
             }
         }
     }

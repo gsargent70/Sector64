@@ -389,9 +389,12 @@ struct App {
     icons: Option<Icons>,
     /// Folder holding VICE's emulators, chosen when they weren't on the PATH.
     vice_dir: String,
-    /// Emulators started by Run in VICE, with the temporary folder each runs
-    /// from (removed at exit once that emulator has closed).
-    vice_runs: Vec<(std::process::Child, PathBuf)>,
+    /// Open another VICE for each run, not use the one that's open.
+    vice_each_new: bool,
+    /// Emulators started by Run in VICE.
+    vice_runs: Vec<ViceRun>,
+    /// What's been sent to one of them and not yet answered.
+    vice_asks: Vec<ViceAsk>,
     /// The Real Drive window and its jobs (TOOL-03).
     drive: drive_ui::DriveState,
     /// A file being opened in the background.
@@ -761,6 +764,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "dual_pane", &self.dual);
         eframe::set_value(storage, "recent_files", &self.recent);
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
+        eframe::set_value(storage, "vice_each_new", &self.vice_each_new);
         eframe::set_value(storage, "drive_unit", &self.drive.unit);
         eframe::set_value(storage, "dat_path", &self.dat_path);
         eframe::set_value(storage, "export", &self.export.saved());
@@ -804,9 +808,9 @@ impl eframe::App for App {
                 let _ = self.drive.poll();
             }
         }
-        for (child, dir) in &mut self.vice_runs {
-            if !matches!(child.try_wait(), Ok(None)) {
-                let _ = std::fs::remove_dir_all(&*dir);
+        for run in &mut self.vice_runs {
+            if !run.alive() {
+                run.remove_dirs();
             }
         }
     }

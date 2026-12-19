@@ -1211,6 +1211,7 @@ impl App {
         self.health_window(ctx);
         self.identify_window(ctx);
         self.export_window(ctx);
+        self.poll_vice(ctx);
         self.gallery_window(ctx, &mut acts);
         self.help_window(ctx);
         self.map_window(ctx, &mut acts, sel_now);
