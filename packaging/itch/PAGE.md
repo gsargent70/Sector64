@@ -55,8 +55,8 @@ Claude.
 
 ### Opens almost anything
 
-**Disks:** D64 (35, 40 and 42 tracks), D71, D81, D80, D82, G64, X64, and
-CMD D2M with its subdirectories.
+**Disks:** D64 (35, 40 and 42 tracks), D71, D81, D80, D82, G64, NIB, NBZ,
+X64, and CMD D2M with its subdirectories.
 **Archives and more:** T64, LNX, LBR, P00, Zip-Code sets, ARC/SDA,
 LHA/SFX, Wraptor 3, GEOS CVT, TAP tapes, CRT cartridges, SID tunes, and
 ZIP files holding any of them.
@@ -68,6 +68,7 @@ ZIP files holding any of them.
   gallery of every picture on a disk
 - Hex, PETSCII text, SID tune details and cartridge banks
 - Extract one file or the whole disk
+- Identify a disk by its checksums, with a DAT file you supply
 
 ### Edit and repair
 
@@ -80,9 +81,9 @@ ZIP files holding any of them.
 
 ### Real drives
 
-Write a disk image to a real 1541, 1571 or 1581, or read a floppy into an
-image, through a ZoomFloppy (or another XUM1541) and the free OpenCBM
-tools.
+Format a floppy, write a disk image to a real 1541, 1571 or 1581, or read a
+floppy into an image, through a ZoomFloppy (or another XUM1541) and the
+free OpenCBM tools.
 
 ### For scripts
 
