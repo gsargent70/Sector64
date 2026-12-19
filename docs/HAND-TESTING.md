@@ -116,7 +116,7 @@ can't have.
 - [ ] **81.** Open the NIB and NBZ files in your collection: each lists its
       files, and Tools > Disk Health reports on it. Those checked here were
       made by `nibconv`, not read from a floppy by `nibread`. (FMT-23, #153,
-      unreleased)
+      v1.0.23)
 
 ### VICE, or a C64
 
@@ -242,21 +242,21 @@ the three scratch disks Sector64 wrote for TOOL-03: keep them for this.
 - [ ] **78.** With the 1571 connected: Format Disk in 8… as "1571, both
       sides" on a scratch floppy, then Directory shows 1328 blocks free.
       Needs you because the drives are connected one at a time. (TOOL-10,
-      #152, unreleased)
+      #152, v1.0.23)
 - [ ] **79.** The same with the 1581 and a scratch disk, as "1581": 3160
-      blocks free. (TOOL-10, #152, unreleased)
+      blocks free. (TOOL-10, #152, v1.0.23)
 - [ ] **80.** Put a write-protect tab on a scratch floppy in the 1541 and
       format it, as 35 tracks and then as 40: each fails and says it's
-      write-protected. Needs you for the tab. (TOOL-10, #152, unreleased)
+      write-protected. Needs you for the tab. (TOOL-10, #152, v1.0.23)
 - [ ] **82.** With the 1571 connected, read a copy-protected floppy as a G64
       with "Keep the NIB too" ticked: both are saved, both open, and Tools >
       Disk Health says the same of each. Needs the 1571, as nibread can't use
-      the 1541 without a parallel cable. (TOOL-08, FMT-23, #154, unreleased)
+      the 1541 without a parallel cable. (TOOL-08, FMT-23, #154, v1.0.23)
 - [ ] **83.** With the 1571 connected, open a D64 with bad sectors in its
       error table, File > Convert To > G64, open that G64 and write it to a
       scratch floppy. Read the floppy back as a D64: Disk Health names the
       same bad sectors. Needs the 1571, as nibwrite can't use the 1541
-      without a parallel cable. (FMT-24, #157, unreleased)
+      without a parallel cable. (FMT-24, #157, v1.0.23)
 
 ### Windows PC
 
