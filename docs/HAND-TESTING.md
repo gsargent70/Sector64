@@ -211,6 +211,15 @@ datasette and a way to record one.
       put the TAP on the player, and `LOAD` each on a C64: they load and run.
       VICE loads them; this is for a real tape port. (FMT-27, #162, unreleased)
 
+### Flash cartridge
+
+You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
+
+- [ ] **85.** File > Make Cartridge… on a small BASIC program and on a
+      one-file game that begins with a SYS line: each CRT starts its program
+      when the C64 is switched on, and again after a reset. VICE starts them;
+      this is for a real C64. (FMT-29, #163, unreleased)
+
 ### Real drives
 
 You need: a C64 or C128 with its drives, and the ZoomFloppy. For 10-12,

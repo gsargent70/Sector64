@@ -85,6 +85,14 @@ struct Node {
     record_len: u8,
 }
 
+impl Node {
+    /// A program whose bytes could be read: a PRG, or a file of an archive
+    /// that doesn't record types.
+    fn is_program(&self) -> bool {
+        matches!(self.badge.as_str(), "prg" | "") && self.data.is_ok()
+    }
+}
+
 /// An open, editable disk and where it came from.
 struct EditDisk {
     disk: Disk,
@@ -500,6 +508,8 @@ enum Act {
     SaveArchiveAs,
     /// Write the focused pane's files out as a new disk or archive.
     ConvertTo(sector64::convert::Target),
+    /// Make a cartridge (a CRT) of the selected program.
+    MakeCartridge,
     /// Start the open disk, or the selected program, in VICE.
     RunVice,
     /// Dual-pane view: focus the other pane.

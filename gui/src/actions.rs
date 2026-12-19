@@ -731,6 +731,7 @@ impl App {
             Act::NewArchive => self.new_archive(),
             Act::SaveArchiveAs => self.save_archive(),
             Act::ConvertTo(to) => self.convert_to(to),
+            Act::MakeCartridge => self.make_cartridge(),
             Act::RunVice => self.run_vice(),
             Act::CheckForUpdates => {
                 self.updates.show = true;
@@ -1821,6 +1822,43 @@ impl App {
                 }
                 Err(e) => app.status = format!("Save failed: {e}"),
             }
+        });
+    }
+
+    /// File > Make Cartridge: the selected program as a CRT that starts it,
+    /// saved where a Save dialog says.
+    pub(crate) fn make_cartridge(&mut self) {
+        let node = self.pane.selected.and_then(|i| self.pane.nodes.get(i));
+        let Some(Node {
+            name, data: Ok(prg), ..
+        }) = node.filter(|n| n.is_program())
+        else {
+            self.status = "Select a program to make a cartridge of it".into();
+            return;
+        };
+        let name = name.clone();
+        let made = match sector64::cartridge::make(&name, prg, None) {
+            Ok(c) => c,
+            Err(e) => {
+                self.status = format!("Can't make a cartridge of \"{name}\": {e}");
+                return;
+            }
+        };
+        let dlg = rfd::FileDialog::new()
+            .add_filter("CRT", &["crt"])
+            .set_file_name(format!("{}.crt", safe_file_name(&name)));
+        self.ask(Pick::Save, dlg, move |app, path| {
+            let path = path.with_extension("crt");
+            app.status = match std::fs::write(&path, &made.crt) {
+                Ok(()) => format!(
+                    "Wrote {}: \"{name}\" in {} {}K cartridge, {}",
+                    path.file_name().unwrap_or_default().to_string_lossy(),
+                    if made.kib == 8 { "an" } else { "a" },
+                    made.kib,
+                    made.start
+                ),
+                Err(e) => format!("Save failed: {e}"),
+            };
         });
     }
 

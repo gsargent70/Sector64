@@ -160,6 +160,11 @@ impl App {
             self.windows.set(Win::Compare, false);
         }
         let can_run = self.vice_plan().is_ok();
+        let can_cart = self
+            .pane
+            .selected
+            .and_then(|i| self.pane.nodes.get(i))
+            .is_some_and(Node::is_program);
         // Reordering works on directory order, so not while sorted.
         let in_dir_order = self.pane.sort.is_none();
         let back_editable = self.back.editable();
@@ -313,6 +318,16 @@ impl App {
                     })
                     .response
                     .on_disabled_hover_text("open a disk or archive to convert it");
+                    if menu_entry(
+                        ui,
+                        can_cart,
+                        entry(&ic.blank, "Make Cartridge…", ""),
+                        "turn the selected program into a cartridge (a CRT) that \
+                         starts it when the C64 is switched on",
+                        "select a program to make a cartridge of it",
+                    ) {
+                        acts.push(Act::MakeCartridge);
+                    }
                     ui.separator();
                     // Add Files ▸ (pick several; the type for files whose
                     // name doesn't give one) — only with a disk/archive open.

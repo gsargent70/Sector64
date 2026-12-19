@@ -3,9 +3,11 @@
 //! ```text
 //! s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 //! s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
+//! s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
 //! ```
 //!
 //! The second form converts many at once, each to `<outdir>/<its name>.<format>`.
+//! The third makes a cartridge of one program.
 //!
 //! The input is any disk image (D64, D71, D81, G64, D2M, a Zip-Code set) or
 //! archive Sector64 reads. The output's extension picks its format. Disk to
@@ -14,8 +16,9 @@
 //! archive. A 1541 disk made into a G64 is written whole, with the bad
 //! sectors in its error table. A TAP holds the programs only, as a C64 saves
 //! them to tape. A `.prg` file is taken too, as a listing of one. Files in
-//! CMD subdirectories come along named by their paths (`DIR/NAME`), or with `--names name` by their own names. Files that can't
-//! go across are listed on stderr with the reason.
+//! CMD subdirectories come along named by their paths (`DIR/NAME`), or with
+//! `--names name` by their own names. Files that can't go across are listed
+//! on stderr with the reason.
 //!
 //! Exit status: 0 when every file went across, 1 when some were left out,
 //! 2 when nothing was written.
@@ -36,7 +39,8 @@ const ABOUT: &str = "convert a disk or archive to another format";
 const USAGE: &str = "usage: s64conv [--force] [--names path|name] <input> \
                      <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>\n       \
                      s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> \
-                     <input or folder>...";
+                     <input or folder>...\n       \
+                     s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>";
 
 const TROUBLE: u8 = 2;
 
@@ -45,6 +49,7 @@ fn main() -> ExitCode {
     let mut force = false;
     let mut names = FlatNames::Path;
     let (mut outdir, mut to_fmt, mut recursive) = (None, None, false);
+    let (mut program, mut start) = (None, None);
     let mut positional = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
@@ -60,6 +65,24 @@ fn main() -> ExitCode {
                     outdir = Some(v);
                 } else {
                     to_fmt = Some(v.to_string_lossy().into_owned());
+                }
+            }
+            Some("--program") => match args.next().and_then(|a| a.into_string().ok()) {
+                Some(name) => program = Some(name),
+                None => {
+                    eprintln!("s64conv: --program needs a program's name\n{USAGE}");
+                    return ExitCode::from(TROUBLE);
+                }
+            },
+            Some("--start") => {
+                start = args
+                    .next()
+                    .as_ref()
+                    .and_then(|a| a.to_str())
+                    .and_then(parse_address);
+                if start.is_none() {
+                    eprintln!("s64conv: --start takes an address: 49152, $C000 or 0xC000");
+                    return ExitCode::from(TROUBLE);
                 }
             }
             Some("--names") => {
@@ -79,7 +102,12 @@ fn main() -> ExitCode {
             None => positional.push(arg),
         }
     }
+    let for_crt = program.is_some() || start.is_some();
     if outdir.is_some() || to_fmt.is_some() || recursive {
+        if for_crt {
+            eprintln!("s64conv: --program and --start are for making one cartridge\n{USAGE}");
+            return ExitCode::from(TROUBLE);
+        }
         return batch(&positional, outdir, to_fmt, recursive, force, names);
     }
     let [input, output] = &positional[..] else {
@@ -91,9 +119,17 @@ fn main() -> ExitCode {
         .extension()
         .and_then(OsStr::to_str)
         .unwrap_or_default();
+    let to_crt = ext.eq_ignore_ascii_case("crt");
+    if for_crt && !to_crt {
+        eprintln!("s64conv: --program and --start are for a .crt output\n{USAGE}");
+        return ExitCode::from(TROUBLE);
+    }
+    if to_crt {
+        return cartridge(input, output, program.as_deref(), start, force);
+    }
     let Some(to) = Target::from_ext(ext) else {
         eprintln!(
-            "s64conv: {}: the output must end in .d64, .g64, .d71, .d81, .d80, .d82, .t64, .lnx, .lbr or .tap",
+            "s64conv: {}: the output must end in .d64, .g64, .d71, .d81, .d80, .d82, .t64, .lnx, .lbr, .tap or .crt",
             output.display()
         );
         return ExitCode::from(TROUBLE);
@@ -146,6 +182,86 @@ fn convert(path: &Path, to: Target, names: FlatNames) -> Result<Converted, Strin
     }
 }
 
+/// An address as it's usually written: `49152`, `$C000` or `0xC000`.
+fn parse_address(s: &str) -> Option<u16> {
+    match s.strip_prefix('$').or_else(|| s.strip_prefix("0x")) {
+        Some(hex) => u16::from_str_radix(hex, 16).ok(),
+        None => s.parse().ok(),
+    }
+}
+
+/// Make a cartridge of `input`'s program: the one named, or its only one.
+fn cartridge(
+    input: &Path,
+    output: &Path,
+    program: Option<&str>,
+    start: Option<u16>,
+    force: bool,
+) -> ExitCode {
+    let made = one_program(input, program).and_then(|(name, prg)| {
+        let c = sector64::cartridge::make(&name, &prg, start)
+            .map_err(|e| format!("can't make a cartridge of \"{name}\": {e}"))?;
+        if output.exists() && !force {
+            return Err(format!(
+                "{} already exists (--force replaces it)",
+                output.display()
+            ));
+        }
+        std::fs::write(output, &c.crt)
+            .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
+        Ok((name, c))
+    });
+    match made {
+        Ok((name, c)) => {
+            outln!(
+                "wrote {}: \"{name}\" in {} {}K cartridge, {}",
+                output.display(),
+                if c.kib == 8 { "an" } else { "a" },
+                c.kib,
+                c.start
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("s64conv: {e}");
+            ExitCode::from(TROUBLE)
+        }
+    }
+}
+
+/// The program called `wanted` in `input`, or its only one: name and bytes.
+fn one_program(input: &Path, wanted: Option<&str>) -> Result<(String, Vec<u8>), String> {
+    let files = match common::lone_prg(input)? {
+        Some(file) => vec![file],
+        None => common::load_any(input)?.files()?,
+    };
+    // Archives that record no types hold programs, as everywhere here.
+    let programs: Vec<_> = files
+        .into_iter()
+        .filter(|f| matches!(f.kind, "prg" | ""))
+        .collect();
+    let shown = input.display();
+    let at = match wanted {
+        Some(w) => programs
+            .iter()
+            .position(|f| f.name.eq_ignore_ascii_case(w))
+            .ok_or_else(|| format!("{shown}: no program called \"{w}\" in it"))?,
+        None if programs.len() == 1 => 0,
+        None if programs.is_empty() => return Err(format!("{shown}: no programs in it")),
+        None => {
+            return Err(format!(
+                "{shown}: {} programs in it, and a cartridge holds one: name it with --program",
+                programs.len()
+            ))
+        }
+    };
+    let file = programs.into_iter().nth(at).ok_or("no such program")?;
+    match file.data {
+        Ok(data) => Ok((file.name, data)),
+        Err(e) => Err(format!("{shown}: \"{}\": {e}", file.name)),
+    }
+}
+
 /// `-d OUTDIR --to FORMAT`: convert each input (folders expanded) to
 /// `OUTDIR/<its name>.<format>`, saying what each wrote or left out.
 fn batch(
@@ -161,6 +277,10 @@ fn batch(
         return ExitCode::from(TROUBLE);
     };
     let fmt = fmt.trim_start_matches('.').to_ascii_lowercase();
+    if fmt == "crt" {
+        eprintln!("s64conv: a cartridge holds one program: make each with its own command");
+        return ExitCode::from(TROUBLE);
+    }
     let Some(to) = Target::from_ext(&fmt) else {
         eprintln!("s64conv: --to takes d64, g64, d71, d81, d80, d82, t64, lnx, lbr or tap");
         return ExitCode::from(TROUBLE);

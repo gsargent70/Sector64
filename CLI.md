@@ -474,6 +474,7 @@ no difference to it.
 ```
 s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
+s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
 ```
 
 The second form converts many at once: each input (folders expanded) to
@@ -522,6 +523,28 @@ one program would.
   whole. A REL file goes into an LNX, which keeps its record length (its
   side sectors in front of its records, as Lynx keeps them); a T64 or LBR
   can't, so there it's left out with the reason.
+
+The third form makes a cartridge of one program: a generic 8K or 16K CRT
+that starts it when the C64 is switched on, for an emulator, a flash
+cartridge or an EPROM.
+
+- The input is a `.prg`, or a disk or archive with one program in it;
+  `--program` picks one by name from several.
+- A BASIC program is started with `RUN`, and has to fit in 8K (about 8,000
+  bytes), because a 16K cartridge covers the C64's BASIC. Machine code is
+  called where it loads, or at `--start` (`49152`, `$C000` or `0xC000`). A
+  program that begins with a `SYS` line can be up to about 16,000 bytes.
+- The program is copied to where it normally loads, so it has to load
+  between `$0400` and `$7FFF`, or `$C000` and `$CFFF`. It gets less memory
+  than usual: the cartridge stays at `$8000`.
+- A program that loads more files from disk still needs its disk.
+- A program that is a cartridge's own code (loaded at `$8000`, with its
+  `CBM80` mark) is put in a CRT as it is.
+
+```
+$ s64conv --program HELLO games.d64 hello.crt
+wrote hello.crt: "HELLO" in an 8K cartridge, started with RUN
+```
 
 It won't replace an existing output file unless given `--force`.
 

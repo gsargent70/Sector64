@@ -230,3 +230,40 @@ fn only_ask_waits_for_file_windows() {
     }
     assert!(seen > 3);
 }
+
+/// File > Make Cartridge saves a CRT of the selected program, and says why
+/// when it can't be one.
+#[test]
+fn make_cartridge_saves_a_crt_of_the_selected_program() {
+    let dir = std::env::temp_dir().join(format!("s64-cart-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut d = Disk::format("CARTS", "C1");
+    d.write_file("GAME", FileType::Prg, &[0x00, 0xC0, 0x60]).unwrap();
+    d.write_file("NOTES", FileType::Seq, b"text").unwrap();
+    d.write_file("HIGH", FileType::Prg, &[0x00, 0xA0, 0x60]).unwrap();
+    let mut app = app_with_disk();
+    app.pane.disk.as_mut().unwrap().disk = d;
+    app.pane.refresh();
+
+    app.pane.selected = Some(1);
+    app.apply(Act::MakeCartridge);
+    assert!(app.asking.is_none(), "a SEQ isn't a program");
+    assert!(app.status.contains("Select a program"), "{}", app.status);
+
+    app.pane.selected = Some(2);
+    app.apply(Act::MakeCartridge);
+    assert!(app.asking.is_none());
+    assert!(app.status.contains("loads at $A000"), "{}", app.status);
+
+    app.pane.selected = Some(0);
+    app.apply(Act::MakeCartridge);
+    app.answer(vec![dir.join("game")]);
+    assert_eq!(
+        app.status,
+        "Wrote game.crt: \"GAME\" in an 8K cartridge, started at $C000"
+    );
+    let crt = std::fs::read(dir.join("game.crt")).unwrap();
+    assert_eq!(sector64::crt::parse_crt(&crt).unwrap().name, "GAME");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

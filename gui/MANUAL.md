@@ -846,6 +846,23 @@ CONVERTING TO ANOTHER FORMAT
       into a T64 or LBR, and anything that doesn't fit.
   The command-line tool s64conv does the same (see CLI.md).
 
+MAKING A CARTRIDGE
+
+  File > Make Cartridge… turns the selected program into a CRT, a
+  cartridge that starts it when the C64 is switched on: for an
+  emulator, a flash cartridge or an EPROM. The status line says
+  whether it's an 8K or a 16K one, and how it starts.
+    - A BASIC program has to fit in 8K (about 8,000 bytes),
+      because a 16K cartridge covers the C64's BASIC.
+    - Machine code is started where it loads. A program that
+      begins with a SYS line can be up to about 16,000 bytes.
+    - It has to load between $0400 and $7FFF, or $C000 and
+      $CFFF. The cartridge stays at $8000, so the program has
+      less memory than usual.
+    - A program that loads more files still needs its disk.
+  If the code doesn't start where it loads, s64conv --start says
+  where (see CLI.md).
+
 
 ----------------------------------------------------------------
  10. VALIDATING AND REPAIRING A DISK

@@ -201,6 +201,15 @@ pub fn sys_address(prg: &[u8]) -> Option<u16> {
         .find_map(|(_, body)| line_sys(body))
 }
 
+/// Where a program that begins with a `SYS` jumps: machine code with a BASIC
+/// line in front to start it. `None` for any other program.
+pub fn sys_first(prg: &[u8]) -> Option<u16> {
+    let parsed = parse(prg)?;
+    let (_, body) = parsed.lines.first()?;
+    let start = body.iter().position(|&b| b != b' ')?;
+    (body[start] == 0x9E).then(|| line_sys(body)).flatten()
+}
+
 /// The number after the first `SYS` token outside quotes in a line, if it
 /// is one.
 fn line_sys(body: &[u8]) -> Option<u16> {

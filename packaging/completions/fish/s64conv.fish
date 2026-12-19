@@ -7,3 +7,5 @@ complete -c s64conv -l names -x
 complete -c s64conv -s r
 complete -c s64conv -s d
 complete -c s64conv -l to
+complete -c s64conv -l program -x
+complete -c s64conv -l start -x

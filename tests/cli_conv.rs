@@ -194,7 +194,10 @@ fn a_tap_holds_the_programs_and_a_lone_prg_converts() {
     // NOTES is a SEQ, so it's left out, and said.
     assert_eq!(code, Some(1));
     assert!(stdout.ends_with(": 12 files, 1 left out\n"), "{stdout}");
-    assert!(stderr.contains("left out \"NOTES\": only programs"), "{stderr}");
+    assert!(
+        stderr.contains("left out \"NOTES\": only programs"),
+        "{stderr}"
+    );
     let back = at.join("back.d64");
     assert_eq!(conv(&[&tap, &back]).0, Some(0));
     let read = |p: &Path, name: &str| {
@@ -211,4 +214,44 @@ fn a_tap_holds_the_programs_and_a_lone_prg_converts() {
     let d64 = at.join("one.d64");
     assert_eq!(conv(&[&prg, &d64]).0, Some(0));
     assert_eq!(read(&d64, "MY GAME"), [1, 8, 0, 0]);
+}
+
+#[test]
+fn a_cartridge_is_made_of_one_program() {
+    let at = dir("crt");
+    let src = source(&at);
+    let out = at.join("out.crt");
+    let opt = Path::new;
+    // Several programs: one has to be named, and exist.
+    let (code, _, err) = conv(&[&src, &out]);
+    assert_eq!(code, Some(2));
+    assert!(err.contains("name it with --program"), "{err}");
+    let (code, _, err) = conv(&[opt("--program"), opt("NOPE"), &src, &out]);
+    assert_eq!(code, Some(2));
+    assert!(err.contains("no program called \"NOPE\""), "{err}");
+    assert!(!out.exists());
+
+    let prg = at.join("tool.prg");
+    std::fs::write(&prg, [0x00, 0xC0, 0xEA, 0x60]).unwrap();
+    let (code, stdout, err) = conv(&[&prg, &out, opt("--start"), opt("$C001")]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(
+        stdout.ends_with(": \"TOOL\" in an 8K cartridge, started at $C001\n"),
+        "{stdout}"
+    );
+    let before = std::fs::read(&out).unwrap();
+    assert_eq!(sector64::crt::parse_crt(&before).unwrap().name, "TOOL");
+    // Not replaced without --force.
+    let (code, _, err) = conv(&[&prg, &out]);
+    assert_eq!(code, Some(2));
+    assert!(err.contains("--force replaces it"), "{err}");
+    assert!(std::fs::read(&out).unwrap() == before);
+
+    for bad in [
+        vec![opt("--start"), opt("$C000"), &prg, opt("x.d64")],
+        vec![opt("--start"), opt("$10000"), &prg, &out],
+        vec![opt("-d"), &at, opt("--to"), opt("crt"), &prg],
+    ] {
+        assert_eq!(conv(&bad).0, Some(2), "{bad:?}");
+    }
 }

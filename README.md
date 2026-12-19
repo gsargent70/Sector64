@@ -535,6 +535,7 @@ against a real disk.
 | `src/nib.rs`       | NIB and NBZ (nibtools raw tracks) decode → D64 |
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
 | `src/dat.rs`       | identify a file by its checksums in a DAT (TOSEC-style) |
+| `src/cartridge.rs` | a program as an autostarting 8K or 16K cartridge (CRT) |
 | `src/crt.rs`       | CRT cartridge images: header and chip packets |
 | `src/vlir.rs`      | GEOS VLIR files on a disk, read whole as a CVT |
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |

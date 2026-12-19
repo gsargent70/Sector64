@@ -7,9 +7,15 @@ _s64conv() {
         --names)
             return
             ;;
+        --program)
+            return
+            ;;
+        --start)
+            return
+            ;;
     esac
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--force --names -r -d --to -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--force --names -r -d --to --program --start -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))

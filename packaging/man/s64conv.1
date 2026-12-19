@@ -6,6 +6,7 @@ s64conv \- convert a disk or archive to another format
 .nf
 s64conv [\-\-force] [\-\-names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [\-\-force] [\-\-names path|name] [\-r] \-d <outdir> \-\-to <format> <input or folder>...
+s64conv [\-\-force] [\-\-program NAME] [\-\-start ADDRESS] <input> <output.crt>
 .fi
 .SH DESCRIPTION
 .PP
@@ -30,6 +31,25 @@ A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS files come alon
 None of the outputs has subdirectories, so the files in a CMD disk's subdirectories come along named by their paths, \fBTOOLS/EDIT\fR (cut to 16 characters), or with \fB\-\-names name\fR by their own names, \fBEDIT\fR. A name that's already there is left out with the reason.
 .IP \(bu 2
 Into an archive, a GEOS file goes as its CVT (its icon, description and every record; \fBs64conv\fR notes it), which goes back onto a GEOS disk whole. A REL file goes into an LNX, which keeps its record length (its side sectors in front of its records, as Lynx keeps them); a T64 or LBR can't, so there it's left out with the reason.
+.PP
+The third form makes a cartridge of one program: a generic 8K or 16K CRT that starts it when the C64 is switched on, for an emulator, a flash cartridge or an EPROM.
+.IP \(bu 2
+The input is a \fB.prg\fR, or a disk or archive with one program in it; \fB\-\-program\fR picks one by name from several.
+.IP \(bu 2
+A BASIC program is started with \fBRUN\fR, and has to fit in 8K (about 8,000 bytes), because a 16K cartridge covers the C64's BASIC. Machine code is called where it loads, or at \fB\-\-start\fR (\fB49152\fR, \fB$C000\fR or \fB0xC000\fR). A program that begins with a \fBSYS\fR line can be up to about 16,000 bytes.
+.IP \(bu 2
+The program is copied to where it normally loads, so it has to load between \fB$0400\fR and \fB$7FFF\fR, or \fB$C000\fR and \fB$CFFF\fR. It gets less memory than usual: the cartridge stays at \fB$8000\fR.
+.IP \(bu 2
+A program that loads more files from disk still needs its disk.
+.IP \(bu 2
+A program that is a cartridge's own code (loaded at \fB$8000\fR, with its \fBCBM80\fR mark) is put in a CRT as it is.
+.PP
+.RS 4
+.nf
+$ s64conv \-\-program HELLO games.d64 hello.crt
+wrote hello.crt: "HELLO" in an 8K cartridge, started with RUN
+.fi
+.RE
 .PP
 It won't replace an existing output file unless given \fB\-\-force\fR.
 .PP

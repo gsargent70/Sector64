@@ -240,6 +240,14 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   from each packet. Skipped without `x64sc`.
 - `tests/vice_tap.rs` loads the TAPs we write (`src/tapwrite.rs`) from tape
   on a C64 in `x64sc` and compares memory. `tapectrl 1` presses PLAY.
+- Running the test suites as background jobs of a script (`cmd &`) makes
+  `cancel_interrupts_the_tool…` fail: the shell starts them with Ctrl+C
+  ignored. Use `env --default-signal=INT cargo test … &`.
+- `tests/vice_cartridge.rs` starts the cartridges we make
+  (`src/cartridge.rs`) in `x64sc -cartcrt` and checks the program in
+  memory, and reads them with `cartconv -f`. A 16K cartridge hides BASIC's
+  ROM and a generic one can't switch itself off, so BASIC programs are 8K
+  only.
 - `tests/c1541_rel.rs` copies REL files `c1541` writes onto every disk
   kind and checks `c1541` reads them back record for record (`-read
   "name,l"`; a record length of 1 confuses its `-write "name,l,N"`)
