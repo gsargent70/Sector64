@@ -1,5 +1,6 @@
 //! Format conversion in one step: a disk or an archive's files, written out
-//! as a new D64, D71, D81, D80 or D82 disk or a T64, LNX or LBR archive.
+//! as a new D64, D71, D81, D80 or D82 disk, a T64, LNX or LBR archive, or a
+//! TAP tape.
 //!
 //! Disk to disk keeps each entry exactly (its name bytes, type, lock flag,
 //! and separators) through [`Disk::copy_file_from`], REL files included,
@@ -19,6 +20,7 @@ use crate::error::{Error, Result};
 use crate::g64;
 use crate::geometry::Geometry;
 use crate::listing::ListedFile;
+use crate::tapwrite::{self, write_tap};
 
 /// What to convert to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,11 +36,13 @@ pub enum Target {
     T64,
     Lnx,
     Lbr,
+    /// The programs as a C64 saves them to tape ([`crate::tapwrite`]).
+    Tap,
 }
 
 impl Target {
     /// Every target, disks first.
-    pub const ALL: [Target; 9] = [
+    pub const ALL: [Target; 10] = [
         Target::D64,
         Target::G64,
         Target::D71,
@@ -48,6 +52,7 @@ impl Target {
         Target::T64,
         Target::Lnx,
         Target::Lbr,
+        Target::Tap,
     ];
 
     /// The target a file extension names (any case, no dot).
@@ -69,6 +74,7 @@ impl Target {
             Target::T64 => "t64",
             Target::Lnx => "lnx",
             Target::Lbr => "lbr",
+            Target::Tap => "tap",
         }
     }
 
@@ -99,6 +105,7 @@ impl Target {
         match self {
             Target::Lnx => write_lnx(files),
             Target::Lbr => write_lbr(files),
+            Target::Tap => write_tap(files),
             _ => write_t64(files),
         }
     }
@@ -142,10 +149,19 @@ impl Converted {
 
     fn from_archive(
         to: Target,
-        files: Vec<ImportFile>,
-        skipped: Vec<(String, String)>,
+        mut files: Vec<ImportFile>,
+        mut skipped: Vec<(String, String)>,
         mut notes: Vec<(String, String)>,
     ) -> Converted {
+        if to == Target::Tap {
+            files.retain(|f| match tapwrite::refusal(f) {
+                Some(why) => {
+                    skipped.push((f.name.clone(), why.to_string()));
+                    false
+                }
+                None => true,
+            });
+        }
         if to == Target::T64 {
             notes.extend(
                 files
@@ -249,7 +265,9 @@ pub fn convert_disk_with(src: &Disk, to: Target, names: FlatNames) -> Result<Con
             }
             continue;
         }
-        let why = if e.file_type == FileType::Rel && to != Target::Lnx {
+        let why = if to == Target::Tap && src.is_geos_file(e) {
+            Some("a GEOS file can't be loaded from tape".to_string())
+        } else if e.file_type == FileType::Rel && to != Target::Lnx {
             Some("a REL file goes into an LNX only, which keeps its record length".to_string())
         } else {
             None

@@ -49,6 +49,7 @@ pub mod listing;
 pub mod lzhuf;
 pub mod tap;
 pub mod tapdecode;
+pub mod tapwrite;
 pub mod tokenize;
 pub mod undelete;
 pub mod vlir;

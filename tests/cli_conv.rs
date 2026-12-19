@@ -184,3 +184,31 @@ fn a_d64_becomes_a_g64_and_comes_back() {
     assert_ne!(code, Some(0));
     assert!(stderr.contains("must end in .d64"), "{stderr}");
 }
+
+#[test]
+fn a_tap_holds_the_programs_and_a_lone_prg_converts() {
+    let at = dir("tap");
+    let src = source(&at);
+    let tap = at.join("out.tap");
+    let (code, stdout, stderr) = conv(&[&src, &tap]);
+    // NOTES is a SEQ, so it's left out, and said.
+    assert_eq!(code, Some(1));
+    assert!(stdout.ends_with(": 12 files, 1 left out\n"), "{stdout}");
+    assert!(stderr.contains("left out \"NOTES\": only programs"), "{stderr}");
+    let back = at.join("back.d64");
+    assert_eq!(conv(&[&tap, &back]).0, Some(0));
+    let read = |p: &Path, name: &str| {
+        let d = Disk::load(std::fs::read(p).unwrap()).unwrap();
+        d.read_entry(&d.find_entry(name).unwrap().unwrap()).unwrap()
+    };
+    for i in 0..12 {
+        let name = format!("FILE{i}");
+        assert!(read(&back, &name) == read(&src, &name), "{name}");
+    }
+
+    let prg = at.join("my game.prg");
+    std::fs::write(&prg, [1, 8, 0, 0]).unwrap();
+    let d64 = at.join("one.d64");
+    assert_eq!(conv(&[&prg, &d64]).0, Some(0));
+    assert_eq!(read(&d64, "MY GAME"), [1, 8, 0, 0]);
+}

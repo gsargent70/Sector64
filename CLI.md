@@ -472,7 +472,7 @@ no difference to it.
 ### `s64conv` — convert a disk or archive to another format
 
 ```
-s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 ```
 
@@ -483,7 +483,8 @@ name don't overwrite each other.
 
 Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, NIB, NBZ, D2M, or a
 Zip-Code set) or archive (any Sector64 reads) to a new disk or archive, whose
-format the output's extension picks.
+format the output's extension picks. A `.prg` file works too, as a disk of
+one program would.
 
 - Disk to disk keeps each entry exactly: its name, type and lock flag,
   separator lines, and the disk's name and ID.
@@ -503,6 +504,11 @@ format the output's extension picks.
   floppy. Any other disk, or an archive, goes onto a new 35-track disk
   first. A disk read from a G64, NIB or NBZ can't be made into a G64: only
   its sectors are read, so its copy protection would be lost.
+- A TAP holds the programs as a C64 saves them to tape, for TAPuino, a real
+  datasette or an emulator: `LOAD` finds them by name, in the disk's order.
+  Only programs go on it; SEQ, USR, REL and GEOS files are left out with the
+  reason. It loads at the C64's own tape speed, about 15 KB in five
+  minutes: there's no turbo loader.
 - A GEOS disk becomes a GEOS disk (a D64, D71 or D81), so its GEOS files
   come along whole, and so do the files on its border. GEOS doesn't use an
   8050 or 8250, so going to a D80 or D82 its GEOS files are listed with the

@@ -132,6 +132,24 @@ pub fn load_any(path: &std::path::Path) -> Result<Loaded, String> {
     load_bytes(&shown.to_string(), name, bytes)
 }
 
+/// `path` as a listing of one program, when it's named `.prg`.
+#[allow(dead_code)]
+pub fn lone_prg(path: &std::path::Path) -> Result<Option<sector64::listing::ListedFile>, String> {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if !name.to_ascii_lowercase().ends_with(".prg") {
+        return Ok(None);
+    }
+    let bytes =
+        std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    Ok(Some(sector64::listing::ListedFile {
+        name: sector64::build::cbm_name(&name),
+        kind: "prg",
+        data: Ok(bytes),
+        packed: None,
+        record_len: 0,
+    }))
+}
+
 /// [`load_any`] for bytes already read: `name` (its extension) picks the
 /// archive format, and its stem names whatever is made from it.
 fn load_bytes(shown: &str, name: &str, bytes: Vec<u8>) -> Result<Loaded, String> {

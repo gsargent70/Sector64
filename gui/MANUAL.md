@@ -810,8 +810,8 @@ CONVERTING TO ANOTHER FORMAT
 
   File > Convert To ▸ writes everything in the pane (unsaved
   edits included) to a new file of another format: a D64, G64, D71,
-  D81, D80 or D82 disk, or a T64, LNX or LBR archive. Pick the
-  format, then where to save it. The pane itself doesn't change.
+  D81, D80 or D82 disk, a T64, LNX or LBR archive, or a TAP
+  tape. Pick the format, then where to save it. The pane itself doesn't change.
     - Disk to disk keeps each entry exactly: names, types,
       locks, separator lines, and the disk's name and ID.
     - An archive made into a disk is named after the archive.
@@ -825,6 +825,10 @@ CONVERTING TO ANOTHER FORMAT
       its copy protection would be lost.
     - Separators are left out of an archive. A T64 stores
       every file as PRG; use LNX or LBR to keep SEQ and USR.
+    - A TAP holds the programs the way a C64 saves them to
+      tape, for TAPuino, a real datasette or an emulator. Only
+      PRG files go on it. It loads at the C64's own tape speed:
+      there's no turbo loader.
     - Disk to disk, REL files come along, with new side
       sectors. So do REL files from an LNX (or an .R00), which
       says how long their records are.

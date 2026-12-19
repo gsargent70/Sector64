@@ -14,7 +14,7 @@ ideas for later.
 - A feature's row is updated in the same change that builds it.
 
 **Status:** `Idea` (captured) · `Planned` (wanted) · `Doing` (on a branch,
-PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #PR)` until the
+PR in Notes) · `Done vX.Y.Z` (shipped; `Done (unreleased, #162)` until the
 release) · `Dropped` (reason in Notes)
 
 **Size:** `S` an afternoon · `M` a day or two · `L` several PRs
@@ -66,7 +66,7 @@ ends).
 | FMT-24 | Write a G64 from a D64, with the error table's bad sectors written bad, for emulators and `nibwrite` | M | Done v1.0.23 | File > Convert To > G64 and `s64conv`; `g64::from_disk`: 20, 21, 22, 23, 27 and 29 read as the same error on a 1541 (24 as 23, since a 1541 never gives 24); 40 tracks too; other disks and archives go onto a D64 first; refused for a disk read from a G64 or NIB, whose protection isn't kept. Checked with `nibconv`, `c1541` and the 1541's ROM in VICE (`tests/g64_write.rs`) |
 | FMT-25 | More CMD images: D1M and D4M, and DHD hard-drive images with several partitions | M | Idea | follow-up to FMT-03 |
 | FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S | Done v1.0.22 | started 2026-12-08: new 40-track disks in SpeedDOS ($C0), DolphinDOS ($AC) or stock layout (`Disk::format_40`, `s64write format … speeddos/dolphindos/d64-40`, New Disk's D64/40); files run onto 36-40 under SpeedDOS/DolphinDOS; 42-track D64s (205,312/206,114 bytes) open, and 41-42 are never written (no DOS's BAM has them); `c1541` reads back files written across 36-40 (it knows neither extended BAM, so the layouts come from the published format); a disk with 36-40 all full can't show its DOS and opens as stock |
-| FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M | Idea | the reverse of FMT-15; check by loading in VICE |
+| FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M | Done (unreleased, #162) | the reverse of FMT-15: `src/tapwrite.rs`, File > Convert To > TAP and `s64conv` (a `.prg` as input too); programs only, the rest listed with why; `tests/vice_tap.rs` loads them from tape on a C64 in VICE and compares memory |
 | FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Idea | FMT-15 reports turbo parts but can't read them |
 | FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M | Idea | check with cartconv and x64sc |
 | FMT-30 | Make an EasyFlash cartridge: many PRGs (picked, or all of a disk's programs) into one EasyFlash CRT (up to 1 MB) with a start menu that lists them and runs the one picked | M | Idea | set E; the user's idea, 2026-12-08; FMT-29's big brother: needs our own clean-room menu and a small file system in the flash banks (no EasyFlash or EasyProg code); the CRT reader already knows the EasyFlash type (32); check with `cartconv` and by running it in `x64sc` (`-cartcrt`) |

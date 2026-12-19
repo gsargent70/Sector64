@@ -231,11 +231,15 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   zlib strategy (default, filtered, Huffman-only, RLE, fixed) at levels 0,
   1, 6 and 9, and stored and deflated ZIPs. Skipped without `python3`.
 - `tests/vice_bootmenu.rs` runs a boot menu on a C64 in VICE's **`x64sc`**
-  (`-console -sounddev dummy -warp`, remote monitor on a port from the PID):
+  (`tests/vice/mod.rs`: no window or sound, warp, remote monitor on a free
+  port; use it for any new test on a C64):
   it waits for WHICH in screen RAM, pokes a number and RETURN into the
   keyboard buffer ($0277/$C6), and waits for the picked program's output.
   The monitor's first reply line follows the previous prompt on the same
-  line. Skipped without `x64sc`.
+  line, it prints an extra prompt when it opens, and it takes one command
+  from each packet. Skipped without `x64sc`.
+- `tests/vice_tap.rs` loads the TAPs we write (`src/tapwrite.rs`) from tape
+  on a C64 in `x64sc` and compares memory. `tapectrl 1` presses PLAY.
 - `tests/c1541_rel.rs` copies REL files `c1541` writes onto every disk
   kind and checks `c1541` reads them back record for record (`-read
   "name,l"`; a record length of 1 confuses its `-write "name,l,N"`)

@@ -202,6 +202,15 @@ with CMD's ROM).
       drive (or its own directory listing) that it's where the drive would
       have put it, from track 1 sector 64 on. (DISK-13, #110, v1.0.20)
 
+### Tape
+
+You need: a TAPuino, or another player that plays TAP files, or a
+datasette and a way to record one.
+
+- [ ] **84.** File > Convert To > TAP on a disk with two or three programs,
+      put the TAP on the player, and `LOAD` each on a C64: they load and run.
+      VICE loads them; this is for a real tape port. (FMT-27, #162, unreleased)
+
 ### Real drives
 
 You need: a C64 or C128 with its drives, and the ZoomFloppy. For 10-12,

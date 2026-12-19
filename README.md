@@ -540,6 +540,7 @@ against a real disk.
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |
 | `src/tap.rs`       | TAP datasette pulse-stream decode |
 | `src/tapdecode.rs` | the C64's own tape format: the files on a TAP |
+| `src/tapwrite.rs`  | programs to a TAP, in that format |
 | `src/bin/s64tap.rs` | CLI: summarise a TAP tape image and list its files |
 | `src/wr3.rs`       | Wraptor-3 archive container walk + LZ decompressor |
 | `src/bin/s64wr3.rs` | CLI: list / extract a Wraptor-3 archive |

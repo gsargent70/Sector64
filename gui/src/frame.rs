@@ -291,7 +291,8 @@ impl App {
                                 ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                                 for to in sector64::convert::Target::ALL {
                                     let kind = match to {
-                                        sector64::convert::Target::T64 => "tape",
+                                        sector64::convert::Target::T64
+                                        | sector64::convert::Target::Tap => "tape",
                                         t if t.is_disk() => "disk",
                                         _ => "archive",
                                     };

@@ -1,7 +1,7 @@
 //! `s64conv` — convert a disk image or archive to another format in one step.
 //!
 //! ```text
-//! s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>
+//! s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 //! s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 //! ```
 //!
@@ -12,8 +12,9 @@
 //! disk keeps every entry exactly (names, types, lock flags, separators) and
 //! the disk's name and ID; an archive made into a disk is named after the
 //! archive. A 1541 disk made into a G64 is written whole, with the bad
-//! sectors in its error table. Files in CMD subdirectories come along named by their paths
-//! (`DIR/NAME`), or with `--names name` by their own names. Files that can't
+//! sectors in its error table. A TAP holds the programs only, as a C64 saves
+//! them to tape. A `.prg` file is taken too, as a listing of one. Files in
+//! CMD subdirectories come along named by their paths (`DIR/NAME`), or with `--names name` by their own names. Files that can't
 //! go across are listed on stderr with the reason.
 //!
 //! Exit status: 0 when every file went across, 1 when some were left out,
@@ -33,7 +34,7 @@ use sector64::convert::{convert_disk_with, convert_files, Converted, Target};
 const ABOUT: &str = "convert a disk or archive to another format";
 
 const USAGE: &str = "usage: s64conv [--force] [--names path|name] <input> \
-                     <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr>\n       \
+                     <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>\n       \
                      s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> \
                      <input or folder>...";
 
@@ -92,7 +93,7 @@ fn main() -> ExitCode {
         .unwrap_or_default();
     let Some(to) = Target::from_ext(ext) else {
         eprintln!(
-            "s64conv: {}: the output must end in .d64, .g64, .d71, .d81, .d80, .d82, .t64, .lnx or .lbr",
+            "s64conv: {}: the output must end in .d64, .g64, .d71, .d81, .d80, .d82, .t64, .lnx, .lbr or .tap",
             output.display()
         );
         return ExitCode::from(TROUBLE);
@@ -134,6 +135,9 @@ fn main() -> ExitCode {
 
 /// Read `path` as a disk image (or Zip-Code set) or an archive and convert it.
 fn convert(path: &Path, to: Target, names: FlatNames) -> Result<Converted, String> {
+    if let Some(file) = common::lone_prg(path)? {
+        return Ok(convert_files(&file.name.clone(), &[file], to));
+    }
     match common::load_any(path)? {
         Loaded::Disk(disk) => {
             convert_disk_with(&disk, to, names).map_err(|e| format!("{}: {e}", path.display()))
@@ -158,7 +162,7 @@ fn batch(
     };
     let fmt = fmt.trim_start_matches('.').to_ascii_lowercase();
     let Some(to) = Target::from_ext(&fmt) else {
-        eprintln!("s64conv: --to takes d64, g64, d71, d81, d80, d82, t64, lnx or lbr");
+        eprintln!("s64conv: --to takes d64, g64, d71, d81, d80, d82, t64, lnx, lbr or tap");
         return ExitCode::from(TROUBLE);
     };
     if inputs.is_empty() {
