@@ -252,7 +252,7 @@ fn expand(
             let mut found: Vec<PathBuf> = std::fs::read_dir(&dir)
                 .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
                 .flatten()
-                .filter(|e| wildcard(&pat, &e.file_name().to_string_lossy()))
+                .filter(|e| sector64::anyfile::wildcard(&pat, &e.file_name().to_string_lossy()))
                 .map(|e| e.path())
                 .filter(|p| p.is_file())
                 .collect();
@@ -266,31 +266,4 @@ fn expand(
         }
     }
     Ok(out)
-}
-
-/// Whether `name` matches `pattern`, where `*` is any run of characters and
-/// `?` any one, letters in either case (as Windows matches).
-fn wildcard(pattern: &str, name: &str) -> bool {
-    let (p, n): (Vec<char>, Vec<char>) = (
-        pattern.to_lowercase().chars().collect(),
-        name.to_lowercase().chars().collect(),
-    );
-    let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
-    while ni < n.len() {
-        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
-            pi += 1;
-            ni += 1;
-        } else if pi < p.len() && p[pi] == '*' {
-            star = Some(pi);
-            mark = ni;
-            pi += 1;
-        } else if let Some(s) = star {
-            pi = s + 1;
-            mark += 1;
-            ni = mark;
-        } else {
-            return false;
-        }
-    }
-    p[pi..].iter().all(|&c| c == '*')
 }

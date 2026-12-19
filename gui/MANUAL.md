@@ -846,6 +846,30 @@ CONVERTING TO ANOTHER FORMAT
       into a T64 or LBR, and anything that doesn't fit.
   The command-line tool s64conv does the same (see CLI.md).
 
+SEARCHING A WHOLE COLLECTION
+
+  Tools > Collection… keeps a catalog of a folder of disk images
+  and archives, and the folders in it: the name, type and size of
+  every file inside them. Choose the folder once; after that,
+  Update reads only the images that are new or changed. Nothing in
+  the folder is ever changed.
+    Search         Type part of a name: a file's, a disk's or an
+                   image's. * and ? stand for any characters and
+                   any one (then it's the whole name).
+    Same disks     Images that hold the same files, whatever their
+                   format.
+    Same files     Files there's more than one of, by what's in
+                   them and not by name, the biggest waste first.
+    Can't be read  Images that are damaged, with why.
+  Double-click a line (or choose it and press Open) to open its
+  image with that file selected.
+  The catalog works with the collection's drive unplugged; only
+  Update and Open need it. If the folder is missing or empty,
+  Update says so and forgets nothing.
+  The command-line tool s64cat does the same for scripts, with as
+  many catalogs as you like (see CLI.md). To search inside files,
+  use s64find.
+
 EXPORTING FOR SD2IEC, PI1541 OR KUNG FU FLASH
 
   File > Export for a Device… copies a folder of disk images to an

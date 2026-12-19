@@ -50,7 +50,7 @@ disks is made up by `make_demo.py`; never use a commercial disk.
 Sector64 opens Commodore 64 disk images and archives, shows you what's
 inside, lets you fix and change them, and writes them back to a real
 floppy. It looks like a C64 screen, runs on Linux, Windows and Mac, and
-comes with fourteen command-line tools for scripts. Made by gsargent and
+comes with fifteen command-line tools for scripts. Made by gsargent and
 Claude.
 
 ### Opens almost anything
@@ -87,7 +87,7 @@ free OpenCBM tools.
 
 ### For scripts
 
-Fourteen command-line tools list, extract, convert, check and build disks,
+Fifteen command-line tools list, extract, convert, check and build disks,
 with JSON output, man pages and shell completions, and they work on whole
 folders at once. Everything is written from scratch in safe Rust, so a
 damaged or crafted disk image can't crash it.

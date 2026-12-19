@@ -14,6 +14,7 @@ mod actions;
 mod ask;
 mod basic_ui;
 #[cfg(debug_assertions)]
+mod collection_ui;
 mod debug_hooks;
 mod dialogs;
 mod dirpng;
@@ -358,6 +359,8 @@ struct App {
     /// looks in (saved; empty for none).
     identify: Option<identify_ui::Identify>,
     dat_path: String,
+    /// Tools > Collection.
+    collection: collection_ui::Collection,
     /// File > Export for a Device.
     export: export_ui::Export,
     /// The type the Undelete window restores files as (0 PRG, 1 SEQ, 2 USR).
@@ -516,6 +519,8 @@ enum Act {
     ConvertTo(sector64::convert::Target),
     /// Make a cartridge (a CRT) of the selected program.
     MakeCartridge,
+    /// Open the Collection window.
+    Collection,
     /// Open the Export for a Device window.
     Export,
     /// Start the open disk, or the selected program, in VICE.
@@ -757,6 +762,9 @@ impl FramePacer {
     }
 }
 
+/// What the desktop, and the folder settings are kept in, know it by.
+const APP_ID: &str = "sector64-gui";
+
 impl eframe::App for App {
     /// Persist app state (window geometry is saved by eframe itself).
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -871,7 +879,7 @@ fn main() -> eframe::Result<()> {
     #[allow(unused_mut)]
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_app_id("sector64-gui")
+            .with_app_id(APP_ID)
             .with_inner_size([960.0, 640.0])
             .with_icon(std::sync::Arc::new(icon)),
         persist_window: true,
@@ -902,6 +910,9 @@ fn main() -> eframe::Result<()> {
             #[cfg(target_os = "macos")]
             mac::guard_quit(&cc.egui_ctx);
             let mut app = App::new(&initial, cc.storage);
+            if let Some(dir) = eframe::storage_dir(APP_ID) {
+                app.collection.file = dir.join("collection.s64cat");
+            }
             app.font_builtin = !load_font(&cc.egui_ctx, app.builtin_font, app.regular_font);
             app.font_loaded = Some((app.builtin_font, app.regular_font));
             apply_c64_theme(&cc.egui_ctx);

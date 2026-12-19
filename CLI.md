@@ -469,6 +469,53 @@ With `--json`: `pattern`, `hex`, and `files`, each with `input`, `name`,
 `first_block` (`{track, sector, byte}` on a disk, else `null`). `-l` makes
 no difference to it.
 
+### `s64cat` — keep a catalog of a collection
+
+```
+s64cat update [--forget FOLDER] <catalog> [<folder>...]
+s64cat find   [--json] <catalog> <name>
+s64cat dups   [--files] [--json] <catalog>
+s64cat list   [--json] <catalog>
+```
+
+Catalogs a whole collection in one text file: every disk image, archive and
+program in a folder and the folders in it, and every file inside them. The
+catalog can be searched at once, with the collection's drive unplugged.
+
+- `update` makes the catalog, or brings it up to date. The folders are named
+  the first time (or to add more); after that the catalog is enough. Only
+  images that are new or changed are read, by their size and date.
+  - Images that can't be read are named, with why, and stay in the catalog
+    without files.
+  - When a folder has gone, or is empty where it had images, its drive is
+    probably not connected: that's an error, and nothing is forgotten. For a
+    folder that's gone for good, use `--forget`.
+- `find` looks for a name among the files, the disks' names and the images'
+  own names: part of it, in either case, or with `*` and `?` the whole of it
+  (quote it, or the shell takes them). To search inside files, use
+  `s64find`.
+- `dups` lists the images that hold the same files, whatever their format: a
+  D64, a G64 and a ZIP of one disk are alike. `--files` lists the files
+  there's more than one of, by their bytes and whatever their names, with
+  the most space taken by copies first.
+- `list` lists every image: what it is, its disk's name, how many files.
+- `--json` gives each file's SHA-1 too.
+
+Nothing in the collection is ever changed. Exit status: `find` and `dups`
+end with 0 when they found something and 1 when not, as `grep` does;
+`update` with 1 when something couldn't be read; all with 2 on an error.
+
+```
+$ s64cat update c64.cat ~/c64
+c64.cat: 1204 images, 18377 files (1204 read, 0 gone)
+$ s64cat find c64.cat "boulder*"
+/home/me/c64/games/b12.d64: "BOULDER DASH" prg 16128
+$ s64cat dups c64.cat
+2 images with the same 9 files:
+  /home/me/c64/games/b12.d64
+  /home/me/c64/new/boulder.zip
+```
+
 ### `s64conv` — convert a disk or archive to another format
 
 ```
@@ -841,6 +888,7 @@ s64tap game.tap
 | `s64cmp`     | Compare two disks or archives             | stdout + exit|
 | `s64conv`    | Convert a disk or archive to another format | the output |
 | `s64find`    | Search disks and archives for text or bytes | stdout + exit|
+| `s64cat`     | Catalog a collection, search it, find duplicates | the catalog |
 | `s64write`   | Create / edit a disk, its directory too   | the image    |
 | `s64basic`   | Turn a BASIC program's text into a PRG    | the PRG      |
 | `s64pack`    | Create a t64/lnx/lbr/p00 archive          | the archive  |

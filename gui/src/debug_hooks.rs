@@ -5,8 +5,8 @@
 //! `SECTOR64_DEBUG` is a `;`-separated list, applied once the file given on
 //! the command line has loaded:
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
-//! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|export|`
-//! `undelete|gallery|newdisk|updates|hex|settings` · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
+//! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|export|collection|`
+//! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
 
 use crate::*;
 
@@ -63,6 +63,7 @@ impl App {
                     self.pane.refresh();
                 }
                 "status" => self.status = value.to_string(),
+                "collection" => self.collection.query = value.to_string(),
                 "zoom" => {
                     if let Ok(z) = value.parse::<f32>() {
                         self.text_size.size = z;
@@ -80,6 +81,7 @@ impl App {
                     "compare" => self.windows.set(Win::Compare, true),
                     "validate" => self.apply(Act::Validate),
                     "health" => self.apply(Act::Health),
+                    "collection" => self.apply(Act::Collection),
                     "export" => self.apply(Act::Export),
                     "identify" => self.apply(Act::Identify),
                     "undelete" => self.windows.set(Win::Undelete, true),

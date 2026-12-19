@@ -465,6 +465,7 @@ cargo run --bin s64basic -- menu.txt menu.prg            # BASIC text to a PRG
 cargo run --bin s64cmp -- a.d64 b.d64                    # compare two disks
 cargo run --bin s64conv -- disk.d64 disk.d81             # convert to another format
 cargo run --bin s64find -- "high score" *.d64            # search inside the files
+cargo run --bin s64cat -- update c64.cat ~/c64          # catalog a whole collection
 cargo run --bin s64ls -- --json disk.d64                # the listing as JSON
 cargo run --bin s64val -- -r ~/c64                      # check a whole collection
 cargo run --bin s64conv -- -d out --to d81 games/        # convert a folder of disks
@@ -538,6 +539,7 @@ against a real disk.
 | `src/cartridge.rs` | a program as an autostarting 8K or 16K cartridge (CRT) |
 | `src/device.rs` | a collection copied for SD2IEC, Pi1541 and Kung Fu Flash |
 | `src/anyfile.rs` | opening a path as whatever it holds; finding files in folders |
+| `src/catalog.rs` | a collection's catalog: what's in every image, search, duplicates |
 | `src/crt.rs`       | CRT cartridge images: header and chip packets |
 | `src/vlir.rs`      | GEOS VLIR files on a disk, read whole as a CVT |
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |
@@ -561,6 +563,7 @@ against a real disk.
 | `src/convert.rs`   | one disk or archive written out as another format |
 | `src/bin/s64conv.rs` | CLI: convert a disk or archive to another format |
 | `src/search.rs`    | text (any C64 case) and hex-pattern search inside files |
+| `src/bin/s64cat.rs` | CLI: a collection's catalog, search and duplicates |
 | `src/bin/s64find.rs` | CLI: search disks and archives for text or bytes |
 | `src/diredit.rs`   | directory editing: reorder, separators, lock, disk name and ID |
 | `src/bin/s64write.rs` | CLI: format, add, delete, rename, and edit the directory |

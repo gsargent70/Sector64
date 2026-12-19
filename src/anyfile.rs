@@ -4,7 +4,7 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use crate::listing::{read_archive, zipcode_parts, ListedFile};
+use crate::listing::{opens, read_archive, zipcode_parts, ListedFile};
 
 /// A disk image or archive read from a path, whichever it is.
 pub enum Loaded {
@@ -65,13 +65,31 @@ pub fn lone_prg(path: &Path) -> Result<Option<ListedFile>, String> {
         return Ok(None);
     }
     let bytes = std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    Ok(Some(ListedFile {
-        name: crate::build::cbm_name(&name),
+    Ok(Some(lone(&name, bytes)))
+}
+
+/// A program in a file of its own, as a listing of one: `name` is the
+/// file's.
+pub fn lone(name: &str, bytes: Vec<u8>) -> ListedFile {
+    ListedFile {
+        name: crate::build::cbm_name(name),
         kind: "prg",
         data: Ok(bytes),
         packed: None,
         record_len: 0,
-    }))
+    }
+}
+
+/// Whether a file found in a folder belongs to a collection: an image, an
+/// archive, a program, or the first part of a Zip-Code set.
+pub fn collectable(name: &str) -> bool {
+    // The set's other parts go with the first, whatever their extension.
+    if matches!(name.as_bytes(), [b'2'..=b'4', b'!', ..]) {
+        return false;
+    }
+    opens(name)
+        || name.to_ascii_lowercase().ends_with(".prg")
+        || (name.starts_with("1!") && name.len() > 2)
 }
 
 /// [`load_any`] for bytes already read: `shown` names the file in errors,
@@ -111,38 +129,102 @@ pub fn walk(
     keep: &dyn Fn(&str) -> bool,
     out: &mut Vec<PathBuf>,
 ) -> Result<(), String> {
-    walk_in(dir, recursive, keep, &mut Vec::new(), out)
+    let mut unread = Vec::new();
+    Walk {
+        recursive,
+        keep,
+        inside: Vec::new(),
+        out,
+        unread: &mut unread,
+    }
+    .folder(dir)?;
+    match unread.into_iter().next() {
+        Some((_, why)) => Err(why),
+        None => Ok(()),
+    }
 }
 
-fn walk_in(
+/// [`walk`], folders and all, going on past those inside that can't be read:
+/// they're added to `unread`, with why.
+pub fn walk_past(
     dir: &Path,
-    recursive: bool,
     keep: &dyn Fn(&str) -> bool,
-    inside: &mut Vec<PathBuf>,
     out: &mut Vec<PathBuf>,
+    unread: &mut Vec<(PathBuf, String)>,
 ) -> Result<(), String> {
-    let failed = |e| format!("cannot read {}: {e}", dir.display());
-    let real = dir.canonicalize().map_err(failed)?;
-    if inside.contains(&real) {
-        return Ok(());
+    Walk {
+        recursive: true,
+        keep,
+        inside: Vec::new(),
+        out,
+        unread,
     }
-    inside.push(real);
-    let mut entries: Vec<_> = std::fs::read_dir(dir).map_err(failed)?.flatten().collect();
-    entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
-    for e in entries {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
+    .folder(dir)
+}
+
+struct Walk<'a> {
+    recursive: bool,
+    keep: &'a dyn Fn(&str) -> bool,
+    /// The folders it's in, so a link back to one isn't followed.
+    inside: Vec<PathBuf>,
+    out: &'a mut Vec<PathBuf>,
+    unread: &'a mut Vec<(PathBuf, String)>,
+}
+
+impl Walk<'_> {
+    fn folder(&mut self, dir: &Path) -> Result<(), String> {
+        let failed = |e| format!("cannot read {}: {e}", dir.display());
+        let real = dir.canonicalize().map_err(failed)?;
+        if self.inside.contains(&real) {
+            return Ok(());
         }
-        let p = e.path();
-        if p.is_dir() {
-            if recursive {
-                walk_in(&p, recursive, keep, inside, out)?;
+        let mut entries: Vec<_> = std::fs::read_dir(dir).map_err(failed)?.flatten().collect();
+        entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
+        self.inside.push(real);
+        for e in entries {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
             }
-        } else if keep(&name) {
-            out.push(p);
+            let p = e.path();
+            if p.is_dir() {
+                if self.recursive {
+                    if let Err(why) = self.folder(&p) {
+                        self.unread.push((p, why));
+                    }
+                }
+            } else if (self.keep)(&name) {
+                self.out.push(p);
+            }
+        }
+        self.inside.pop();
+        Ok(())
+    }
+}
+
+/// Whether `name` matches `pattern`, where `*` is any run of characters and
+/// `?` any one, letters in either case (as Windows matches).
+pub fn wildcard(pattern: &str, name: &str) -> bool {
+    let (p, n): (Vec<char>, Vec<char>) = (
+        pattern.to_lowercase().chars().collect(),
+        name.to_lowercase().chars().collect(),
+    );
+    let (mut pi, mut ni, mut star, mut mark) = (0, 0, None, 0);
+    while ni < n.len() {
+        if pi < p.len() && (p[pi] == '?' || p[pi] == n[ni]) {
+            pi += 1;
+            ni += 1;
+        } else if pi < p.len() && p[pi] == '*' {
+            star = Some(pi);
+            mark = ni;
+            pi += 1;
+        } else if let Some(s) = star {
+            pi = s + 1;
+            mark += 1;
+            ni = mark;
+        } else {
+            return false;
         }
     }
-    inside.pop();
-    Ok(())
+    p[pi..].iter().all(|&c| c == '*')
 }

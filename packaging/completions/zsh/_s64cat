@@ -1,0 +1,11 @@
+#compdef s64cat
+# Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
+
+_arguments -s \
+  '--forget:value: ' \
+  '--json' \
+  '--files' \
+  '(- *)'{-h,--help}'[show what it is for and its usage]' \
+  '(- *)'{-V,--version}'[show its version]' \
+  '1:command:(update find dups list)' \
+  '*:file:_files'

@@ -472,7 +472,7 @@ fn md5(bytes: &[u8]) -> [u8; 16] {
 }
 
 /// SHA-1 (RFC 3174).
-fn sha1(bytes: &[u8]) -> [u8; 20] {
+pub(crate) fn sha1(bytes: &[u8]) -> [u8; 20] {
     let mut h = [
         0x6745_2301u32,
         0xefcd_ab89,

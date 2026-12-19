@@ -162,6 +162,7 @@ impl App {
             std::mem::swap(&mut self.pane, &mut self.back);
         }
         self.finish_open(&l.path, opened);
+        self.pick_from_collection(&l.path);
         if let Some(note) = l.note.filter(|_| !self.status.starts_with("Error")) {
             self.status = format!("{} {note}", self.status);
         }
@@ -739,6 +740,7 @@ impl App {
             Act::ConvertTo(to) => self.convert_to(to),
             Act::MakeCartridge => self.make_cartridge(),
             Act::Export => self.show_export(),
+            Act::Collection => self.show_collection(),
             Act::RunVice => self.run_vice(),
             Act::CheckForUpdates => {
                 self.updates.show = true;

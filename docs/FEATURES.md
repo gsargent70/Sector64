@@ -1,7 +1,7 @@
 # Sector64 feature list
 
 Sector64 is a clean-room, dependency-free Rust toolkit for Commodore disk
-images and archives, with a C64-styled GUI and fourteen command-line tools. This
+images and archives, with a C64-styled GUI and fifteen command-line tools. This
 is the project's single list of features: what's built, what's planned, and
 ideas for later.
 
@@ -144,7 +144,7 @@ Checking and inspecting a disk's structure.
 | DISK-13 | Re-lay CMD native disks, subdirectories included | S | Done v1.0.20 | `Disk::relaid` now takes CMD native disks: files packed from the start, each subdirectory made again (`make_subdirectory`) with its entries written into it in order, nested ones too; every re-laid entry keeps its own bytes (a CMD file's date, the directory's block count) but for where its blocks are; **fix to EDIT-18 for CMD native**: new files now go from track 1 sector 64 on, the next free block after the last, as `c1541` writes a D2M and as the real CMD-written sample shows (they went from track 2, alternating round the directory track); blocks free still leaves track 1 out, as `c1541` counts; `tests/c1541_d2m_write.rs`: a D2M `c1541` fragmented, re-laid, has every file's blocks and the BAM `c1541` gives the same files written afresh, and `c1541` reads every re-laid file |
 | DISK-12 | Health report: a sector a G64 track holds twice (copy protection), and tracks past 35 in a G64 | S | Done v1.0.19 | `g64::to_d64_with_extras` → `G64Extras` (sectors held more than once with their copy counts, tracks 36-42 with a sync and how many sectors read there, half tracks with a sync), kept by `Disk::load` (`Disk::g64_extras`); health report: Tracks 36-40 covers the G64's, new Sectors held twice and Half tracks checks, each a sign of protection; the Epyx sample shows its known 13/3 duplicate and a written track 36; fixtures are G64s built with a test GCR encoder (`c1541` can't make tracks past 35) |
 | DISK-14 | BAM editor: allocate or free blocks by clicking in the Disk Map, with undo | S | Done v1.0.20 | Edit BAM in the Disk Map; `Disk::set_allocated` |
-| DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M | Idea | GUI window and a CLI tool |
+| DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M | Done (unreleased, #166) | Tools > Collection… and `s64cat`; `src/catalog.rs`: a text file, SHA-1 of every file, only new or changed images read again (size and date), disks in ZIPs and Zip-Code sets too; a folder that's gone or empty never wipes the catalog; `tests/cli_cat.rs` |
 | DISK-16 | Identify files against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S | Done v1.0.23 | Tools > Identify… and `s64val --dat`; Logiqx XML and ClrMamePro text, one file or a folder of them (remembered); a ZIP by each file in it; nothing fetched from the internet. `src/dat.rs`, checked against Python's `hashlib` (`tests/dat_python.rs`) |
 
 ## 5. Working with other tools (TOOL)

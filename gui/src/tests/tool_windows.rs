@@ -929,3 +929,92 @@ fn a_second_run_uses_the_vice_thats_open() {
     assert!(!args.lines().last().unwrap().contains("monitor"), "{args}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The Collection window catalogs a folder, finds a file by name, opens its
+/// disk with the file selected, and has the catalog again the next time.
+#[test]
+fn a_collection_is_searched_and_its_files_opened() {
+    use collection_ui::View;
+    let dir = scratch("collection");
+    std::fs::create_dir_all(dir.join("c64/new")).unwrap();
+    let mut d = Disk::format("GAMES", "01");
+    for name in ["LOADER", "ELITE", "HISCORES"] {
+        d.write_file(name, FileType::Prg, name.as_bytes()).unwrap();
+    }
+    for name in ["c64/games.d64", "c64/new/copy.d64"] {
+        std::fs::write(dir.join(name), d.as_bytes()).unwrap();
+    }
+    std::fs::write(dir.join("c64/bad.d64"), b"short").unwrap();
+
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let settle = |app: &mut App| -> Vec<String> {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            assert!(std::time::Instant::now() < until);
+            let out = frames(app, &ctx);
+            if !app.collection.busy() && app.loading.is_none() {
+                return drawn_texts(&out).into_iter().map(|t| t.0).collect();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let mut app = App::default();
+    app.collection.file = dir.join("settings/collection.s64cat");
+    app.apply(Act::Collection);
+    settle(&mut app);
+    app.collection.folder = dir.join("c64").display().to_string();
+    app.collection.update();
+    app.collection.query = "elite".into();
+    let texts = settle(&mut app);
+    let summary = "3 images, 6 files, 1 can't be read. Updated: 3 read, 0 gone";
+    assert!(texts.iter().any(|t| t == summary), "{texts:?}");
+    let list = |app: &App| -> Vec<String> {
+        let rows = app.collection.rows.iter();
+        rows.map(|r| r.text.replace('\\', "/")).collect()
+    };
+    assert_eq!(
+        list(&app),
+        [
+            "ELITE            prg      5  games.d64",
+            "ELITE            prg      5  new/copy.d64"
+        ]
+    );
+
+    // Opened from the list: the window goes, and the file is selected.
+    click_text(&ctx, &mut app, "ELITE            prg      5  games.d64");
+    click_text(&ctx, &mut app, "Open");
+    settle(&mut app);
+    assert!(!app.is_open(Win::Collection));
+    let chosen = app.pane.selected.map(|i| app.pane.nodes[i].name.as_str());
+    assert_eq!(chosen, Some("ELITE"), "{}", app.status);
+
+    // The next time Sector64 starts, the catalog is there.
+    let mut app = App::default();
+    app.collection.file = dir.join("settings/collection.s64cat");
+    app.collection.view = View::SameImages;
+    app.apply(Act::Collection);
+    settle(&mut app);
+    assert_eq!(app.collection.folder, dir.join("c64").display().to_string());
+    assert_eq!(
+        list(&app),
+        [
+            "2 with the same 3 files:",
+            "  games.d64",
+            "  new/copy.d64 (identical to the first)"
+        ]
+    );
+    app.collection.view = View::SameFiles;
+    settle(&mut app);
+    assert_eq!(app.collection.rows.len(), 9);
+    app.collection.view = View::Unread;
+    settle(&mut app);
+    assert!(list(&app)[0].starts_with("bad.d64: "), "{:?}", list(&app));
+
+    // Its drive unplugged: said, and the catalog kept.
+    std::fs::rename(dir.join("c64"), dir.join("away")).unwrap();
+    app.collection.update();
+    settle(&mut app);
+    assert!(matches!(&app.collection.said, Some(Err(e)) if e.contains("cannot read")));
+    assert_eq!(app.collection.rows.len(), 1);
+}

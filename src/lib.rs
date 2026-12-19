@@ -26,6 +26,7 @@ pub mod basic;
 pub mod bootmenu;
 pub mod build;
 pub mod cartridge;
+pub mod catalog;
 pub mod cmddir;
 pub mod blockmap;
 pub mod compare;

@@ -718,6 +718,16 @@ impl App {
                     }
                     if menu_entry(
                         ui,
+                        true,
+                        entry(&ic.blank, "Collection…", ""),
+                        "search the names of every file in a whole folder of disk \
+                         images, and find duplicates",
+                        "",
+                    ) {
+                        acts.push(Act::Collection);
+                    }
+                    if menu_entry(
+                        ui,
                         is_disk,
                         entry(&ic.blank, "Re-lay Disk", ""),
                         "write every file again, laid out as the drive lays out a new \
@@ -1211,6 +1221,7 @@ impl App {
         self.health_window(ctx);
         self.identify_window(ctx);
         self.export_window(ctx);
+        self.collection_window(ctx, &mut acts);
         self.poll_vice(ctx);
         self.gallery_window(ctx, &mut acts);
         self.help_window(ctx);

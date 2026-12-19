@@ -49,6 +49,10 @@ cp disk.d64 copy.d64
 "$bin/s64cmp" disk.d64 disk.d81
 "$bin/s64find" "HELLO FROM" disk.d64 | tee find.txt
 grep -q '"HELLO"' find.txt
+mkdir disks
+cp disk.d64 disk.d81 disks/
+"$bin/s64cat" update my.cat disks
+"$bin/s64cat" dups my.cat
 "$bin/s64pack" hello.t64 hello.prg
 "$bin/s64ls" hello.t64 >/dev/null 2>&1 || true
 

@@ -17,7 +17,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use crate::anyfile::{load_bytes, walk, Loaded};
+use crate::anyfile::{collectable, load_bytes, walk, Loaded};
 use crate::convert::{convert_disk, convert_files, Converted, Target};
 use crate::geometry::Geometry;
 use crate::listing::{opens, zipcode_parts};
@@ -149,7 +149,7 @@ pub fn inputs(paths: &[PathBuf], recursive: bool, out: &Path) -> Result<Vec<Inpu
             ));
         }
         let mut files = Vec::new();
-        walk(path, recursive, &wanted, &mut files)?;
+        walk(path, recursive, &collectable, &mut files)?;
         let own = match path.file_name() {
             Some(name) if paths.len() > 1 => PathBuf::from(name),
             _ => PathBuf::new(),
@@ -164,12 +164,6 @@ pub fn inputs(paths: &[PathBuf], recursive: bool, out: &Path) -> Result<Vec<Inpu
         }
     }
     Ok(found)
-}
-
-/// Whether a file found in a folder is one to export: an image, an archive,
-/// a program, or the first part of a Zip-Code set.
-fn wanted(name: &str) -> bool {
-    opens(name) || ext_of(name) == "prg" || (name.starts_with("1!") && name.len() > 2)
 }
 
 /// Export `inputs`, calling `each` with every file's path and what became

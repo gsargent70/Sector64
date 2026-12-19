@@ -23,13 +23,14 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const TOOLS: [&str; 14] = [
+const TOOLS: [&str; 15] = [
     "s64ls",
     "s64extract",
     "s64val",
     "s64basic",
     "s64cmp",
     "s64find",
+    "s64cat",
     "s64conv",
     "s64write",
     "s64pack",

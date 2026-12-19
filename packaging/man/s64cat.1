@@ -1,0 +1,83 @@
+.\" Generated from CLI.md by tests/cli_docs.rs; edit CLI.md, then run SECTOR64_BLESS=1 cargo test --test cli_docs
+.TH S64CAT 1 "" "Sector64" "Sector64 command-line tools"
+.SH NAME
+s64cat \- keep a catalog of a collection
+.SH SYNOPSIS
+.nf
+s64cat update [\-\-forget FOLDER] <catalog> [<folder>...]
+s64cat find   [\-\-json] <catalog> <name>
+s64cat dups   [\-\-files] [\-\-json] <catalog>
+s64cat list   [\-\-json] <catalog>
+.fi
+.SH DESCRIPTION
+.PP
+Catalogs a whole collection in one text file: every disk image, archive and program in a folder and the folders in it, and every file inside them. The catalog can be searched at once, with the collection's drive unplugged.
+.IP \(bu 2
+\fBupdate\fR makes the catalog, or brings it up to date. The folders are named the first time (or to add more); after that the catalog is enough. Only images that are new or changed are read, by their size and date. \- Images that can't be read are named, with why, and stay in the catalog without files. \- When a folder has gone, or is empty where it had images, its drive is probably not connected: that's an error, and nothing is forgotten. For a folder that's gone for good, use \fB\-\-forget\fR.
+.IP \(bu 2
+\fBfind\fR looks for a name among the files, the disks' names and the images' own names: part of it, in either case, or with \fB*\fR and \fB?\fR the whole of it (quote it, or the shell takes them). To search inside files, use \fBs64find\fR.
+.IP \(bu 2
+\fBdups\fR lists the images that hold the same files, whatever their format: a D64, a G64 and a ZIP of one disk are alike. \fB\-\-files\fR lists the files there's more than one of, by their bytes and whatever their names, with the most space taken by copies first.
+.IP \(bu 2
+\fBlist\fR lists every image: what it is, its disk's name, how many files.
+.IP \(bu 2
+\fB\-\-json\fR gives each file's SHA\-1 too.
+.PP
+Nothing in the collection is ever changed. Exit status: \fBfind\fR and \fBdups\fR end with 0 when they found something and 1 when not, as \fBgrep\fR does; \fBupdate\fR with 1 when something couldn't be read; all with 2 on an error.
+.PP
+.RS 4
+.nf
+$ s64cat update c64.cat ~/c64
+c64.cat: 1204 images, 18377 files (1204 read, 0 gone)
+$ s64cat find c64.cat "boulder*"
+/home/me/c64/games/b12.d64: "BOULDER DASH" prg 16128
+$ s64cat dups c64.cat
+2 images with the same 9 files:
+  /home/me/c64/games/b12.d64
+  /home/me/c64/new/boulder.zip
+.fi
+.RE
+.SH CONVENTIONS
+.IP \(bu 2
+\fBHelp\fR: every tool takes \fB\-h\fR or \fB\-\-help\fR as its first argument to print what it's for and its usage, and \fB\-V\fR or \fB\-\-version\fR to print its version.
+.IP \(bu 2
+\fBInput\fR is always a file path given as an argument. Nothing reads from stdin.
+.IP \(bu 2
+\fBExtracted bytes go to stdout\fR, raw and unmodified (for a PRG that includes the two\-byte load address). Redirect to a file to save them.
+.IP \(bu 2
+\fBMessages and errors go to stderr\fR, so they never mix into extracted data.
+.IP \(bu 2
+\fBExit status\fR: \fB0\fR on success, \fB2\fR for a usage error (wrong arguments), and \fB1\fR (non\-zero) when the operation fails \(em a missing file, an unreadable image, a name that isn't present, or a validation failure. (\fBs64cmp\fR uses \fB1\fR for "they differ" and \fB2\fR for any failure.)
+.IP \(bu 2
+\fBCBM names\fR are matched case\-insensitively against the name as shown in the directory listing.
+.IP \(bu 2
+\fBZIP files\fR: \fBs64cmp\fR, \fBs64conv\fR and \fBs64find\fR take a \fB.zip\fR wherever they take a disk or archive. A ZIP holding one disk image or archive is that file; any other ZIP is a listing of its members.
+.IP \(bu 2
+\fBJSON\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64cmp\fR and \fBs64find\fR take \fB\-\-json\fR to print their results as one JSON document (indented, UTF\-8) instead of text, for scripts. The exit status is the same as without it. Keys are listed with each tool; a value that isn't known is \fBnull\fR.
+.IP \(bu 2
+\fBMany files at once\fR: \fBs64ls\fR, \fBs64val\fR, \fBs64find\fR, \fBs64conv \-d\fR and \fBs64extract \-d\fR take several inputs, and a folder stands for the disk images and archives in it (for \fBs64val\fR, the disk images only), in name order (\fB\-r\fR takes in its folders too; names starting with a dot are left out). A name with \fB*\fR or \fB?\fR in it, as a Windows shell passes it on, stands for the files it matches. Each input's output follows a \fB==> path <==\fR line; with \fB\-\-json\fR it's one array, each report with its \fBpath\fR. The exit status is the worst any input gave.
+.PP
+.RS 4
+.nf
+s64ls \-\-json games.d64 | jq \-r '.files[] | select(.type == "prg") | .name'
+s64val \-\-json suspect.d64 | jq '.used_but_free | length'
+s64val \-r ~/c64                      # check every disk in a collection
+s64conv \-d d81s \-\-to d81 old/*.d64   # convert many
+.fi
+.RE
+.SH SEE ALSO
+\fBs64ls\fR(1),
+\fBs64extract\fR(1),
+\fBs64val\fR(1),
+\fBs64basic\fR(1),
+\fBs64cmp\fR(1),
+\fBs64find\fR(1),
+\fBs64conv\fR(1),
+\fBs64write\fR(1),
+\fBs64pack\fR(1),
+\fBs64arc\fR(1),
+\fBs64lha\fR(1),
+\fBs64wr3\fR(1),
+\fBs64cvt\fR(1),
+\fBs64tap\fR(1),
+\fBsector64\-gui\fR, and CLI.md in the Sector64 documentation.

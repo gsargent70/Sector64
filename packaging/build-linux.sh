@@ -11,7 +11,7 @@ set -eu
 
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
-CLI="s64ls s64extract s64val s64write s64pack s64arc s64lha s64wr3 s64cvt s64tap s64cmp s64basic s64conv s64find"
+CLI="s64ls s64extract s64val s64write s64pack s64arc s64lha s64wr3 s64cvt s64tap s64cmp s64basic s64conv s64find s64cat"
 
 for tool in cargo tar; do
     if ! command -v "$tool" >/dev/null 2>&1; then
@@ -93,7 +93,7 @@ Install for your user (no root):
 
 Tools: sector64-gui (GUI), s64ls, s64extract, s64val, s64write, s64pack,
        s64arc, s64lha, s64wr3, s64cvt, s64tap, s64cmp, s64basic, s64conv,
-       s64find. See
+       s64find, s64cat. See
        doc/MANUAL.md (GUI) and doc/CLI.md (command line).
 EOF
 
