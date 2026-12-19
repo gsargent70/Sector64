@@ -936,26 +936,33 @@ impl App {
             target.push(":");
             target.push(p);
         }
-        let mut start = Box::new(ViceStart {
+        self.send_vice(Box::new(ViceStart {
             plan,
             exe,
             dir,
             target,
-        });
+        }));
+    }
+
+    /// Run this in the VICE that's open, or in a new one.
+    pub(crate) fn send_vice(&mut self, mut start: Box<ViceStart>) {
         // A VICE that's open already takes it, if it's the same machine.
         // (vsid's player has no such command.)
         if !self.vice_each_new && !start.plan.sid {
-            for run in self.vice_runs.iter().rev() {
+            for run in self.vice_runs.iter_mut().rev() {
                 let Some(line) = run.line.as_ref().filter(|_| run.exe == start.exe) else {
                     continue;
                 };
-                match line.ask(start) {
+                match line.ask(run.child.id(), start) {
                     Ok(ask) => {
                         self.status = format!("Running {} in VICE…", ask.start.plan.what);
                         self.vice_asks.push(ask);
                         return;
                     }
-                    Err(s) => start = s,
+                    Err(s) => {
+                        run.line = None;
+                        start = s;
+                    }
                 }
             }
         }
@@ -1007,8 +1014,8 @@ impl App {
     }
 
     /// See whether an open VICE has taken what it was sent. One that hasn't
-    /// (it's closing, or stopped in its own monitor) is left alone, and a
-    /// new one started.
+    /// (it's closing, or stopped in its own monitor) is left alone, and
+    /// another one that's open tried, or a new one started.
     pub(crate) fn poll_vice(&mut self, ctx: &egui::Context) {
         let mut i = 0;
         while i < self.vice_asks.len() {
@@ -1017,12 +1024,8 @@ impl App {
                 i += 1;
                 continue;
             };
-            let start = *self.vice_asks.remove(i).start;
-            let run = self
-                .vice_runs
-                .iter_mut()
-                .rev()
-                .find(|r| r.line.is_some() && r.exe == start.exe);
+            let ViceAsk { to, start, .. } = self.vice_asks.remove(i);
+            let run = self.vice_runs.iter_mut().find(|r| r.child.id() == to);
             match run {
                 Some(run) if took => {
                     run.dirs.push(start.dir);
@@ -1032,7 +1035,7 @@ impl App {
                     if let Some(run) = run {
                         run.line = None;
                     }
-                    self.start_vice(start);
+                    self.send_vice(start);
                 }
             }
         }
@@ -1911,7 +1914,9 @@ impl App {
     pub(crate) fn make_cartridge(&mut self) {
         let node = self.pane.selected.and_then(|i| self.pane.nodes.get(i));
         let Some(Node {
-            name, data: Ok(prg), ..
+            name,
+            data: Ok(prg),
+            ..
         }) = node.filter(|n| n.is_program())
         else {
             self.status = "Select a program to make a cartridge of it".into();

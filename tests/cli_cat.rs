@@ -190,3 +190,130 @@ fn disks_in_a_zip_and_zip_code_sets_are_looked_into() {
     let (_, out, _) = cat(&at, &["find", "my.cat", "second"]);
     assert_eq!(out, "c64/both.zip (two.d64): \"SECOND\" prg 3\n");
 }
+
+/// What couldn't be read is tried again the next time; what's known of an
+/// image isn't given up for a failed read.
+#[cfg(unix)]
+#[test]
+fn a_failed_read_is_tried_again() {
+    use std::os::unix::fs::PermissionsExt;
+    let at = dir("again");
+    let file = at.join("c64/a.d64");
+    std::fs::write(&file, disk("A", &[("FIRST", &[1, 8, 1])]).as_bytes()).unwrap();
+    let mode = |m| std::fs::set_permissions(&file, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o000);
+    if std::fs::read(&file).is_ok() {
+        return; // run by root
+    }
+    assert_eq!(cat(&at, &["update", "my.cat", "c64"]).0, 1);
+    mode(0o644);
+    let (code, out, _) = cat(&at, &["update", "my.cat"]);
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "my.cat: 1 images, 1 files (1 read, 0 gone)\n")
+    );
+
+    // Changed, and not readable: the old entry stays, and it's said.
+    std::fs::write(&file, disk("B", &[("SECOND", &[1, 8, 1])]).as_bytes()).unwrap();
+    mode(0o000);
+    let (code, _, err) = cat(&at, &["update", "my.cat"]);
+    mode(0o644);
+    assert_eq!(code, 1, "{err}");
+    assert_eq!(cat(&at, &["find", "my.cat", "first"]).0, 0);
+    assert_eq!(cat(&at, &["update", "my.cat"]).0, 0);
+    assert_eq!(cat(&at, &["find", "my.cat", "second"]).0, 0);
+}
+
+/// Each part of a Zip-Code set counts, not only the first.
+#[test]
+fn a_zip_code_sets_other_parts_are_watched() {
+    let at = dir("parts");
+    let parts = |d: &Disk| sector64::write_zipcode(d.image_bytes()).unwrap();
+    let put = |n: usize, bytes: &[u8]| {
+        std::fs::write(at.join(format!("c64/{}!game", n + 1)), bytes).unwrap()
+    };
+    let old = parts(&disk("OLD", &[("FIRST", &[1, 8, 1])]));
+    put(0, &old[0]);
+    assert_eq!(cat(&at, &["update", "my.cat", "c64"]).0, 1);
+    (1..4).for_each(|n| put(n, &old[n]));
+    let (code, out, _) = cat(&at, &["update", "my.cat"]);
+    assert_eq!(
+        (code, out.as_str()),
+        (0, "my.cat: 1 images, 1 files (1 read, 0 gone)\n")
+    );
+    // The directory's track is in the third part or so: change them all but
+    // the first.
+    let new = parts(&disk("NEW", &[("SECOND", &[1, 8, 1])]));
+    (1..4).for_each(|n| put(n, &new[n]));
+    let (_, out, _) = cat(&at, &["update", "my.cat"]);
+    assert!(out.ends_with("(1 read, 0 gone)\n"), "{out}");
+    assert_eq!(cat(&at, &["find", "my.cat", "second"]).0, 0);
+}
+
+/// A link to a drive that isn't there keeps what was behind it.
+#[cfg(unix)]
+#[test]
+fn a_link_that_leads_nowhere_loses_nothing() {
+    let at = dir("link");
+    let image = disk("A", &[("A", &[1, 8, 1])]);
+    std::fs::write(at.join("c64/here.d64"), image.as_bytes()).unwrap();
+    std::fs::create_dir(at.join("usb")).unwrap();
+    std::fs::write(at.join("usb/there.d64"), image.as_bytes()).unwrap();
+    std::os::unix::fs::symlink(at.join("usb"), at.join("c64/usb")).unwrap();
+    assert_eq!(cat(&at, &["update", "my.cat", "c64"]).0, 0);
+    std::fs::rename(at.join("usb"), at.join("away")).unwrap();
+    let (code, out, err) = cat(&at, &["update", "my.cat"]);
+    assert_eq!(out, "my.cat: 2 images, 2 files (0 read, 0 gone)\n");
+    assert_eq!(code, 1);
+    assert!(err.contains("c64/usb"), "{err}");
+}
+
+/// A disk with a file that can't be read isn't the same as one without it.
+#[test]
+fn a_disk_with_a_damaged_file_is_no_duplicate() {
+    let at = dir("damaged");
+    let good = disk("A", &[("GOOD", &[1, 8, 1])]);
+    std::fs::write(at.join("c64/good.d64"), good.as_bytes()).unwrap();
+    let both = disk("A", &[("GOOD", &[1, 8, 1]), ("HURT", &[0; 600])]);
+    let hurt = both.find_entry("HURT").unwrap().unwrap();
+    let chain = both
+        .file_block_chain(hurt.first_track, hurt.first_sector)
+        .unwrap();
+    let mut bytes = both.as_bytes().to_vec();
+    let (t, s) = chain[1];
+    assert!(t < 18);
+    let at_byte = ((usize::from(t) - 1) * 21 + usize::from(s)) * 256;
+    bytes[at_byte..at_byte + 2].copy_from_slice(&[99, 99]);
+    std::fs::write(at.join("c64/hurt.d64"), &bytes).unwrap();
+    cat(&at, &["update", "my.cat", "c64"]);
+    assert_eq!(cat(&at, &["dups", "my.cat"]).0, 1);
+    let (code, out, _) = cat(&at, &["find", "my.cat", "hurt"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("\"HURT\" prg, can't be read"), "{out}");
+}
+
+/// Names that aren't UTF-8 (from an old system) are known again.
+#[cfg(target_os = "linux")]
+#[test]
+fn odd_names_are_known_again() {
+    use std::os::unix::ffi::OsStrExt;
+    let at = dir("odd_names");
+    let odd = std::ffi::OsStr::from_bytes(b"caf\xe9.d64");
+    let image = disk("A", &[("A", &[1, 8, 1])]);
+    std::fs::write(at.join("c64").join(odd), image.as_bytes()).unwrap();
+    assert_eq!(cat(&at, &["update", "my.cat", "c64"]).0, 0);
+    let (_, out, _) = cat(&at, &["update", "my.cat"]);
+    assert_eq!(out, "my.cat: 1 images, 1 files (0 read, 0 gone)\n");
+    // A collection's own folder is found again by its name, so there it's
+    // refused.
+    let folder = at.join(std::ffi::OsStr::from_bytes(b"d\xe9j\xe0"));
+    std::fs::create_dir(&folder).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_s64cat"))
+        .current_dir(&at)
+        .args(["update", "odd.cat"])
+        .arg(&folder)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(2));
+    assert!(!at.join("odd.cat").exists());
+}

@@ -787,7 +787,7 @@ fn identify_names_the_open_file_from_a_dat() {
 /// left out, and remembers its choices.
 #[test]
 fn export_copies_a_folder_for_a_device() {
-    let dir = std::env::temp_dir().join(format!("s64-export-{}", std::process::id()));
+    let dir = scratch("export");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("in/sub")).unwrap();
     let image = Disk::format("ONE", "01").image_bytes().to_vec();
@@ -936,6 +936,7 @@ fn a_second_run_uses_the_vice_thats_open() {
 fn a_collection_is_searched_and_its_files_opened() {
     use collection_ui::View;
     let dir = scratch("collection");
+    let app_file = dir.join("settings/collection.s64cat");
     std::fs::create_dir_all(dir.join("c64/new")).unwrap();
     let mut d = Disk::format("GAMES", "01");
     for name in ["LOADER", "ELITE", "HISCORES"] {
@@ -1017,4 +1018,87 @@ fn a_collection_is_searched_and_its_files_opened() {
     settle(&mut app);
     assert!(matches!(&app.collection.said, Some(Err(e)) if e.contains("cannot read")));
     assert_eq!(app.collection.rows.len(), 1);
+
+    // Another folder takes its place only when there's something in it.
+    let saved = || std::fs::read_to_string(&app_file).unwrap();
+    let before = saved();
+    std::fs::create_dir(dir.join("empty")).unwrap();
+    app.collection.folder = dir.join("empty").display().to_string();
+    app.collection.update();
+    settle(&mut app);
+    assert!(matches!(&app.collection.said, Some(Err(_))));
+    assert!(saved() == before);
+    assert_eq!(app.collection.folder, dir.join("c64").display().to_string());
+
+    // A catalog that can't be read is put by, not written over.
+    std::fs::write(&app_file, "sector64-catalog 9\nfrom the future\n").unwrap();
+    let mut app = App::default();
+    app.collection.file = app_file.clone();
+    app.apply(Act::Collection);
+    settle(&mut app);
+    assert!(matches!(&app.collection.said, Some(Err(e)) if e.contains("newer Sector64")));
+    app.collection.folder = dir.join("away").display().to_string();
+    app.collection.update();
+    settle(&mut app);
+    assert!(saved().contains("ELITE"));
+    let old = std::fs::read_to_string(app_file.with_extension("old")).unwrap();
+    assert!(old.contains("from the future"));
+}
+
+/// Several runs on their way at once: each answer belongs to the VICE that
+/// was asked, and what one turns down goes to the other that's open.
+#[cfg(unix)]
+#[test]
+fn answers_belong_to_the_vice_that_was_asked() {
+    let dir = scratch("vice_answers");
+    let exe = PathBuf::from("/no/such/x64sc");
+    let start = |n: usize| {
+        Box::new(ViceStart {
+            plan: VicePlan {
+                file_name: String::new(),
+                program: None,
+                c128: false,
+                sid: false,
+                what: format!("GAME {n}"),
+            },
+            exe: exe.clone(),
+            dir: dir.join(n.to_string()),
+            target: format!("game{n}").into(),
+        })
+    };
+    let run = |line| ViceRun {
+        child: std::process::Command::new("sleep").arg("30").spawn().unwrap(),
+        exe: exe.clone(),
+        dirs: vec![],
+        line: Some(line),
+    };
+    let ctx = egui::Context::default();
+    let mut app = App::default();
+    let (line, first) = ViceLine::fake();
+    app.vice_runs.push(run(line));
+    for n in 1..=3 {
+        app.send_vice(start(n));
+    }
+    let (line, second) = ViceLine::fake();
+    app.vice_runs.push(run(line));
+    let asked: Vec<_> = first.try_iter().collect();
+    assert_eq!(asked.len(), 3);
+    asked[0].1.send(true).unwrap();
+    asked[1].1.send(false).unwrap();
+    asked[2].1.send(false).unwrap();
+    app.poll_vice(&ctx);
+    let sent: Vec<_> = second.try_iter().collect();
+    assert_eq!(app.vice_runs[0].dirs, [dir.join("1")]);
+    assert!(app.vice_runs[0].line.is_none() && app.vice_runs[1].line.is_some());
+    let names: Vec<_> = sent.iter().map(|s| s.0.as_str()).collect();
+    assert_eq!(names, ["game2", "game3"]);
+    sent.iter().for_each(|s| s.1.send(true).unwrap());
+    app.poll_vice(&ctx);
+    assert_eq!(app.vice_runs[1].dirs, [dir.join("2"), dir.join("3")]);
+    assert_eq!(app.vice_runs.len(), 2);
+    for r in &mut app.vice_runs {
+        r.child.kill().unwrap();
+        r.child.wait().unwrap();
+        r.dirs.clear();
+    }
 }

@@ -90,6 +90,21 @@ pub struct Found {
     pub file: Option<usize>,
 }
 
+impl Image {
+    /// Whether the file itself couldn't be read, rather than what's in it:
+    /// it's tried again at the next update.
+    fn unread(&self) -> bool {
+        self.error.is_some() && self.sha1 == [0; 20] && self.size <= BIGGEST
+    }
+}
+
+impl File {
+    /// Whether the directory lists it but its bytes can't be read.
+    pub fn unread(&self) -> bool {
+        self.sha1 == [0; 20]
+    }
+}
+
 impl Catalog {
     /// How many files are in it, over all images.
     pub fn file_count(&self) -> usize {
@@ -211,6 +226,13 @@ impl Catalog {
         &self,
         mut each: impl FnMut(Progress) -> bool,
     ) -> Result<(Catalog, Changes), String> {
+        // They're saved as text, and must be found again by it.
+        if let Some(r) = self.roots.iter().find(|r| r.to_str().is_none()) {
+            return Err(format!(
+                "{} can't be cataloged: its name isn't UTF-8",
+                r.display()
+            ));
+        }
         let mut changes = Changes::default();
         let (mut paths, mut unread) = (Vec::new(), Vec::new());
         for root in &self.roots {
@@ -225,25 +247,27 @@ impl Catalog {
             paths.extend(here);
         }
         changes.skipped = unread.iter().map(|(_, why)| why.clone()).collect();
+        // By their paths as they're saved.
+        let key = |p: &Path| p.to_string_lossy().into_owned();
         let mut seen = HashSet::new();
-        paths.retain(|p| seen.insert(p.clone()));
+        paths.retain(|p| seen.insert(key(p)));
 
-        let old: HashMap<&Path, &Image> =
-            self.images.iter().map(|i| (i.path.as_path(), i)).collect();
+        let old: HashMap<String, &Image> = self.images.iter().map(|i| (key(&i.path), i)).collect();
         let mut images = Vec::with_capacity(paths.len());
         let mut to_read = Vec::new();
         for path in paths {
-            // A Zip-Code set goes by its first part.
             let (size, modified) = stamp(&path);
-            match old.get(path.as_path()) {
-                Some(i) if (i.size, i.modified) == (size, modified) => images.push((*i).clone()),
+            match old.get(&key(&path)) {
+                Some(i) if (i.size, i.modified) == (size, modified) && !i.unread() => {
+                    images.push((*i).clone())
+                }
                 _ => to_read.push((path, size, modified)),
             }
         }
         changes.gone = self
             .images
             .iter()
-            .filter(|i| !seen.contains(&i.path))
+            .filter(|i| !seen.contains(&key(&i.path)))
             .filter(|i| {
                 let kept = unread.iter().any(|(dir, _)| i.path.starts_with(dir));
                 if kept {
@@ -277,8 +301,17 @@ impl Catalog {
             let mut read = vec![false; total];
             for (at, image) in rx {
                 read[at] = true;
-                images.push(image);
                 changes.read += 1;
+                let known = old.get(&key(&image.path)).filter(|i| !i.unread());
+                match (&image.error, known) {
+                    // Its drive went, perhaps: what's known of it is kept.
+                    (Some(why), Some(i)) if image.unread() => {
+                        let shown = image.path.display();
+                        changes.skipped.push(format!("{shown}: {why}"));
+                        images.push((*i).clone());
+                    }
+                    _ => images.push(image),
+                }
                 if go_on {
                     go_on = each(Progress {
                         done: changes.read,
@@ -291,7 +324,7 @@ impl Catalog {
             for (at, (path, ..)) in to_read.iter().enumerate() {
                 if !read[at] {
                     changes.stopped = true;
-                    if let Some(i) = old.get(path.as_path()) {
+                    if let Some(i) = old.get(&key(path)) {
                         images.push((*i).clone());
                     }
                 }
@@ -370,7 +403,9 @@ impl Catalog {
                 .iter()
                 .map(|f| (f.name.as_str(), f.kind.as_str(), f.sha1))
                 .collect();
-            if i.files.iter().all(|f| f.size == 0) {
+            // One that's damaged may have held more.
+            let damaged = i.error.is_some() || i.files.iter().any(File::unread);
+            if damaged || i.files.iter().all(|f| f.size == 0) {
                 continue;
             }
             files.sort();
@@ -429,7 +464,7 @@ fn read_into(path: &Path, image: &mut Image) -> Result<(), String> {
     image.label = ext;
     if image.label == "PRG" {
         let file = anyfile::lone(&name, bytes);
-        image.files.extend(entry("", &file));
+        image.files.push(entry("", &file));
         return Ok(());
     }
     if crate::zip::is_zip(&bytes) {
@@ -444,7 +479,7 @@ fn read_into(path: &Path, image: &mut Image) -> Result<(), String> {
                     add(image, within, anyfile::load_bytes(&m.name, &m.name, data)?)
                 } else {
                     let file = anyfile::lone(m.file_name(), data);
-                    image.files.extend(entry(within, &file));
+                    image.files.push(entry(within, &file));
                     Ok(())
                 }
             });
@@ -467,36 +502,43 @@ fn add(image: &mut Image, within: &str, loaded: Loaded) -> Result<(), String> {
                 image.title = title.trim_end().to_string();
             }
             let files = disk_files(&disk).map_err(|e| e.to_string())?;
-            image
-                .files
-                .extend(files.iter().filter_map(|f| entry(within, f)));
+            image.files.extend(files.iter().map(|f| entry(within, f)));
         }
         Loaded::Archive(_, label, files) => {
             if within.is_empty() && image.label != "ZIP" {
                 image.label = label.to_string();
             }
-            image
-                .files
-                .extend(files.iter().filter_map(|f| entry(within, f)));
+            image.files.extend(files.iter().map(|f| entry(within, f)));
         }
     }
     Ok(())
 }
 
-/// A listed file for the catalog; none for one that can't be read.
-fn entry(within: &str, f: &ListedFile) -> Option<File> {
-    let data = f.data.as_ref().ok()?;
-    Some(File {
+/// A listed file for the catalog.
+fn entry(within: &str, f: &ListedFile) -> File {
+    let data = f.data.as_ref().ok();
+    File {
         within: within.to_string(),
         name: f.name.clone(),
         kind: f.kind.to_string(),
-        size: data.len() as u64,
-        sha1: crate::dat::sha1(data),
+        size: data.map_or(0, |d| d.len() as u64),
+        sha1: data.map_or([0; 20], |d| crate::dat::sha1(d)),
+    }
+}
+
+/// An image's size and date, for telling whether it has changed. A Zip-Code
+/// set's are its four parts' put together.
+fn stamp(path: &Path) -> (u64, u64) {
+    let Some(parts) = zipcode_parts(path) else {
+        return stamp_one(path);
+    };
+    parts.iter().fold((0, 0), |(size, date), p| {
+        let (s, d) = stamp_one(&path.with_file_name(p));
+        (size + s, date.rotate_left(7) ^ d)
     })
 }
 
-/// A file's size and date, for telling whether it has changed.
-fn stamp(path: &Path) -> (u64, u64) {
+fn stamp_one(path: &Path) -> (u64, u64) {
     let Ok(m) = std::fs::metadata(path) else {
         return (0, 0);
     };

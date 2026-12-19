@@ -19,6 +19,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   the core library and CLI tools. The GUI needs `-p sector64-gui`.
 - Before every PR, run:
   - `cargo clippy --workspace --all-targets`: must be clean.
+  - `cargo check --release -p sector64-gui`: must build. Debug-only code (`debug_hooks`) hides
+    release mistakes, and CI only runs for packaging changes and tags.
   - `cargo test --workspace`
   - rustfmt **on the files you touched**. `main` is not yet fully
     rustfmt-clean (e.g. `examples/`; the GUI crate is), so

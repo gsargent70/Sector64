@@ -263,3 +263,135 @@ fn an_export_into_the_collection_leaves_itself_alone() {
     assert_eq!(run(), want);
     assert_eq!(run(), want);
 }
+
+/// With --force too, a file being exported is never written over: not by
+/// itself cut down, not by another, and not through a link.
+#[test]
+fn the_files_being_exported_are_never_written_over() {
+    let at = dir("over_itself");
+    let mut long = disk("LONG").image_bytes().to_vec();
+    long.resize(196_608, 0); // 40 tracks
+    let small = disk("SMALL").image_bytes().to_vec();
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_s64conv"))
+            .current_dir(&at)
+            .args(["--force", "--for"])
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            o.status.code(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    };
+    write(&at, "Game.d64", &long);
+    let (code, err) = run(&["sd2iec", "-d", "in", "in/Game.d64"]);
+    assert!(
+        std::fs::read(at.join("in/Game.d64")).unwrap() == long,
+        "{err}"
+    );
+    assert_ne!(code, Some(0), "{err}");
+    assert!(err.contains("one of the files to export"), "{err}");
+
+    std::fs::create_dir(at.join("b")).unwrap();
+    std::fs::write(at.join("b/Game.d64"), &small).unwrap();
+    run(&["sd2iec", "-d", "in", "b/Game.d64", "in/Game.d64"]);
+    assert!(std::fs::read(at.join("in/Game.d64")).unwrap() == long);
+
+    #[cfg(unix)]
+    {
+        std::fs::create_dir(at.join("card")).unwrap();
+        std::os::unix::fs::symlink(at.join("in"), at.join("card/1541")).unwrap();
+        let x64 = [&[0x43, 0x15, 0x41, 0x64, 1, 2, 1, 35][..], &[0; 56], &small].concat();
+        write(&at, "Odd.d64", &x64);
+        run(&["pi1541", "-d", "card", "in"]);
+        assert!(std::fs::read(at.join("in/Odd.d64")).unwrap() == x64);
+    }
+}
+
+/// An X64 goes over without its 64-byte header.
+#[test]
+fn an_x64_becomes_a_d64_of_its_sectors() {
+    for device in ["sd2iec", "pi1541", "kungfuflash"] {
+        let at = dir(&format!("x64_{device}"));
+        let d = disk("ONE");
+        let head = [&[0x43, 0x15, 0x41, 0x64, 1, 2, 1, 35][..], &[0; 56]].concat();
+        write(&at, "game.x64", &[&head, d.image_bytes()].concat());
+        let (code, out, err) = export(&at, device, &[]);
+        assert_eq!(code, 0, "{err}");
+        assert!(!out.contains("tracks past 35"), "{out}");
+        let files = tree(&at.join("out"));
+        let made = std::fs::read(at.join("out").join(&files[0])).unwrap();
+        assert!(made == d.image_bytes(), "{device}: {} bytes", made.len());
+    }
+}
+
+/// Names made different don't look like the short names a FAT card gives
+/// long ones, which would find another file.
+#[test]
+fn names_never_look_like_fat_short_names() {
+    let at = dir("short_names");
+    for (n, name) in ["Wizard.d64", "Wizard.g64", "Wizard.d80"]
+        .iter()
+        .enumerate()
+    {
+        let d = disk(&format!("DISK {n}"));
+        let to = [None, Some(Target::G64), Some(Target::D80)][n];
+        let bytes = match to {
+            Some(to) => convert_disk(&d, to).unwrap().bytes,
+            None => d.image_bytes().to_vec(),
+        };
+        write(&at, name, &bytes);
+    }
+    assert_eq!(export(&at, "sd2iec", &[]).0, 0);
+    let names = tree(&at.join("out"));
+    assert_eq!(names.len(), 3);
+    assert!(names.iter().all(|n| !n.contains('~')), "{names:?}");
+}
+
+#[test]
+fn whats_lost_is_said_and_nothing_is_lost_unsaid() {
+    let at = dir("said");
+    // A G64 of 35 tracks with a sector that can't be read.
+    let mut g64 = convert_disk(&disk("BAD"), Target::G64).unwrap().bytes;
+    let last = u32::from_le_bytes(g64[12 + 34 * 8..][..4].try_into().unwrap()) as usize;
+    g64[last + 2 + 400..last + 2 + 3000].fill(0x55);
+    write(&at, "bad.g64", &g64);
+    // 40 tracks, with a directory that leads nowhere.
+    let mut long = disk("LONG").image_bytes().to_vec();
+    long.resize(196_608, 0);
+    let dir_at = (17 * 21 + 1) * 256;
+    long[dir_at..dir_at + 2].copy_from_slice(&[99, 99]);
+    write(&at, "lost.d64", &long);
+    let (_, out, err) = export(&at, "sd2iec", &[]);
+    assert!(
+        !format!("{out}{err}").contains("no file uses"),
+        "{out}{err}"
+    );
+    assert_eq!(tree(&at.join("out")), ["bad.d64"], "{out}{err}");
+    // With the table of which sectors were bad, which an SD2IEC takes.
+    let made = std::fs::metadata(at.join("out/bad.d64")).unwrap();
+    assert_eq!(made.len(), 175_531);
+}
+
+#[test]
+fn a_zip_in_a_zip_is_left_out_and_said() {
+    let at = dir("zip_in_zip");
+    write(&at, "one.d64", disk("ONE").image_bytes());
+    let python = "import zipfile\n\
+                  z = zipfile.ZipFile('in.zip', 'w'); z.write('in/one.d64'); z.close()\n\
+                  z = zipfile.ZipFile('in/both.zip', 'w')\n\
+                  z.write('in/one.d64', 'one.d64'); z.write('in.zip', 'inner.zip'); z.close()\n";
+    let made = Command::new("python3")
+        .current_dir(&at)
+        .args(["-c", python])
+        .status();
+    if !made.is_ok_and(|s| s.success()) {
+        eprintln!("skipping: python3 not found on PATH");
+        return;
+    }
+    let (code, out, err) = export(&at, "sd2iec", &[]);
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(err.contains("a ZIP in a ZIP"), "{err}");
+    assert_eq!(tree(&at.join("out")), ["both/one.d64", "one.d64"]);
+}

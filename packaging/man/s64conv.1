@@ -58,7 +58,7 @@ Images the device takes are copied as they are. Anything else is made into a D64
 .PP
 | Device | Copied as it is | |\-\-\-|\-\-\-| | \fBsd2iec\fR | D64 (35 tracks), D71, D81, PRG, P00 and the like | | \fBpi1541\fR | D64, D81, G64, NIB, NBZ, PRG | | \fBkungfuflash\fR | CRT, D64, D71, D81, T64, PRG, P00 |
 .IP \(bu 2
-A file in a ZIP is taken out of it; several go in a folder of the ZIP's name. Zip\-Code sets are joined.
+A file in a ZIP is taken out of it; several go in a folder of the ZIP's name. A ZIP inside a ZIP is left out. Zip\-Code sets are joined.
 .IP \(bu 2
 A G64 or NIB made into a D64 keeps its sectors only, so a copy\-protected disk may not work.
 .IP \(bu 2
@@ -68,7 +68,9 @@ With \fB\-r\fR, folders within folders are copied as they are. For a Pi1541 ever
 .IP \(bu 2
 \fB\-\-browser\fR copies a file browser of yours (FB64, CBM\-Browser) first, so \fBLOAD"*",8\fR loads it. Sector64 doesn't come with one, and a Kung Fu Flash has its own.
 .IP \(bu 2
-Files there already and the same are passed over, so the same command brings a card up to date. A different file of the same name is left alone unless given \fB\-\-force\fR. Nothing is ever deleted.
+Files there already and the same are passed over, so the same command brings a card up to date. A different file of the same name is left alone unless given \fB\-\-force\fR, and the files being exported are never written over. Nothing is ever deleted.
+.IP \(bu 2
+Two files that would get the same name are told apart by \fB\-2\fR, \fB\-3\fR and so on, in the order of their names. A new file that sorts before them can move the numbers along, so look at the list before using \fB\-\-force\fR.
 .PP
 .RS 4
 .nf

@@ -865,7 +865,8 @@ SEARCHING A WHOLE COLLECTION
   image with that file selected.
   The catalog works with the collection's drive unplugged; only
   Update and Open need it. If the folder is missing or empty,
-  Update says so and forgets nothing.
+  Update says so and forgets nothing. Choosing another folder
+  replaces the catalog once that folder has been read.
   The command-line tool s64cat does the same for scripts, with as
   many catalogs as you like (see CLI.md). To search inside files,
   use s64find.
@@ -890,6 +891,10 @@ EXPORTING FOR SD2IEC, PI1541 OR KUNG FU FLASH
       exporting again brings the card up to date. Ones that differ
       are left alone unless you tick Replace. Nothing on the card
       is ever deleted.
+    - Two files that would get the same name are told apart by
+      -2, -3 and so on, in name order. If you add a file that
+      sorts before them, the numbers can move along, so look at
+      the list before ticking Replace.
   The list says what was left out or changed, and why. Closing the
   window doesn't stop the export; Stop does.
 

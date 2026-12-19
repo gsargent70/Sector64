@@ -235,7 +235,7 @@ fn only_ask_waits_for_file_windows() {
 /// when it can't be one.
 #[test]
 fn make_cartridge_saves_a_crt_of_the_selected_program() {
-    let dir = std::env::temp_dir().join(format!("s64-cart-{}", std::process::id()));
+    let dir = scratch("cart");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut d = Disk::format("CARTS", "C1");

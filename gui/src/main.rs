@@ -13,8 +13,8 @@
 mod actions;
 mod ask;
 mod basic_ui;
-#[cfg(debug_assertions)]
 mod collection_ui;
+#[cfg(debug_assertions)]
 mod debug_hooks;
 mod dialogs;
 mod dirpng;

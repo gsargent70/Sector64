@@ -179,6 +179,22 @@ pub fn export(
         root.push("1541");
     }
     let mut names = Names::new(opts.device, root.clone());
+    // Never written over, however the output folder leads to them.
+    let sources: HashSet<String> = inputs
+        .iter()
+        .flat_map(|i| match zipcode_parts(&i.path) {
+            Some(parts) => parts.iter().map(|p| i.path.with_file_name(p)).collect(),
+            None => vec![i.path.clone()],
+        })
+        .chain(opts.browser.clone())
+        .filter_map(|p| real(&p))
+        .collect();
+    let put = |to: &Path, bytes: &[u8], note| match real(to) {
+        Some(r) if sources.contains(&r) && !std::fs::read(to).is_ok_and(|old| old == bytes) => {
+            Outcome::LeftOut(format!("{} is one of the files to export", to.display()))
+        }
+        _ => put(to, bytes, opts.replace, note),
+    };
     if let Some(browser) = &opts.browser {
         let shown = browser.display().to_string();
         if !opts.device.takes_browser() {
@@ -191,7 +207,7 @@ pub fn export(
         let (stem, ext) = split(&file_name(browser));
         std::fs::create_dir_all(&root).map_err(|e| cannot("make", &root, &e))?;
         let to = names.file(&root, &stem, &ext);
-        let done = put(&to, &bytes, opts.replace, String::new());
+        let done = put(&to, &bytes, String::new());
         if let Outcome::LeftOut(why) = done {
             return Err(format!("{shown}: {why}"));
         }
@@ -233,7 +249,7 @@ pub fn export(
                     Err(e) => Outcome::LeftOut(cannot("make", &folder, &e)),
                     Ok(()) => {
                         let to = names.file(&folder, &made.stem, &made.ext);
-                        put(&to, &made.bytes, opts.replace, made.note)
+                        put(&to, &made.bytes, made.note)
                     }
                 },
             };
@@ -243,6 +259,13 @@ pub fn export(
         }
     }
     Ok(())
+}
+
+/// A file that's there, as one text however it's reached. In lower case, as
+/// a card's file system takes either.
+fn real(path: &Path) -> Option<String> {
+    let path = path.canonicalize().ok()?;
+    Some(path.to_string_lossy().to_lowercase())
 }
 
 /// One file for the card, from one input (or from one file in a ZIP).
@@ -315,6 +338,9 @@ fn fit(device: Device, path: &Path) -> Result<Vec<Item>, String> {
 
 /// One file as the device takes it: as it is, or made into a disk image.
 fn one(device: Device, name: &str, bytes: Vec<u8>) -> Result<Made, String> {
+    if crate::zip::is_zip(&bytes) {
+        return Err("a ZIP in a ZIP: take it out first".into());
+    }
     let (stem, ext) = split(name);
     let ext = ext.to_ascii_lowercase();
     let as_it_is = |bytes| {
@@ -389,15 +415,15 @@ fn from_disk(device: Device, stem: &str, disk: &Disk, how: &str) -> Result<Made,
         Some(f) => format!("from a {f}: its sectors only, so a copy-protected disk may not work"),
         None => how.to_string(),
     };
-    let sectors = disk.as_bytes();
+    let sectors = disk.image_bytes();
     match disk.geometry() {
         // Sector for sector, so boot sectors and the like come along.
         Geometry::Cbm1541 { .. } => {
-            let (first, more) = sectors
-                .split_at_checked(174_848)
+            let first = sectors
+                .get(..174_848)
                 .ok_or("the disk image is cut short")?;
             if !uses_past_35(disk) || device != Device::Sd2iec {
-                let cut = device == Device::Sd2iec && !more.is_empty();
+                let cut = device == Device::Sd2iec && disk.track_count() > 35;
                 let note = match (cut, how.is_empty()) {
                     (true, true) => "without the tracks past 35, which no file uses".into(),
                     (true, false) => {
@@ -443,7 +469,10 @@ fn uses_past_35(disk: &Disk) -> bool {
         Ok(blocks) => blocks.iter().any(|&(track, _)| track > 35),
         Err(_) => disk.raw_format().is_none(),
     };
-    disk.directory().unwrap_or_default().iter().any(|e| {
+    let Ok(files) = disk.directory() else {
+        return disk.raw_format().is_none();
+    };
+    files.iter().any(|e| {
         past(disk.file_block_chain(e.first_track, e.first_sector))
             || (e.side_track != 0 && past(disk.side_sector_chain(e)))
     })
@@ -599,7 +628,8 @@ impl Names {
             name = if n == 1 {
                 shorten(&stem, then)
             } else {
-                let mark = format!("~{n}");
+                // Not `~2`: FAT cards give long names short ones like it.
+                let mark = format!("-{n}");
                 let short = shorten(&stem, then);
                 let keep = short.len().min(then - mark.len().min(then - 1));
                 format!("{}{mark}", short[..keep].trim_end())
@@ -743,7 +773,7 @@ mod tests {
             p.file_name().unwrap().to_str().unwrap().to_string()
         };
         assert_eq!(got("Elite"), "Elite.d64");
-        assert_eq!(got("ELITE"), "ELITE~2.d64");
+        assert_eq!(got("ELITE"), "ELITE-2.d64");
         assert_eq!(
             got("Maniac Mansion (1987)(Lucasfilm)(Disk 1 of 2 Side A)"),
             "Maniac Ma-1A.d64"
@@ -754,7 +784,7 @@ mod tests {
         );
         assert_eq!(got("Summer Games II disk2"), "Summer Gam-2.d64");
         assert_eq!(got("Wizball: the \"best\", really"), "Wizball_ the.d64");
-        assert_eq!(got("Wizball: the \"best\", truly"), "Wizball_ t~2.d64");
+        assert_eq!(got("Wizball: the \"best\", truly"), "Wizball_ t-2.d64");
         assert_eq!(got("Pokémon"), "Pok_mon.d64");
         assert_eq!(got("..."), "FILE.d64");
         assert_eq!(got("aux"), "_aux.d64");
@@ -770,7 +800,7 @@ mod tests {
             "Pool of Radiance (Disk 1).g64"
         );
         assert_eq!(got("Pool of Radiance (Disk 2)"), "Pool of Radian-2.g64");
-        assert_eq!(got("Pool of Radiance"), "Pool of Radian~2.g64");
+        assert_eq!(got("Pool of Radiance"), "Pool of Radian-2.g64");
     }
 
     #[test]

@@ -89,10 +89,16 @@ impl Collection {
     /// Bring the catalog up to date with the folder, or make it.
     pub(crate) fn update(&mut self) {
         let folder = PathBuf::from(&self.folder);
+        // A catalog of another folder is only given up for a whole one.
+        let other = self
+            .cat
+            .as_ref()
+            .is_some_and(|c| c.roots != [folder.clone()]);
+        let unloaded = self.cat.is_none();
         let old = match &self.cat {
-            Some(c) if c.roots == [folder.clone()] => c.clone(),
+            Some(c) if !other => c.clone(),
             _ => Arc::new(Catalog {
-                roots: vec![folder],
+                roots: vec![folder.clone()],
                 images: Vec::new(),
             }),
         };
@@ -103,7 +109,20 @@ impl Collection {
                 let _ = tx.send(Msg::Going(p));
                 !stop.load(Ordering::SeqCst)
             })?;
+            if cat.images.is_empty() && !changes.stopped {
+                return Err(format!("{} has no disk images in it", folder.display()));
+            }
+            if other && changes.stopped {
+                return Err("stopped, so the catalog is still the last folder's".into());
+            }
             if !file.as_os_str().is_empty() {
+                // One that couldn't be read (a newer Sector64's, say) is
+                // put by, not written over.
+                if unloaded && file.exists() {
+                    let aside = file.with_extension("old");
+                    std::fs::rename(&file, &aside)
+                        .map_err(|e| format!("cannot rename {}: {e}", file.display()))?;
+                }
                 if let Some(dir) = file.parent() {
                     let _ = std::fs::create_dir_all(dir);
                 }
@@ -158,7 +177,13 @@ impl Collection {
                     self.cat = Some(Arc::new(cat));
                     self.listed = None;
                 }
-                Err(e) => self.said = Some(Err(e)),
+                Err(e) => {
+                    self.said = Some(Err(e));
+                    // Back to the folder the catalog is of.
+                    if let Some(root) = self.cat.as_ref().and_then(|c| c.roots.first()) {
+                        self.folder = root.display().to_string();
+                    }
+                }
             }
         }
         if let Some(rx) = &self.asked {
@@ -215,13 +240,18 @@ fn rows(cat: &Catalog, view: View, query: &str) -> Vec<Row> {
     };
     let file = |n: usize, k: usize| {
         let f = &cat.images[n].files[k];
+        let size = if f.unread() {
+            "damaged".to_string()
+        } else {
+            f.size.to_string()
+        };
         let (place, pick) = if f.within.is_empty() {
             (place(n), &f.name)
         } else {
             (format!("{} ({})", place(n), f.within), &f.within)
         };
         Row {
-            text: format!("{:<16} {:<3} {:>6}  {place}", f.name, f.kind, f.size),
+            text: format!("{:<16} {:<3} {size:>6}  {place}", f.name, f.kind),
             open: Some((cat.images[n].path.clone(), pick.clone())),
         }
     };
@@ -436,7 +466,7 @@ fn state_ui(ui: &mut egui::Ui, c: &Collection) {
         return;
     }
     if let Some(Err(e)) = &c.said {
-        ui.colored_label(c64::WARN, format!("Not updated: {e}"));
+        ui.colored_label(c64::WARN, format!("Error: {e}"));
     }
     match &c.cat {
         Some(cat) => {

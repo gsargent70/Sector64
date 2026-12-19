@@ -184,6 +184,9 @@ fn found_line(cat: &Catalog, f: &Found) -> String {
     let image = &cat.images[f.image];
     let place = place(cat, f);
     match f.file.map(|k| &image.files[k]) {
+        Some(file) if file.unread() => {
+            format!("{place}: \"{}\" {}, can't be read", file.name, file.kind)
+        }
         Some(file) => format!("{place}: \"{}\" {} {}", file.name, file.kind, file.size),
         None if image.title.is_empty() => place,
         None => format!("{place}: disk \"{}\"", image.title),
@@ -209,7 +212,9 @@ fn file_json(f: &sector64::catalog::File) -> Json {
         ("size", Json::num(f.size)),
         (
             "sha1",
-            Json::str(common::hex_string(&f.sha1).to_lowercase()),
+            Json::opt((!f.unread()).then_some(&f.sha1), |s| {
+                Json::str(common::hex_string(s).to_lowercase())
+            }),
         ),
     ])
 }

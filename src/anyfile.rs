@@ -136,6 +136,7 @@ pub fn walk(
         inside: Vec::new(),
         out,
         unread: &mut unread,
+        links: false,
     }
     .folder(dir)?;
     match unread.into_iter().next() {
@@ -158,6 +159,7 @@ pub fn walk_past(
         inside: Vec::new(),
         out,
         unread,
+        links: true,
     }
     .folder(dir)
 }
@@ -169,16 +171,25 @@ struct Walk<'a> {
     inside: Vec<PathBuf>,
     out: &'a mut Vec<PathBuf>,
     unread: &'a mut Vec<(PathBuf, String)>,
+    /// Links that lead nowhere count as unread.
+    links: bool,
 }
 
 impl Walk<'_> {
     fn folder(&mut self, dir: &Path) -> Result<(), String> {
         let failed = |e| format!("cannot read {}: {e}", dir.display());
-        let real = dir.canonicalize().map_err(failed)?;
+        // Some of Windows' virtual drives can't say.
+        let real = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
         if self.inside.contains(&real) {
             return Ok(());
         }
-        let mut entries: Vec<_> = std::fs::read_dir(dir).map_err(failed)?.flatten().collect();
+        let mut entries = Vec::new();
+        for e in std::fs::read_dir(dir).map_err(failed)? {
+            match e {
+                Ok(e) => entries.push(e),
+                Err(e) => self.unread.push((dir.to_path_buf(), failed(e))),
+            }
+        }
         entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
         self.inside.push(real);
         for e in entries {
@@ -187,7 +198,11 @@ impl Walk<'_> {
                 continue;
             }
             let p = e.path();
-            if p.is_dir() {
+            let what = std::fs::metadata(&p);
+            if let (Err(e), true) = (&what, self.links) {
+                let why = format!("cannot read {}: {e}", p.display());
+                self.unread.push((p, why));
+            } else if what.is_ok_and(|m| m.is_dir()) {
                 if self.recursive {
                     if let Err(why) = self.folder(&p) {
                         self.unread.push((p, why));

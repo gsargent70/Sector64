@@ -143,6 +143,8 @@ impl ViceRun {
 /// Something sent to a VICE that's open, until it says it's running it.
 pub(crate) struct ViceAsk {
     answer: Receiver<bool>,
+    /// The process it was sent to.
+    pub(crate) to: u32,
     pub(crate) start: Box<ViceStart>,
 }
 
@@ -211,9 +213,16 @@ impl ViceLine {
         Some((options, ViceLine { asks }))
     }
 
-    /// Ask VICE to start something. `Err` gives it back when the line can't
+    /// A line whose far end is the test's.
+    #[cfg(all(test, unix))]
+    pub(crate) fn fake() -> (ViceLine, Receiver<(String, Sender<bool>)>) {
+        let (asks, asked) = std::sync::mpsc::channel();
+        (ViceLine { asks }, asked)
+    }
+
+    /// Ask VICE (process `to`) to start something. `Err` gives it back when the line can't
     /// carry it.
-    pub(crate) fn ask(&self, start: Box<ViceStart>) -> Result<ViceAsk, Box<ViceStart>> {
+    pub(crate) fn ask(&self, to: u32, start: Box<ViceStart>) -> Result<ViceAsk, Box<ViceStart>> {
         // The monitor's command is one line with the name in quotes.
         let target = match start.target.to_str() {
             Some(t) if !t.contains(['"', '\n', '\r']) => t.to_string(),
@@ -221,7 +230,7 @@ impl ViceLine {
         };
         let (tx, answer) = std::sync::mpsc::channel();
         match self.asks.send((target, tx)) {
-            Ok(()) => Ok(ViceAsk { answer, start }),
+            Ok(()) => Ok(ViceAsk { answer, to, start }),
             Err(_) => Err(start),
         }
     }

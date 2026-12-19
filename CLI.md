@@ -486,10 +486,13 @@ catalog can be searched at once, with the collection's drive unplugged.
   the first time (or to add more); after that the catalog is enough. Only
   images that are new or changed are read, by their size and date.
   - Images that can't be read are named, with why, and stay in the catalog
-    without files.
+    without files. A file that couldn't be read at all is tried again the
+    next time.
   - When a folder has gone, or is empty where it had images, its drive is
     probably not connected: that's an error, and nothing is forgotten. For a
-    folder that's gone for good, use `--forget`.
+    folder that's gone for good, use `--forget`. A folder or link *inside* it
+    that can't be read keeps what was known too, but one that's merely empty
+    doesn't: catalog a drive that comes and goes as a folder of its own.
 - `find` looks for a name among the files, the disks' names and the images'
   own names: part of it, in either case, or with `*` and `?` the whole of it
   (quote it, or the shell takes them). To search inside files, use
@@ -497,7 +500,8 @@ catalog can be searched at once, with the collection's drive unplugged.
 - `dups` lists the images that hold the same files, whatever their format: a
   D64, a G64 and a ZIP of one disk are alike. `--files` lists the files
   there's more than one of, by their bytes and whatever their names, with
-  the most space taken by copies first.
+  the most space taken by copies first. An image with damage in it is never
+  called the same as another.
 - `list` lists every image: what it is, its disk's name, how many files.
 - `--json` gives each file's SHA-1 too.
 
@@ -607,7 +611,7 @@ that plays it on a C64. `<device>` is `sd2iec`, `pi1541` or `kungfuflash`.
   | `kungfuflash` | CRT, D64, D71, D81, T64, PRG, P00 |
 
 - A file in a ZIP is taken out of it; several go in a folder of the ZIP's
-  name. Zip-Code sets are joined.
+  name. A ZIP inside a ZIP is left out. Zip-Code sets are joined.
 - A G64 or NIB made into a D64 keeps its sectors only, so a copy-protected
   disk may not work.
 - Names are made plain ASCII and kept apart. An SD2IEC shows a name longer
@@ -622,7 +626,11 @@ that plays it on a C64. `<device>` is `sd2iec`, `pi1541` or `kungfuflash`.
   has its own.
 - Files there already and the same are passed over, so the same command
   brings a card up to date. A different file of the same name is left alone
-  unless given `--force`. Nothing is ever deleted.
+  unless given `--force`, and the files being exported are never written
+  over. Nothing is ever deleted.
+- Two files that would get the same name are told apart by `-2`, `-3` and so
+  on, in the order of their names. A new file that sorts before them can
+  move the numbers along, so look at the list before using `--force`.
 
 ```
 $ s64conv -r -d /media/SD --for sd2iec ~/c64
