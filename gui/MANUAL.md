@@ -846,6 +846,29 @@ CONVERTING TO ANOTHER FORMAT
       into a T64 or LBR, and anything that doesn't fit.
   The command-line tool s64conv does the same (see CLI.md).
 
+EXPORTING FOR SD2IEC, PI1541 OR KUNG FU FLASH
+
+  File > Export for a Device… copies a folder of disk images to an
+  SD card (or a folder to copy to one later) for a device that
+  plays them on a C64.
+    - Images the device takes are copied as they are. Anything
+      else Sector64 opens is made into a D64, or a D81 when its
+      files don't fit one. A G64 made into a D64 keeps its
+      sectors only, so a copy-protected disk may not work.
+    - Files in a ZIP are taken out of it.
+    - Names are shortened where the device can't show long ones,
+      keeping which disk or side it is.
+    - For a Pi1541 everything goes in the card's 1541 folder.
+    - A file browser, such as FB64 or CBM-Browser, can be copied
+      too, so LOAD"*",8 loads it. Sector64 doesn't come with one.
+      Kung Fu Flash has its own.
+    - Files already there and the same are passed over, so
+      exporting again brings the card up to date. Ones that differ
+      are left alone unless you tick Replace. Nothing on the card
+      is ever deleted.
+  The list says what was left out or changed, and why. Closing the
+  window doesn't stop the export; Stop does.
+
 MAKING A CARTRIDGE
 
   File > Make Cartridge… turns the selected program into a CRT, a

@@ -20,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod alloc;
+pub mod anyfile;
 pub mod arc;
 pub mod basic;
 pub mod bootmenu;
@@ -31,6 +32,7 @@ pub mod compare;
 pub mod bam;
 pub mod container;
 pub mod convert;
+pub mod device;
 pub mod crt;
 pub mod cvt;
 pub mod dat;

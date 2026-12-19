@@ -7,6 +7,7 @@ s64conv \- convert a disk or archive to another format
 s64conv [\-\-force] [\-\-names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [\-\-force] [\-\-names path|name] [\-r] \-d <outdir> \-\-to <format> <input or folder>...
 s64conv [\-\-force] [\-\-program NAME] [\-\-start ADDRESS] <input> <output.crt>
+s64conv [\-\-force] [\-r] [\-\-browser PRG] \-d <outdir> \-\-for <device> <input or folder>...
 .fi
 .SH DESCRIPTION
 .PP
@@ -48,6 +49,32 @@ A program that is a cartridge's own code (loaded at \fB$8000\fR, with its \fBCBM
 .nf
 $ s64conv \-\-program HELLO games.d64 hello.crt
 wrote hello.crt: "HELLO" in an 8K cartridge, started with RUN
+.fi
+.RE
+.PP
+The fourth form copies a collection to a folder or SD card for a device that plays it on a C64. \fB<device>\fR is \fBsd2iec\fR, \fBpi1541\fR or \fBkungfuflash\fR.
+.IP \(bu 2
+Images the device takes are copied as they are. Anything else is made into a D64, or a D81 when its files don't fit one:
+.PP
+| Device | Copied as it is | |\-\-\-|\-\-\-| | \fBsd2iec\fR | D64 (35 tracks), D71, D81, PRG, P00 and the like | | \fBpi1541\fR | D64, D81, G64, NIB, NBZ, PRG | | \fBkungfuflash\fR | CRT, D64, D71, D81, T64, PRG, P00 |
+.IP \(bu 2
+A file in a ZIP is taken out of it; several go in a folder of the ZIP's name. Zip\-Code sets are joined.
+.IP \(bu 2
+A G64 or NIB made into a D64 keeps its sectors only, so a copy\-protected disk may not work.
+.IP \(bu 2
+Names are made plain ASCII and kept apart. An SD2IEC shows a name longer than 16 characters as its short one (\fBMANIAC~1.D64\fR), so names are cut to that, keeping which disk or side it is: \fBManiac Mansion (1987)(Disk 1 Side A).d64\fR becomes \fBManiac Ma\-1A.d64\fR. For a Pi1541 the first 16 characters are made to differ, because that's all a C64 sends.
+.IP \(bu 2
+With \fB\-r\fR, folders within folders are copied as they are. For a Pi1541 everything goes in the card's \fB1541\fR folder.
+.IP \(bu 2
+\fB\-\-browser\fR copies a file browser of yours (FB64, CBM\-Browser) first, so \fBLOAD"*",8\fR loads it. Sector64 doesn't come with one, and a Kung Fu Flash has its own.
+.IP \(bu 2
+Files there already and the same are passed over, so the same command brings a card up to date. A different file of the same name is left alone unless given \fB\-\-force\fR. Nothing is ever deleted.
+.PP
+.RS 4
+.nf
+$ s64conv \-r \-d /media/SD \-\-for sd2iec ~/c64
+/home/me/c64/elite.g64 \-> /media/SD/elite.d64 (from a G64: its sectors only, so a copy\-protected disk may not work)
+for SD2IEC: 1 written, 214 there already, 0 left out
 .fi
 .RE
 .PP

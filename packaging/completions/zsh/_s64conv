@@ -9,6 +9,8 @@ _arguments -s \
   '--to' \
   '--program:value: ' \
   '--start:value: ' \
+  '--browser:value: ' \
+  '--for' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
   '*:file:_files'

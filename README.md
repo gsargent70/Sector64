@@ -536,6 +536,8 @@ against a real disk.
 | `src/cvt.rs`       | GEOS ConVerT (CVT) container describe |
 | `src/dat.rs`       | identify a file by its checksums in a DAT (TOSEC-style) |
 | `src/cartridge.rs` | a program as an autostarting 8K or 16K cartridge (CRT) |
+| `src/device.rs` | a collection copied for SD2IEC, Pi1541 and Kung Fu Flash |
+| `src/anyfile.rs` | opening a path as whatever it holds; finding files in folders |
 | `src/crt.rs`       | CRT cartridge images: header and chip packets |
 | `src/vlir.rs`      | GEOS VLIR files on a disk, read whole as a CVT |
 | `src/bin/s64cvt.rs` | CLI: describe a GEOS CVT container |

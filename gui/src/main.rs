@@ -19,6 +19,7 @@ mod dialogs;
 mod dirpng;
 mod drive;
 mod drive_ui;
+mod export_ui;
 mod files;
 mod frame;
 mod hexedit;
@@ -357,6 +358,8 @@ struct App {
     /// looks in (saved; empty for none).
     identify: Option<identify_ui::Identify>,
     dat_path: String,
+    /// File > Export for a Device.
+    export: export_ui::Export,
     /// The type the Undelete window restores files as (0 PRG, 1 SEQ, 2 USR).
     undelete_type: usize,
     // whether the preview pane is visible (toggled from the menu bar)
@@ -510,6 +513,8 @@ enum Act {
     ConvertTo(sector64::convert::Target),
     /// Make a cartridge (a CRT) of the selected program.
     MakeCartridge,
+    /// Open the Export for a Device window.
+    Export,
     /// Start the open disk, or the selected program, in VICE.
     RunVice,
     /// Dual-pane view: focus the other pane.
@@ -758,6 +763,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
         eframe::set_value(storage, "drive_unit", &self.drive.unit);
         eframe::set_value(storage, "dat_path", &self.dat_path);
+        eframe::set_value(storage, "export", &self.export.saved());
         eframe::set_value(storage, "drive_dir", &self.drive.dir);
         eframe::set_value(storage, "drive_keep_nib", &self.drive.keep_nib);
         eframe::set_value(storage, "drive_output", &self.drive.show_output);

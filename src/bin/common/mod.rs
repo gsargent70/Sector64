@@ -75,108 +75,8 @@ fn is_broken_pipe(e: &io::Error) -> bool {
         || (cfg!(windows) && matches!(e.raw_os_error(), Some(232 | 233)))
 }
 
-/// A disk image or archive read from a path, for the tools that take
-/// either.
-pub enum Loaded {
-    /// A disk image (D64, D71, D81, G64, D2M, or a Zip-Code set joined up).
-    Disk(sector64::Disk),
-    /// An archive's files, with the archive's file name (no extension) for
-    /// naming whatever is made from it, and what kind of archive it is
-    /// (e.g. `Lynx archive`).
-    Archive(String, &'static str, Vec<sector64::listing::ListedFile>),
-}
-
-impl Loaded {
-    /// Every file, as a flat list.
-    pub fn files(self) -> Result<Vec<sector64::listing::ListedFile>, String> {
-        match self {
-            Loaded::Disk(d) => sector64::listing::disk_files(&d).map_err(|e| e.to_string()),
-            Loaded::Archive(_, _, files) => Ok(files),
-        }
-    }
-}
-
-/// Read `path` as a disk image, a Zip-Code set (any of its four parts
-/// stands for the set), or an archive. Errors name the path.
-pub fn load_any(path: &std::path::Path) -> Result<Loaded, String> {
-    use sector64::listing::zipcode_parts;
-    use std::ffi::OsStr;
-    let shown = path.display();
-    let read = |p: &std::path::Path| {
-        std::fs::read(p).map_err(|e| format!("cannot read {}: {e}", p.display()))
-    };
-    let disk = |bytes: Vec<u8>| {
-        sector64::Disk::load(bytes)
-            .map(Loaded::Disk)
-            .map_err(|e| format!("{shown}: {e}"))
-    };
-    if let Some(names) = zipcode_parts(path) {
-        let mut parts = Vec::with_capacity(4);
-        for name in names {
-            parts.push(read(&path.with_file_name(name))?);
-        }
-        let d64 = sector64::parse_zipcode([&parts[0], &parts[1], &parts[2], &parts[3]])
-            .map_err(|e| format!("{shown}: {e}"))?;
-        return disk(d64);
-    }
-    let bytes = read(path)?;
-    let name = path.file_name().and_then(OsStr::to_str).unwrap_or("");
-    // A ZIP holding one disk image or archive (the usual download) is
-    // that file; any other ZIP is a listing of its members.
-    if sector64::zip::is_zip(&bytes) {
-        if let Some((inner, data)) = sector64::listing::zip_inner(&bytes) {
-            let shown = format!("{shown} ({inner})");
-            return load_bytes(&shown, &inner, data);
-        }
-    }
-    load_bytes(&shown.to_string(), name, bytes)
-}
-
-/// `path` as a listing of one program, when it's named `.prg`.
-#[allow(dead_code)]
-pub fn lone_prg(path: &std::path::Path) -> Result<Option<sector64::listing::ListedFile>, String> {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    if !name.to_ascii_lowercase().ends_with(".prg") {
-        return Ok(None);
-    }
-    let bytes =
-        std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    Ok(Some(sector64::listing::ListedFile {
-        name: sector64::build::cbm_name(&name),
-        kind: "prg",
-        data: Ok(bytes),
-        packed: None,
-        record_len: 0,
-    }))
-}
-
-/// [`load_any`] for bytes already read: `name` (its extension) picks the
-/// archive format, and its stem names whatever is made from it.
-fn load_bytes(shown: &str, name: &str, bytes: Vec<u8>) -> Result<Loaded, String> {
-    use sector64::listing::read_archive;
-    let disk_error = match sector64::Disk::load(bytes.as_slice()) {
-        Ok(disk) => return Ok(Loaded::Disk(disk)),
-        Err(e) => e,
-    };
-    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
-    let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
-    let ext = if sector64::zip::is_zip(&bytes) {
-        "zip"
-    } else {
-        ext
-    };
-    match read_archive(ext, &bytes) {
-        Some(Ok(archive)) => Ok(Loaded::Archive(
-            stem.to_string(),
-            archive.label,
-            archive.files,
-        )),
-        Some(Err(e)) => Err(format!("{shown}: {e}")),
-        None => Err(format!(
-            "{shown}: not a disk image or archive ({disk_error})"
-        )),
-    }
-}
+#[allow(unused_imports)]
+pub use sector64::anyfile::{load_any, lone_prg, Loaded};
 
 /// A JSON value, for the tools' `--json` output. The core library has no
 /// dependencies, so this is a small writer of its own.
@@ -331,41 +231,14 @@ fn expand(
     keep: fn(&str) -> bool,
     what: &str,
 ) -> Result<Vec<std::path::PathBuf>, String> {
-    use std::path::{Path, PathBuf};
-    fn walk(
-        dir: &Path,
-        recursive: bool,
-        keep: fn(&str) -> bool,
-        out: &mut Vec<PathBuf>,
-    ) -> Result<(), String> {
-        let mut entries: Vec<_> = std::fs::read_dir(dir)
-            .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
-            .flatten()
-            .collect();
-        entries.sort_by_key(|e| e.file_name().to_string_lossy().to_lowercase());
-        for e in entries {
-            let name = e.file_name().to_string_lossy().into_owned();
-            if name.starts_with('.') {
-                continue;
-            }
-            let p = e.path();
-            if p.is_dir() {
-                if recursive {
-                    walk(&p, recursive, keep, out)?;
-                }
-            } else if keep(&name) {
-                out.push(p);
-            }
-        }
-        Ok(())
-    }
+    use std::path::PathBuf;
     let mut out = Vec::new();
     for arg in args {
         let p = PathBuf::from(arg);
         let last = p.file_name().map(|n| n.to_string_lossy().into_owned());
         if p.is_dir() {
             let before = out.len();
-            walk(&p, recursive, keep, &mut out)?;
+            sector64::anyfile::walk(&p, recursive, &keep, &mut out)?;
             if out.len() == before {
                 return Err(format!("{}: no {what} in it", p.display()));
             }

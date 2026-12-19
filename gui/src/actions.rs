@@ -41,6 +41,9 @@ impl App {
             if let Some(p) = eframe::get_value::<String>(s, "dat_path") {
                 app.dat_path = p;
             }
+            if let Some(x) = eframe::get_value(s, "export") {
+                app.export.restore(x);
+            }
             if let Some(u) = eframe::get_value::<u8>(s, "drive_unit") {
                 if drive::UNITS.contains(&u) {
                     app.drive.unit = u;
@@ -732,6 +735,7 @@ impl App {
             Act::SaveArchiveAs => self.save_archive(),
             Act::ConvertTo(to) => self.convert_to(to),
             Act::MakeCartridge => self.make_cartridge(),
+            Act::Export => self.show_export(),
             Act::RunVice => self.run_vice(),
             Act::CheckForUpdates => {
                 self.updates.show = true;

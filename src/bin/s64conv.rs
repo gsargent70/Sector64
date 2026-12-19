@@ -4,10 +4,12 @@
 //! s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 //! s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 //! s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
+//! s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> <input or folder>...
 //! ```
 //!
 //! The second form converts many at once, each to `<outdir>/<its name>.<format>`.
-//! The third makes a cartridge of one program.
+//! The third makes a cartridge of one program. The fourth copies a collection
+//! for an SD2IEC, a Pi1541 or a Kung Fu Flash (`sector64::device`).
 //!
 //! The input is any disk image (D64, D71, D81, G64, D2M, a Zip-Code set) or
 //! archive Sector64 reads. The output's extension picks its format. Disk to
@@ -33,6 +35,7 @@ use std::process::ExitCode;
 use common::Loaded;
 use sector64::cmddir::FlatNames;
 use sector64::convert::{convert_disk_with, convert_files, Converted, Target};
+use sector64::device::{self, Device, Outcome};
 
 const ABOUT: &str = "convert a disk or archive to another format";
 
@@ -40,7 +43,9 @@ const USAGE: &str = "usage: s64conv [--force] [--names path|name] <input> \
                      <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>\n       \
                      s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> \
                      <input or folder>...\n       \
-                     s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>";
+                     s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>\n       \
+                     s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> \
+                     <input or folder>...";
 
 const TROUBLE: u8 = 2;
 
@@ -50,6 +55,7 @@ fn main() -> ExitCode {
     let mut names = FlatNames::Path;
     let (mut outdir, mut to_fmt, mut recursive) = (None, None, false);
     let (mut program, mut start) = (None, None);
+    let (mut device, mut browser) = (None, None);
     let mut positional = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
@@ -65,6 +71,24 @@ fn main() -> ExitCode {
                     outdir = Some(v);
                 } else {
                     to_fmt = Some(v.to_string_lossy().into_owned());
+                }
+            }
+            Some("--for") => {
+                device = args
+                    .next()
+                    .as_ref()
+                    .and_then(|a| a.to_str())
+                    .and_then(Device::from_key);
+                if device.is_none() {
+                    eprintln!("s64conv: --for takes sd2iec, pi1541 or kungfuflash");
+                    return ExitCode::from(TROUBLE);
+                }
+            }
+            Some("--browser") => {
+                browser = args.next().map(std::path::PathBuf::from);
+                if browser.is_none() {
+                    eprintln!("s64conv: --browser needs a program file\n{USAGE}");
+                    return ExitCode::from(TROUBLE);
                 }
             }
             Some("--program") => match args.next().and_then(|a| a.into_string().ok()) {
@@ -103,6 +127,23 @@ fn main() -> ExitCode {
         }
     }
     let for_crt = program.is_some() || start.is_some();
+    if device.is_some() || browser.is_some() {
+        let (Some(device), Some(out), false, None) = (device, &outdir, for_crt, &to_fmt) else {
+            eprintln!("s64conv: exporting takes --for <device> and -d <outdir>\n{USAGE}");
+            return ExitCode::from(TROUBLE);
+        };
+        if positional.is_empty() {
+            eprintln!("{USAGE}");
+            return ExitCode::from(TROUBLE);
+        }
+        let opts = device::Options {
+            device,
+            out: out.into(),
+            browser,
+            replace: force,
+        };
+        return export(&opts, &positional, recursive);
+    }
     if outdir.is_some() || to_fmt.is_some() || recursive {
         if for_crt {
             eprintln!("s64conv: --program and --start are for making one cartridge\n{USAGE}");
@@ -179,6 +220,50 @@ fn convert(path: &Path, to: Target, names: FlatNames) -> Result<Converted, Strin
             convert_disk_with(&disk, to, names).map_err(|e| format!("{}: {e}", path.display()))
         }
         Loaded::Archive(title, _, files) => Ok(convert_files(&title.to_uppercase(), &files, to)),
+    }
+}
+
+/// `--for DEVICE`: copy the inputs to the output folder for the device,
+/// saying what each became.
+fn export(opts: &device::Options, inputs: &[std::ffi::OsString], recursive: bool) -> ExitCode {
+    let paths: Vec<_> = inputs.iter().map(std::path::PathBuf::from).collect();
+    let (mut written, mut same, mut left) = (0, 0, 0);
+    let done = device::inputs(&paths, recursive, &opts.out).and_then(|files| {
+        if files.is_empty() {
+            return Err("no disk images, archives or programs in it".into());
+        }
+        device::export(opts, &files, |from, outcome| {
+            match outcome {
+                Outcome::Written(to, note) => {
+                    written += 1;
+                    let note = if note.is_empty() {
+                        note
+                    } else {
+                        format!(" ({note})")
+                    };
+                    outln!("{from} -> {}{note}", to.display());
+                }
+                Outcome::Same(_) => same += 1,
+                Outcome::LeftOut(why) => {
+                    left += 1;
+                    eprintln!("s64conv: left out {from}: {why}");
+                }
+            }
+            true
+        })
+    });
+    if let Err(e) = done {
+        eprintln!("s64conv: {e}");
+        return ExitCode::from(TROUBLE);
+    }
+    outln!(
+        "for {}: {written} written, {same} there already, {left} left out",
+        opts.device.name()
+    );
+    match (left, written + same) {
+        (0, _) => ExitCode::SUCCESS,
+        (_, 0) => ExitCode::from(TROUBLE),
+        _ => ExitCode::FAILURE,
     }
 }
 

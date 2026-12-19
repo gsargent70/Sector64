@@ -328,6 +328,16 @@ impl App {
                     ) {
                         acts.push(Act::MakeCartridge);
                     }
+                    if menu_entry(
+                        ui,
+                        true,
+                        entry(&ic.blank, "Export for a Device…", ""),
+                        "copy a folder of disk images for an SD2IEC, Pi1541 or \
+                         Kung Fu Flash, with names it can use",
+                        "",
+                    ) {
+                        acts.push(Act::Export);
+                    }
                     ui.separator();
                     // Add Files ▸ (pick several; the type for files whose
                     // name doesn't give one) — only with a disk/archive open.
@@ -1200,6 +1210,7 @@ impl App {
         self.validation_window(ctx, &mut acts);
         self.health_window(ctx);
         self.identify_window(ctx);
+        self.export_window(ctx);
         self.gallery_window(ctx, &mut acts);
         self.help_window(ctx);
         self.map_window(ctx, &mut acts, sel_now);

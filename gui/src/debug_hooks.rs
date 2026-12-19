@@ -5,7 +5,7 @@
 //! `SECTOR64_DEBUG` is a `;`-separated list, applied once the file given on
 //! the command line has loaded:
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
-//! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|`
+//! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|export|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
 
 use crate::*;
@@ -80,6 +80,7 @@ impl App {
                     "compare" => self.windows.set(Win::Compare, true),
                     "validate" => self.apply(Act::Validate),
                     "health" => self.apply(Act::Health),
+                    "export" => self.apply(Act::Export),
                     "identify" => self.apply(Act::Identify),
                     "undelete" => self.windows.set(Win::Undelete, true),
                     "gallery" => self.windows.set(Win::Gallery, true),

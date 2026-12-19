@@ -243,6 +243,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - Running the test suites as background jobs of a script (`cmd &`) makes
   `cancel_interrupts_the_tool…` fail: the shell starts them with Ctrl+C
   ignored. Use `env --default-signal=INT cargo test … &`.
+- `tests/device_export.rs` runs `s64conv --for` on one of everything. No
+  emulator runs an SD2IEC's, Pi1541's or Kung Fu Flash's firmware, so what
+  each takes comes from its docs (listed in `src/device.rs`).
 - `tests/vice_cartridge.rs` starts the cartridges we make
   (`src/cartridge.rs`) in `x64sc -cartcrt` and checks the program in
   memory, and reads them with `cartconv -f`. A 16K cartridge hides BASIC's

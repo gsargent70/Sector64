@@ -475,6 +475,7 @@ no difference to it.
 s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
+s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> <input or folder>...
 ```
 
 The second form converts many at once: each input (folders expanded) to
@@ -544,6 +545,42 @@ cartridge or an EPROM.
 ```
 $ s64conv --program HELLO games.d64 hello.crt
 wrote hello.crt: "HELLO" in an 8K cartridge, started with RUN
+```
+
+The fourth form copies a collection to a folder or SD card for a device
+that plays it on a C64. `<device>` is `sd2iec`, `pi1541` or `kungfuflash`.
+
+- Images the device takes are copied as they are. Anything else is made into
+  a D64, or a D81 when its files don't fit one:
+
+  | Device | Copied as it is |
+  |---|---|
+  | `sd2iec` | D64 (35 tracks), D71, D81, PRG, P00 and the like |
+  | `pi1541` | D64, D81, G64, NIB, NBZ, PRG |
+  | `kungfuflash` | CRT, D64, D71, D81, T64, PRG, P00 |
+
+- A file in a ZIP is taken out of it; several go in a folder of the ZIP's
+  name. Zip-Code sets are joined.
+- A G64 or NIB made into a D64 keeps its sectors only, so a copy-protected
+  disk may not work.
+- Names are made plain ASCII and kept apart. An SD2IEC shows a name longer
+  than 16 characters as its short one (`MANIAC~1.D64`), so names are cut to
+  that, keeping which disk or side it is: `Maniac Mansion (1987)(Disk 1 Side
+  A).d64` becomes `Maniac Ma-1A.d64`. For a Pi1541 the first 16 characters
+  are made to differ, because that's all a C64 sends.
+- With `-r`, folders within folders are copied as they are. For a Pi1541
+  everything goes in the card's `1541` folder.
+- `--browser` copies a file browser of yours (FB64, CBM-Browser) first, so
+  `LOAD"*",8` loads it. Sector64 doesn't come with one, and a Kung Fu Flash
+  has its own.
+- Files there already and the same are passed over, so the same command
+  brings a card up to date. A different file of the same name is left alone
+  unless given `--force`. Nothing is ever deleted.
+
+```
+$ s64conv -r -d /media/SD --for sd2iec ~/c64
+/home/me/c64/elite.g64 -> /media/SD/elite.d64 (from a G64: its sectors only, so a copy-protected disk may not work)
+for SD2IEC: 1 written, 214 there already, 0 left out
 ```
 
 It won't replace an existing output file unless given `--force`.

@@ -220,6 +220,15 @@ You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
       when the C64 is switched on, and again after a reset. VICE starts them;
       this is for a real C64. (FMT-29, #163, unreleased)
 
+### SD card devices
+
+You need: an SD2IEC, a Pi1541 or a Kung Fu Flash, and its SD card.
+
+- [ ] **86.** File > Export for a Device… for the one you have, from a folder
+      with long names, a G64 and an LNX in it: on the C64 every name shows in
+      full and loads, and the images open. No emulator runs these devices'
+      own firmware. (TOOL-06, #164, unreleased)
+
 ### Real drives
 
 You need: a C64 or C128 with its drives, and the ZoomFloppy. For 10-12,

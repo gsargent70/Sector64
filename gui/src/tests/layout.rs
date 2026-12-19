@@ -576,6 +576,7 @@ fn esc_closes_every_window_in_the_registrys_order() {
     app.apply(Act::Identify);
     app.updates.show = true;
     app.drive.show = true;
+    app.apply(Act::Export);
     for w in Win::ESC_ORDER {
         if !app.is_open(w) {
             app.windows.set(w, true);

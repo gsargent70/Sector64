@@ -9,3 +9,5 @@ complete -c s64conv -s d
 complete -c s64conv -l to
 complete -c s64conv -l program -x
 complete -c s64conv -l start -x
+complete -c s64conv -l browser -x
+complete -c s64conv -l for

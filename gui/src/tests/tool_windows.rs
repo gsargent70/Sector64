@@ -782,3 +782,59 @@ fn identify_names_the_open_file_from_a_dat() {
     assert!(app.dat_path.is_empty());
     assert!(has(&shown(&mut app), "Choose a DAT file"));
 }
+
+/// Export for a Device copies a folder on its own thread, reports what it
+/// left out, and remembers its choices.
+#[test]
+fn export_copies_a_folder_for_a_device() {
+    let dir = std::env::temp_dir().join(format!("s64-export-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("in/sub")).unwrap();
+    let image = Disk::format("ONE", "01").image_bytes().to_vec();
+    std::fs::write(dir.join("in/one.d64"), &image).unwrap();
+    std::fs::write(dir.join("in/sub/two.d64"), &image).unwrap();
+    std::fs::write(dir.join("in/bad.d64"), b"short").unwrap();
+
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let mut app = app_with_disk();
+    app.pane.opened_path = Some(dir.join("in/one.d64").display().to_string());
+    app.apply(Act::Export);
+    assert!(app.is_open(Win::Export));
+    assert_eq!(app.export.from, dir.join("in").display().to_string());
+    app.export.to = dir.join("out").display().to_string();
+    app.export.device = sector64::device::Device::Pi1541;
+    app.export.start();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let mut texts = Vec::new();
+    while app.export.busy() || texts.is_empty() {
+        assert!(std::time::Instant::now() < until);
+        let out = frames(&mut app, &ctx);
+        if !app.export.busy() {
+            texts = drawn_texts(&out).into_iter().map(|(t, _)| t).collect();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let counts = "2 written, 0 there already, 1 left out";
+    assert_eq!(app.status, format!("Exported for Pi1541: {counts}"));
+    assert!(texts.iter().any(|t| *t == format!("Done: {counts}.")));
+    assert!(texts.iter().any(|t| t.starts_with("bad.d64 was left out")));
+    assert!(std::fs::read(dir.join("out/1541/sub/two.d64")).unwrap() == image);
+
+    let saved = app.export.saved();
+    let mut again = App::default();
+    again.export.restore(saved.clone());
+    assert_eq!(again.export.saved(), saved);
+
+    // Esc closes the window; a folder that's gone is said plainly.
+    app.esc_closes_front_window();
+    assert!(!app.is_open(Win::Export));
+    std::fs::remove_dir_all(&dir).unwrap();
+    app.export.start();
+    while app.export.busy() {
+        assert!(std::time::Instant::now() < until);
+        frames(&mut app, &ctx);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(app.status.starts_with("Export failed: there's no folder"), "{}", app.status);
+}
