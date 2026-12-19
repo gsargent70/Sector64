@@ -29,6 +29,7 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
+| APP-48 | Full screen with F11 and Alt+Enter, on Windows first | a standing rule for every Windows build of a windowed app; found missing at the v1.0.23 release |
 
 ---
 
