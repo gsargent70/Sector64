@@ -30,7 +30,7 @@ for f in "$app/Contents/MacOS/Sector64" "$bin"/*; do
     codesign --verify --strict "$f"
 done
 n=$(find "$bin" -type f | wc -l)
-test "$n" -eq 14 || { echo "error: $n tools, expected 14" >&2; exit 1; }
+test "$n" -eq 15 || { echo "error: $n tools, expected 15" >&2; exit 1; }
 
 echo "== command-line tools ($(uname -m))"
 cd "$work"

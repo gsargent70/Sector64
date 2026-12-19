@@ -258,7 +258,7 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - `tests/cli_cat.rs` runs `s64cat` over a small collection. A new tool goes
   in: `CLI` in five `packaging/*.sh`, `TOOLS` in `tests/cli_docs.rs`, a
   section and table row in CLI.md, README.md, and the count in
-  `packaging/itch/PAGE.md` and docs/FEATURES.md.
+  `packaging/check-macos.sh`, `packaging/itch/PAGE.md` and docs/FEATURES.md.
 - `tests/vice_cartridge.rs` starts the cartridges we make
   (`src/cartridge.rs`) in `x64sc -cartcrt` and checks the program in
   memory, and reads them with `cartconv -f`. A 16K cartridge hides BASIC's
