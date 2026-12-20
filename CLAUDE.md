@@ -247,7 +247,7 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   each test process its own block of monitor ports (with random free ports
   two tests could share a C64). Skipped without `x64sc`.
 - `tests/asm_rebuild.rs` builds `src/asm.rs`'s source with 64tass and
-  ACME (each skipped when missing; ACME isn't installed here yet) and
+  ACME (each skipped when missing; both are installed here) and
   compares the PRG byte for byte: every opcode, random files, VICE's ROMs.
 - `tests/vice_pictures.rs` compares `src/picture.rs` with the VIC-II's
   pixels: a C64 in `x64sc` shows random data with a raster routine, and the

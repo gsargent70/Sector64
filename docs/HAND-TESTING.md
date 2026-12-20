@@ -116,8 +116,8 @@ can't have.
 - [ ] **90.** Pick one of your own machine-code programs, choose DIS, then
       Save as Source for 64tass, and build the file with the command at its
       top. The PRG it makes should match the original (`cmp`), and the labels
-      and names should read sensibly. If you install ACME (`sudo pacman -S
-      acme`), try the ACME choice too: its automatic test skips until then.
+      and names should read sensibly. Try the ACME choice too (`acme -f cbm`),
+      though both assemblers already pass the automatic test.
       (VIEW-16, #171, unreleased)
 - [ ] **44.** Open an X64 from an old collection, change it, save it, and
       check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
