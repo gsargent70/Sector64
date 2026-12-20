@@ -154,7 +154,7 @@ Checking and inspecting a disk's structure.
 | TOOL-01 | Run in VICE: start the disk or selected program (x64sc / x128) | M | Done v1.0.8 | runs a temp copy |
 | TOOL-02 | Drag files out of the list to the file manager | M | Idea | blocked until winit supports dragging out |
 | TOOL-03 | Real drives through OpenCBM: launch its tools from Sector64 to write the open disk to a real 1541/1571/1581 (`d64copy`, `imgcopy`; `nibwrite` for a G64) through an XUM1541/ZoomFloppy, and to read a real disk in (`d64copy`, `nibread`), plus `cbmctrl` for drive status and commands | M | Done v1.0.22 | GUI Tools > Real Drive… (`gui/src/drive.rs` logic, `drive_ui.rs` window and jobs): a launcher only, as Run in VICE is for VICE; finds the tools on PATH, in a chosen folder or the usual places; writes a temp copy (unsaved edits included) with `d64copy` (D64, 40 tracks with `-e 40`; D71 `-2 --no-warp`), `imgcopy` (D81) or `nibwrite` (an open G64); reads with the same, G64 with `nibread` + `nibconv`, then saves and opens the image; Detect, Status, Directory, Reset Bus and DOS commands with `cbmctrl`; confirms writes and commands that can change the disk; output and progress live; Cancel sends Ctrl+C so the tools reset the bus; failures found in the output, since d64copy, imgcopy and nibtools exit with 0 when they fail; a directory or DOS command fails on a drive error (20 and up but 73), and the status line shows the drive's answer; tested with fake tools, and on a real JiffyDOS 1541 through a ZoomFloppy (a D64 read matches `c1541`; format, write, byte-identical read-back and Cancel on a scratch floppy) and a real 1571 (double-sided format, D71 write and identical read-back, G64 read and nibwrite leaving the disk identical); the tools run through `stdbuf -o0` so nibtools' output and progress show live; nibtools need an XP1541 parallel cable on a 1541 (a 1571 uses its fast serial line); on a real JiffyDOS 1581 (2026-12-08, fixed in #137): imgcopy needs `-d 1581` (otherwise it takes the drive for an 8050 and refuses the D81) and `--no-warp` to read (warp segfaults), a crashed tool is reported as a crash, and D81 writes use `-b` (only the blocks the BAM uses: 399 blocks in 2 min 21 s instead of 25 min for the whole disk); a whole-disk write read back identical (29 min); never copies or links their code (OpenCBM and nibtools are GPL) |
-| TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M | Idea | needs the device to test on |
+| TOOL-04 | Send to a 1541 Ultimate or Ultimate 64 over its network API: run a PRG, mount the open disk | M | Idea | the user's C64 Ultimate on the home network is the test device (in set D, 2026-12-20) |
 | TOOL-05 | Run in VICE reuses a VICE that's already running (attach and autostart through its remote monitor) instead of starting a new one | S | Done (unreleased, #165) | follow-up to TOOL-01; only a VICE Sector64 started, of the same machine; Sector64 connects, then has VICE close the port, so nothing else can give it orders (`ViceLine` in `gui/src/vice.rs`); Settings has "A new VICE for each run" |
 | TOOL-06 | Export for SD2IEC, Pi1541 and Kung Fu Flash: a folder of images with names those devices take, and optionally a file browser PRG | S | Done (unreleased, #164) | File > Export for a Device… and `s64conv --for DEVICE`; `src/device.rs`: formats and name limits from each device's own docs, anything else made a D64 or D81; the browser is the user's own, copied first; a second run only brings the card up to date; `tests/device_export.rs` |
 | TOOL-08 | Read from Drive keeps the NIB `nibread` makes, as well as the G64 | S | Done v1.0.23 | "Keep the NIB too", shown when reading a G64: on at first, remembered; saved beside the G64 with the same name, or a number added when there's one already |
@@ -248,7 +248,7 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | A | v1.0.23 (Dec 18) | Preservation, with the real drives | FMT-23, TOOL-08, FMT-24, DISK-16, TOOL-10, TOOL-09 |
 | B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29, APP-47 |
 | C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
-| D | v1.0.26 (Jan 8) | Fix and edit | EDIT-09, DISK-07, FMT-25 |
+| D | v1.0.26 (Jan 8) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
 | E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
@@ -288,6 +288,9 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
     only remove them.
   - FMT-25: D1M and D4M, and CMD hard-drive images with several
     partitions.
+  - TOOL-04: send to a C64 Ultimate, 1541 Ultimate or Ultimate 64 over
+    its network: run a PRG, mount the open disk (added 2026-12-20, tested
+    on the user's C64 Ultimate).
 - **Set E: Reach and polish.**
   - APP-24: Flatpak and AppImage, and the AUR once the account exists.
   - APP-25: tabs, several disks in each pane.
@@ -306,7 +309,6 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - CLI-10: the `s64sh` shell.
   - APP-23: a browser build for the itch page.
 - Waiting on hardware or accounts:
-  - TOOL-04: needs a 1541 Ultimate or Ultimate 64.
   - TOOL-07: needs an IEEE-488 drive.
   - APP-11: needs an Apple Developer account.
 - Waiting on winit or Mac access: TOOL-02, APP-10 and APP-12.
