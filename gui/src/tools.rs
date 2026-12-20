@@ -936,7 +936,9 @@ pub(crate) fn health_ui(
     ui.separator();
     egui::ScrollArea::vertical()
         .id_salt("health_scroll")
-        .max_height(380.0)
+        // What's left of the window's height, less Close's row, so Close
+        // stays on a short screen.
+        .max_height(380.0_f32.min(ui.available_height() - 40.0).max(40.0))
         .show(ui, |ui| {
             for c in &report.checks {
                 let (mark, col) = match c.level {

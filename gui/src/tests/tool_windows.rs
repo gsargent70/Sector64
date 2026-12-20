@@ -836,7 +836,11 @@ fn export_copies_a_folder_for_a_device() {
         frames(&mut app, &ctx);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    assert!(app.status.starts_with("Export failed: there's no folder"), "{}", app.status);
+    assert!(
+        app.status.starts_with("Export failed: there's no folder"),
+        "{}",
+        app.status
+    );
 }
 
 /// The second program runs in the VICE the first one opened, and nobody
@@ -1067,7 +1071,10 @@ fn answers_belong_to_the_vice_that_was_asked() {
         })
     };
     let run = |line| ViceRun {
-        child: std::process::Command::new("sleep").arg("30").spawn().unwrap(),
+        child: std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .unwrap(),
         exe: exe.clone(),
         dirs: vec![],
         line: Some(line),
@@ -1100,5 +1107,68 @@ fn answers_belong_to_the_vice_that_was_asked() {
         r.child.kill().unwrap();
         r.child.wait().unwrap();
         r.dirs.clear();
+    }
+}
+
+/// Hand test 30: on a small screen and a large one, the Disk Health
+/// window fits on the screen, the verdict is the first thing in it, and
+/// Close can be reached; Esc closes it (`esc_closes_every_window_…`).
+#[test]
+fn disk_health_fits_small_and_large_screens_with_the_verdict_first() {
+    // A D64 with read errors in its error table, for a long report.
+    let mut d = Disk::format("ERRORS", "ER");
+    d.write_file("GAME", FileType::Prg, &[7; 20000]).unwrap();
+    let mut bytes = d.as_bytes().to_vec();
+    let mut errors = vec![1u8; 683];
+    for (i, e) in errors.iter_mut().enumerate().skip(30).step_by(17) {
+        *e = [20, 21, 22, 23, 27][i % 5];
+    }
+    bytes.extend(errors);
+    for size in [egui::vec2(480.0, 360.0), egui::vec2(1600.0, 1000.0)] {
+        let mut app = App {
+            pane: Pane {
+                disk: Some(EditDisk {
+                    disk: Disk::load(bytes.clone()).unwrap(),
+                    path: None,
+                    dirty: false,
+                }),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        app.pane.refresh();
+        app.apply(Act::Health);
+        let report = app.health.as_ref().unwrap();
+        assert!(
+            !report.protection.is_empty(),
+            "the report has a verdict to give"
+        );
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let mut out = None;
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            out = Some(ctx.run(input, |ctx| app.frame_ui(ctx)));
+        }
+        let window = ctx
+            .memory(|m| m.area_rect(egui::Id::new("DISK HEALTH")))
+            .expect("the Disk Health window");
+        assert!(screen.contains_rect(window), "{window:?} on {size:?}");
+        let texts: Vec<(String, egui::Rect)> = drawn_texts(&out.unwrap())
+            .into_iter()
+            .filter(|(_, r)| window.contains_rect(*r))
+            .collect();
+        let title = texts.iter().find(|(t, _)| t == "DISK HEALTH").unwrap().1;
+        let first = texts
+            .iter()
+            .filter(|(_, r)| r.min.y > title.max.y)
+            .min_by(|a, b| a.1.min.y.total_cmp(&b.1.min.y))
+            .unwrap();
+        assert_eq!(first.0, "SIGNS OF COPY PROTECTION", "on {size:?}");
+        let close = texts.iter().find(|(t, _)| t == "Close");
+        assert!(close.is_some(), "Close is on screen at {size:?}");
     }
 }
