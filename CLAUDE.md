@@ -271,6 +271,28 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   it open. `autostart` in the monitor answers one line and no prompt.
   Don't give VICE 3.10 `-logfile` in a test: it crashes as it starts in two
   runs of three.
+- `tests/cli_docs.rs` also loads the zsh and fish completions in those
+  shells (each skipped when missing; both are installed here). zsh
+  completes only on a terminal, so the test drives an interactive zsh on a
+  pseudo-terminal with its `zpty` module and prints each match.
+- `tests/vice_dirlisting_seq.rs` prints the PETSCII directory export from
+  a SEQ file (drive 9) on a C64 and compares the screen with `LOAD"$",8`
+  and `LIST` of the same disk. LIST prints an empty line first.
+- `tests/vice_cmd_to_d81.rs` converts a CMD disk with a subdirectory to a
+  D81 and has the 1581's own DOS load `TOOLS/EDIT` through the KERNAL's
+  LOAD (a routine at `$C000`: the keyboard buffer only takes 10 keys).
+- `packaging/check-wine.sh` runs the Windows build in a throwaway Wine
+  prefix: `*` in `cmd.exe` (the tools expand it themselves) and the GUI's
+  no-C64-Pro-Mono test, cross-built. Run it by hand after changing
+  either; CI doesn't. GUI tests that need "a machine without X" run
+  themselves again as a child with the environment changed (see
+  `without_c64_pro_mono_the_built_in_font_is_used`), never by setting the
+  environment in the test process (tests run in parallel threads).
+- `App::init_updates_at` takes the time and the server addresses, so a
+  test can start the app on another day against its own server.
+- Speed tests (`…_stays_quick_on_a_large_file`) compare the quickest of
+  ten frames on a 100 KB file with one on a 10 KB file, never a fixed
+  number of milliseconds, so a busy machine doesn't fail them.
 - `tests/cli_cat.rs` runs `s64cat` over a small collection. A new tool goes
   in: `CLI` in five `packaging/*.sh`, `TOOLS` in `tests/cli_docs.rs`, a
   section and table row in CLI.md, README.md, and the count in
@@ -292,10 +314,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - CMD native subdirectories (`src/cmddir.rs`, FMT-14) have no oracle:
   `c1541` can't make CMD images and VICE has no CMD ROM here. Fixtures are
   built from the published layout (`cmddir::tests::nested`, and
-  `tests/cmd_subdirs.rs` with public API only). Files in subdirectories
-  come after the top directory's in `BlockMap::files` and repair's
-  `all_slots`, named by path; `Disk::directory` stays the top directory,
-  which the GUI's row indexes rely on.
+  `tests/cmd_subdirs.rs` with public API only); a subdirectory flattened
+  onto a D81 is checked on the 1581's ROM (`tests/vice_cmd_to_d81.rs`).
+  Files in subdirectories come after the top directory's in
+  `BlockMap::files` and repair's `all_slots`, named by path;
+  `Disk::directory` stays the top directory, which the GUI's row indexes
+  rely on.
 - `tests/c1541_geos.rs` checks GEOS VLIR files read whole
   (`Disk::read_whole`, `src/vlir.rs`) against `c1541 geoswrite` +
   `geosread`, byte for byte, using the samples' CVTs. c1541 turns typed
