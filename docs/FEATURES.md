@@ -241,15 +241,15 @@ Written 2026-12-08, after v1.0.22 was finished (cut Fri 2026-12-11). One set
 a release, one release every Friday. Call a set by its letter ("start set
 A"); each feature in it is its own PR, stacked, merged together. A set that
 runs late ships on the following Friday with whatever is merged, and the
-rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08).
+rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08). Set C was merged early (2026-12-20) to ship with set B in v1.0.24, so the later sets moved up a week.
 
 | Set | Release | Theme | Features |
 |---|---|---|---|
 | A | v1.0.23 (Dec 18) | Preservation, with the real drives | FMT-23, TOOL-08, FMT-24, DISK-16, TOOL-10, TOOL-09 |
 | B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29, APP-47 |
-| C | v1.0.25 (Jan 1) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
-| D | v1.0.26 (Jan 8) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
-| E | v1.0.27 (Jan 15) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
+| C | v1.0.24 (Dec 25, with set B) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
+| D | v1.0.25 (Jan 1) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
+| E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
   while the hardware is on the desk.
