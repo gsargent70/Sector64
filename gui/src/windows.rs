@@ -131,13 +131,13 @@ impl App {
     }
 
     /// Esc closes the window in front, one per press (`Win::ESC_ORDER`);
-    /// with none open, it closes Find, which may be open but hidden.
-    pub(crate) fn esc_closes_front_window(&mut self) {
-        let front = Win::ESC_ORDER
-            .into_iter()
-            .find(|&w| self.is_open(w))
-            .unwrap_or(Win::Find);
-        self.close_window(front);
+    /// with none open, it closes Find, which may be open but hidden. Returns
+    /// whether there was one.
+    pub(crate) fn esc_closes_front_window(&mut self) -> bool {
+        let front = Win::ESC_ORDER.into_iter().find(|&w| self.is_open(w));
+        let found = front.is_some() || self.windows.is_open(Win::Find);
+        self.close_window(front.unwrap_or(Win::Find));
+        found
     }
 
     /// New Disk dialog. It takes Esc and Enter for itself, so nothing

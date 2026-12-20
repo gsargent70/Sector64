@@ -6,7 +6,8 @@
 //! the command line has loaded:
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
 //! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|export|collection|`
-//! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size).
+//! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size)
+//! · `fullscreen=N` (back to a window after N seconds).
 
 use crate::*;
 
@@ -14,6 +15,8 @@ use crate::*;
 #[derive(Default)]
 pub(crate) struct DebugHooks {
     pending: Option<Vec<String>>,
+    /// When to leave full screen again.
+    windowed_at: Option<std::time::Instant>,
 }
 
 impl DebugHooks {
@@ -22,13 +25,21 @@ impl DebugHooks {
             pending: std::env::var("SECTOR64_DEBUG")
                 .ok()
                 .map(|v| v.split(';').map(|s| s.trim().to_string()).collect()),
+            windowed_at: None,
         }
     }
 }
 
 impl App {
     /// Apply the startup actions once the opening file has loaded.
-    pub(crate) fn debug_hooks(&mut self) {
+    pub(crate) fn debug_hooks(&mut self, ctx: &egui::Context) {
+        if let Some(at) = self.debug.windowed_at {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            if std::time::Instant::now() >= at {
+                self.debug.windowed_at = None;
+                self.toggle_full_screen(ctx);
+            }
+        }
         if self.loading.is_some() {
             return;
         }
@@ -64,6 +75,11 @@ impl App {
                 }
                 "status" => self.status = value.to_string(),
                 "collection" => self.collection.query = value.to_string(),
+                "fullscreen" => {
+                    self.toggle_full_screen(ctx);
+                    let after = std::time::Duration::from_secs(value.parse().unwrap_or(3600));
+                    self.debug.windowed_at = Some(std::time::Instant::now() + after);
+                }
                 "zoom" => {
                     if let Ok(z) = value.parse::<f32>() {
                         self.text_size.size = z;

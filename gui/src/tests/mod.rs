@@ -5,6 +5,7 @@ use sector64::FileType;
 
 mod asking;
 mod editing;
+mod filling_the_screen;
 mod layout;
 mod opening;
 mod preferences;

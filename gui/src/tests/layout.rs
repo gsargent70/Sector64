@@ -377,7 +377,13 @@ fn every_menu_opens_whole_inside_a_narrow_window() {
         ),
         (
             "View",
-            &["Preview", "Dual Panes", "Picture Gallery", "Disk Map"],
+            &[
+                "Preview",
+                "Dual Panes",
+                "Picture Gallery",
+                "Disk Map",
+                "Full Screen",
+            ],
         ),
         (
             "Tools",

@@ -16,6 +16,7 @@ impl App {
         // Restore the remembered output folder (window geometry is restored by
         // eframe itself).
         if let Some(s) = storage {
+            app.restore_window_size(s);
             if let Some(dir) = eframe::get_value::<String>(s, "out_dir") {
                 app.out_dir = dir;
             }

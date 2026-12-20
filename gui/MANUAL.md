@@ -69,6 +69,12 @@ The window remembers its size, your chosen output folder and
 your recent files between runs, so it comes back the way you
 left it.
 
+F11 (or Alt+Enter, or View > Full Screen) fills the whole screen;
+the same again goes back to a window, and so does Esc when no
+window is open for it to close. Sector64 always starts in a
+window. On a Mac, use Option+Return or the menu: macOS keeps F11
+for itself.
+
 
 ----------------------------------------------------------------
  2. SUPPORTED FORMATS
@@ -183,7 +189,8 @@ the right and the listing makes room for it:
     View     Toolbar (shows or hides the icon row), Preview
              (shows or hides the preview pane), Dual
              Panes (two panes side by side, see 13; it takes
-             turns with the preview pane) and Disk Map.
+             turns with the preview pane), Disk Map and Full
+             Screen.
     Tools    Validate / Repair, Disk Health, Identify,
              Re-lay Disk, Undelete, Sector Editor, Hex Editor,
              Compare Panes, Find in Files, BASIC Editor and Run
@@ -1670,8 +1677,11 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 20).
     Alt+Up / Alt+Down
                 Move the selected file up or down the directory
     F1          Show or hide this manual
+    F11 / Alt+Enter
+                Full screen, or back to a window
     Esc         Cancel an in-place rename; close the window
-                in front (one window per press)
+                in front (one window per press); with none
+                open, leave full screen
 
 Single-key shortcuts are ignored while you are typing in a text
 field (the filter box or a rename).

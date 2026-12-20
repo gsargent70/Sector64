@@ -318,6 +318,11 @@ You need: a real one: Wine and CI do the rest.
 - [ ] **21.** On a computer without C64 Pro Mono (or the Windows zip on a
       fresh machine), the window is in the C64 font, and File > Export
       Directory > Picture (PNG) works. (APP-40, #140, v1.0.22)
+- [ ] **88.** F11 and Alt+Enter each fill the whole screen, taskbar included,
+      and go back to the window's old size and place. Quit while full screen:
+      the next start is in a window of the old size. Under Wine the window did
+      as it was told, but Wine's window handling isn't Windows'. (APP-48, #168,
+      unreleased; then every Windows build)
 
 ### Mac
 
@@ -333,7 +338,7 @@ You need: a real one: CI only builds it and takes a screenshot.
 - [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
       (CLI-09, #92, #94, v1.0.18)
 
-Next free number: 78.
+Next free number: 89.
 
 ## Done
 

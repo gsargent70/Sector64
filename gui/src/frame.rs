@@ -8,6 +8,7 @@ impl App {
     pub(crate) fn frame_ui(&mut self, ctx: &egui::Context) {
         let mut acts: Vec<Act> = Vec::new();
         self.text_size.sync(ctx);
+        self.full_screen_keys(ctx);
         // A new font choice (Settings, Reset Appearance) takes effect on the
         // next frame.
         let fonts = (self.builtin_font, self.regular_font);
@@ -681,6 +682,16 @@ impl App {
                     ) {
                         self.windows.set(Win::Map, !self.windows.is_open(Win::Map));
                     }
+                    ui.separator();
+                    if menu_entry(
+                        ui,
+                        true,
+                        entry(&ic.blank, "Full Screen", full_screen_key()).selected(self.full_screen.on),
+                        "fill the whole screen, or go back to a window",
+                        "",
+                    ) {
+                        self.toggle_full_screen(ctx);
+                    }
                 });
 
                 ui.separator();
@@ -1212,8 +1223,9 @@ impl App {
         self.name_chars_window(ctx, &mut acts, is_disk);
         // Esc closes the window in front, one per press. The New Disk and
         // Disk Name dialogs above have already taken Esc if open.
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.esc_closes_front_window();
+        let esc = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        if esc && !self.esc_closes_front_window() {
+            self.esc_leaves_full_screen(ctx);
         }
 
         self.undelete_window(ctx, &mut acts);
@@ -1464,6 +1476,7 @@ impl App {
         if self.asking.is_some() {
             self.asking_ui(ctx);
         }
+        self.note_esc_taken(ctx);
     }
 }
 

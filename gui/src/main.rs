@@ -23,6 +23,7 @@ mod drive_ui;
 mod export_ui;
 mod files;
 mod frame;
+mod fullscreen;
 mod hexedit;
 mod identify_ui;
 mod listing;
@@ -48,6 +49,7 @@ use ask::*;
 use basic_ui::*;
 use dialogs::*;
 use files::*;
+use fullscreen::*;
 use hexedit::*;
 use listing::*;
 use preview::*;
@@ -378,6 +380,7 @@ struct App {
     /// Draw the interface in an ordinary font, and only what's on the disk
     /// in the C64 one (Settings; kept). APP-47.
     regular_font: bool,
+    full_screen: FullScreen,
     /// The `builtin_font` and `regular_font` the fonts were last loaded
     /// for, so a change reloads them.
     font_loaded: Option<(bool, bool)>,
@@ -768,6 +771,7 @@ const APP_ID: &str = "sector64-gui";
 impl eframe::App for App {
     /// Persist app state (window geometry is saved by eframe itself).
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        self.save_window_size(storage);
         eframe::set_value(storage, "out_dir", &self.out_dir);
         eframe::set_value(storage, "dual_pane", &self.dual);
         eframe::set_value(storage, "recent_files", &self.recent);
@@ -829,7 +833,7 @@ impl eframe::App for App {
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         #[cfg(debug_assertions)]
-        self.debug_hooks();
+        self.debug_hooks(ctx);
         // Linux draws without vsync: see `FramePacer`.
         #[cfg(target_os = "linux")]
         self.pacer.pace();
