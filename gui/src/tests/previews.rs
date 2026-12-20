@@ -572,3 +572,201 @@ fn a_program_saves_as_source_from_dis() {
     assert!(!has(&texts, "Save as Source"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Frames of the whole window on a `size` screen, the first with `events`.
+fn frames_sized(
+    ctx: &egui::Context,
+    app: &mut App,
+    size: egui::Vec2,
+    events: Vec<egui::Event>,
+) -> egui::FullOutput {
+    let input = |events| egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+        events,
+        ..Default::default()
+    };
+    let mut out = ctx.run(input(events), |ctx| app.frame_ui(ctx));
+    for _ in 0..2 {
+        out = ctx.run(input(vec![]), |ctx| app.frame_ui(ctx));
+    }
+    out
+}
+
+/// A Koala Painter file whose bitmap bytes come from `seed`.
+fn koala(seed: u32) -> Vec<u8> {
+    let mut k = vec![0x00, 0x60];
+    k.extend((0..10001u32).map(|i| (i * seed) as u8));
+    k
+}
+
+/// The gallery's thumbnails as drawn: each one's row, and where it is.
+fn thumbnails(app: &App, out: &egui::FullOutput) -> Vec<(usize, egui::Rect)> {
+    let g = app.gallery.as_ref().expect("the gallery is made");
+    let drawn = drawn_images(out);
+    g.pics
+        .iter()
+        .filter_map(|p| {
+            drawn
+                .iter()
+                .find(|(t, _)| *t == p.tex.id())
+                .map(|&(_, r)| (p.node, r))
+        })
+        .collect()
+}
+
+/// Hand test 31: a click on a thumbnail, as drawn, selects its file and
+/// shows it in the PIC preview, from dual-pane view too.
+#[test]
+fn clicking_a_thumbnail_selects_it_and_shows_it_in_the_preview() {
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let mut app = app_with_disk();
+    app.add("FIRST".into(), &koala(7));
+    app.add("PROGRAM".into(), &[1, 8, 0, 0]);
+    app.add("SECOND".into(), &koala(3));
+    app.apply(Act::Select(1));
+    app.dual = true;
+    app.apply(Act::ToggleGallery);
+    let out = frames_sized(&ctx, &mut app, size, vec![]);
+    let thumbs = thumbnails(&app, &out);
+    assert_eq!(thumbs.iter().map(|t| t.0).collect::<Vec<_>>(), [0, 2]);
+    let pos = thumbs[1].1.center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frames_sized(
+        &ctx,
+        &mut app,
+        size,
+        vec![egui::Event::PointerMoved(pos), button(true)],
+    );
+    frames_sized(&ctx, &mut app, size, vec![button(false)]);
+    assert_eq!(app.pane.selected, Some(2), "SECOND is selected");
+    assert!(app.preview_mode == PreviewMode::Pic && app.show_preview);
+    assert!(!app.dual, "the preview takes the second pane's place");
+    assert!(app.windows.is_open(Win::Gallery), "the gallery stays open");
+    // The picture is what the preview draws, at more than thumbnail size.
+    let out = frames_sized(&ctx, &mut app, size, vec![]);
+    let small = thumbs[1].1;
+    let big = drawn_images(&out)
+        .into_iter()
+        .map(|(_, r)| r)
+        .filter(|r| {
+            r.width() > small.width() * 1.5 && (r.height() / r.width() - 0.625).abs() < 0.05
+        })
+        .count();
+    assert!(big >= 1, "no full-size picture drawn");
+}
+
+/// Hand test 32: dragging the gallery window's corner resizes it and the
+/// thumbnails flow to its new width; adding, deleting and undoing a file
+/// while it's open changes the thumbnails to match.
+#[test]
+fn the_gallery_resizes_and_follows_the_listing() {
+    let ctx = egui::Context::default();
+    let size = egui::vec2(1280.0, 800.0);
+    let mut app = app_with_disk();
+    for (i, name) in ["ONE", "TWO", "THREE", "FOUR"].into_iter().enumerate() {
+        app.add(name.into(), &koala(3 + i as u32));
+    }
+    app.apply(Act::ToggleGallery);
+    let out = frames_sized(&ctx, &mut app, size, vec![]);
+    let rows = |t: &[(usize, egui::Rect)]| {
+        let mut ys: Vec<i32> = t.iter().map(|(_, r)| r.min.y.round() as i32).collect();
+        ys.dedup();
+        ys.len()
+    };
+    let before = thumbnails(&app, &out);
+    assert_eq!(before.len(), 4);
+    let window = |ctx: &egui::Context| {
+        ctx.memory(|m| m.area_rect(egui::Id::new("PICTURE GALLERY")))
+            .expect("the gallery window's place")
+    };
+    let wide = window(&ctx);
+
+    // Drag the bottom-right corner 300 points left.
+    let from = wide.right_bottom() - egui::vec2(2.0, 2.0);
+    let to = from - egui::vec2(300.0, 0.0);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frames_sized(
+        &ctx,
+        &mut app,
+        size,
+        vec![egui::Event::PointerMoved(from), button(from, true)],
+    );
+    for step in 1..=10 {
+        let at = from + (to - from) * (step as f32 / 10.0);
+        frames_sized(&ctx, &mut app, size, vec![egui::Event::PointerMoved(at)]);
+    }
+    frames_sized(&ctx, &mut app, size, vec![button(to, false)]);
+    let out = frames_sized(&ctx, &mut app, size, vec![]);
+    let narrow = window(&ctx);
+    assert!(
+        narrow.width() < wide.width() - 200.0,
+        "{wide:?} -> {narrow:?}"
+    );
+    let after = thumbnails(&app, &out);
+    assert_eq!(app.gallery.as_ref().unwrap().pics.len(), 4);
+    // The last may be scrolled out of sight now.
+    assert!(after.len() >= 3, "{after:?}");
+    assert!(
+        rows(&after) > rows(&before),
+        "fewer to a row: {before:?} -> {after:?}"
+    );
+    for (_, r) in &after {
+        assert!(
+            r.min.x >= narrow.min.x && r.max.x <= narrow.max.x,
+            "{r:?} in {narrow:?}"
+        );
+    }
+
+    // Add, delete and undo with it open.
+    let shown = |app: &mut App| {
+        let out = frames_sized(&ctx, app, size, vec![]);
+        let g = app.gallery.as_ref().unwrap();
+        let names: Vec<String> = g.pics.iter().map(|p| p.name.clone()).collect();
+        // Those in sight are the first ones, in order.
+        let drawn: Vec<String> = thumbnails(app, &out)
+            .iter()
+            .map(|&(node, _)| app.pane.nodes[node].name.clone())
+            .collect();
+        assert!(!drawn.is_empty() && names.starts_with(&drawn), "{drawn:?}");
+        names
+    };
+    app.add("FIVE".into(), &koala(11));
+    assert_eq!(shown(&mut app), ["ONE", "TWO", "THREE", "FOUR", "FIVE"]);
+    app.apply(Act::Select(1));
+    app.apply(Act::Delete);
+    assert_eq!(shown(&mut app), ["ONE", "THREE", "FOUR", "FIVE"]);
+    app.apply(Act::Undo);
+    assert_eq!(shown(&mut app), ["ONE", "TWO", "THREE", "FOUR", "FIVE"]);
+}
+
+/// On a narrow screen the gallery opens inside it, its thumbnails wrapped
+/// to its width (it used to put four to a row whatever the width).
+#[test]
+fn the_gallery_fits_a_narrow_screen() {
+    let ctx = egui::Context::default();
+    let size = egui::vec2(600.0, 700.0);
+    let mut app = app_with_disk();
+    for (i, name) in ["ONE", "TWO", "THREE", "FOUR"].into_iter().enumerate() {
+        app.add(name.into(), &koala(3 + i as u32));
+    }
+    app.apply(Act::ToggleGallery);
+    let out = frames_sized(&ctx, &mut app, size, vec![]);
+    let window = ctx
+        .memory(|m| m.area_rect(egui::Id::new("PICTURE GALLERY")))
+        .unwrap();
+    assert!(window.max.x <= size.x, "{window:?} on a {size:?} screen");
+    for (_, r) in thumbnails(&app, &out) {
+        assert!(r.max.x <= window.max.x, "{r:?} outside {window:?}");
+    }
+}

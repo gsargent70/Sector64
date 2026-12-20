@@ -1024,37 +1024,43 @@ pub(crate) fn gallery_ui(
                             2.0,
                             if chosen { c64::BRIGHT } else { c64::ACCENT_DIM },
                         ));
-                    ui.vertical(|ui| {
-                        ui.set_width(thumb.x + 12.0);
-                        let resp = frame
-                            .show(ui, |ui| {
-                                ui.add(
-                                    egui::Image::new((p.tex.id(), thumb))
-                                        .sense(egui::Sense::click()),
+                    // Its whole width is asked for at once, so a row ends
+                    // where the next one wouldn't fit, rather than taking
+                    // what's left and growing the window past it.
+                    let cell = egui::vec2(thumb.x + 12.0, thumb.y + 60.0);
+                    ui.allocate_ui(cell, |ui| {
+                        ui.vertical(|ui| {
+                            ui.set_width(thumb.x + 12.0);
+                            let resp = frame
+                                .show(ui, |ui| {
+                                    ui.add(
+                                        egui::Image::new((p.tex.id(), thumb))
+                                            .sense(egui::Sense::click()),
+                                    )
+                                })
+                                .inner;
+                            let caption = ui.add(
+                                egui::Label::new(egui::RichText::new(&p.name).color(if chosen {
+                                    c64::BRIGHT
+                                } else {
+                                    c64::TEXT
+                                }))
+                                .truncate()
+                                .sense(egui::Sense::click()),
+                            );
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(p.format.name())
+                                        .small()
+                                        .color(c64::TEXT_DIM),
                                 )
-                            })
-                            .inner;
-                        let caption = ui.add(
-                            egui::Label::new(egui::RichText::new(&p.name).color(if chosen {
-                                c64::BRIGHT
-                            } else {
-                                c64::TEXT
-                            }))
-                            .truncate()
-                            .sense(egui::Sense::click()),
-                        );
-                        ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(p.format.name())
-                                    .small()
-                                    .color(c64::TEXT_DIM),
-                            )
-                            .truncate(),
-                        );
-                        if resp.clicked() || caption.clicked() {
-                            acts.push(Act::ShowPicture(p.node));
-                        }
-                        resp.on_hover_text(format!("{} ({})", p.name, p.format.name()));
+                                .truncate(),
+                            );
+                            if resp.clicked() || caption.clicked() {
+                                acts.push(Act::ShowPicture(p.node));
+                            }
+                            resp.on_hover_text(format!("{} ({})", p.name, p.format.name()));
+                        })
                     });
                 }
             });
