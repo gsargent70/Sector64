@@ -55,6 +55,10 @@ fn pic_failures_say_what_was_expected() {
         pic_failure(&[0x00, 0x60], Some(PicFormat::Doodle)),
         "(too short for a Doodle! picture)"
     );
+    let mut him = vec![0x00, 0x40, 0x00, 0x50, 0xF2, 0x7F];
+    him.resize(3000, 1);
+    let why = pic_failure(&him, None);
+    assert!(why.contains("packed Hires Manager picture"), "{why}");
     assert_eq!(c64_color(6), c64::BG);
 }
 
@@ -129,6 +133,9 @@ fn the_gallery_finds_the_pictures_and_shows_one_in_the_preview() {
     app.add("KOALA PIC".into(), &koala);
     app.add("PROGRAM".into(), &[1, 8, 0, 0]);
     app.add("ART".into(), &art);
+    // All $11 packed: an Amica Paint picture.
+    let amica = [&[0x00, 0x40][..], &[0xC2, 0, 0x11].repeat(40), &[0xC2, 0]].concat();
+    app.add("AMICA".into(), &amica);
     let found: Vec<_> = gallery_pictures(&app.pane.nodes)
         .into_iter()
         .map(|(i, p)| (app.pane.nodes[i].name.clone(), p.format))
@@ -137,7 +144,8 @@ fn the_gallery_finds_the_pictures_and_shows_one_in_the_preview() {
         found,
         [
             ("KOALA PIC".to_string(), PicFormat::Koala),
-            ("ART".to_string(), PicFormat::ArtStudio)
+            ("ART".to_string(), PicFormat::ArtStudio),
+            ("AMICA".to_string(), PicFormat::AmicaPaint),
         ]
     );
 

@@ -989,11 +989,11 @@ pub(crate) fn gallery_ui(
     if gallery.pics.is_empty() {
         ui.add(
             egui::Label::new(
-                egui::RichText::new(
-                    "No pictures here. The gallery shows Koala Painter, Art Studio, \
-                     Advanced Art Studio and Doodle! files, found by where they load \
-                     and how long they are.",
-                )
+                egui::RichText::new(format!(
+                    "No pictures here. The gallery shows files by these programs, found \
+                         by where they load and how long they are: {}.",
+                    sector64::PicFormat::ALL.map(|f| f.name()).join(", ")
+                ))
                 .color(c64::TEXT_DIM),
             )
             .wrap(),

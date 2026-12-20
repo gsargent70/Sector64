@@ -108,6 +108,11 @@ can't have.
       Studio or Doodle! pictures and press Ctrl+G. Every picture should show,
       and none of the other files. (Only made-up pictures have been tested.)
       (APP-21, #91, v1.0.18)
+- [ ] **89.** Open real FLI, AFLI, Drazpaint, Amica Paint, Hires Manager and
+      packed Koala (`.gg`) pictures, if you have any, and press Ctrl+G: each
+      shows, with the right program's name. Their layouts come from published
+      documents, and only made-up files have been tried; the packed Drazpaint
+      layout is the least sure. (VIEW-15, #170, unreleased)
 - [ ] **44.** Open an X64 from an old collection, change it, save it, and
       check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
 - [ ] **45.** Open the CRT files in your collection. The hardware names and
@@ -338,7 +343,7 @@ You need: a real one: CI only builds it and takes a screenshot.
 - [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
       (CLI-09, #92, #94, v1.0.18)
 
-Next free number: 89.
+Next free number: 90.
 
 ## Done
 

@@ -27,7 +27,7 @@ pub(crate) const PREVIEW_MODES: [(PreviewMode, &str, &str); 8] = [
     (
         PreviewMode::Pic,
         "PIC",
-        "show a Koala Painter, Art Studio or Doodle! picture",
+        "show a paint program's picture (Koala Painter, Art Studio, Doodle!, FLI and more)",
     ),
     (
         PreviewMode::Sid,
@@ -372,6 +372,11 @@ pub(crate) fn c64_color(c: u8) -> Color32 {
 pub(crate) fn pic_failure(data: &[u8], format: Option<PicFormat>) -> String {
     match format {
         Some(f) => format!("(too short for a {} picture)", f.name()),
+        None if sector64::picture::packed_by(data).is_some() => format!(
+            "(a packed {} picture, which can't be shown: load it in that program and save it \
+             unpacked)",
+            sector64::picture::packed_by(data).unwrap_or_default()
+        ),
         None => {
             let load = match data {
                 [lo, hi, ..] => format!(
@@ -382,7 +387,9 @@ pub(crate) fn pic_failure(data: &[u8], format: Option<PicFormat>) -> String {
             };
             format!(
                 "(not a picture this preview knows: Koala Painter pictures load at $6000, \
-                 Art Studio and Advanced Art Studio at $2000, Doodle! at $5C00{load}; \
+                 Art Studio and Advanced Art Studio at $2000, Doodle! at $5C00, Drazpaint at \
+                 $5800, Amica Paint, Hires Manager and AFLI at $4000, FLI Graph at $3B00, FLI \
+                 Designer at $3C00 or $3FF0{load}; \
                  text-screen dumps are 1000, 2000 or 2002 bytes. Choose a format above \
                  to show it as one anyway, or try GFX.)"
             )
@@ -421,8 +428,10 @@ pub(crate) fn pic_ui(
                 } else {
                     "hires"
                 };
+                let fli = if p.format.fli() { " FLI" } else { "" };
+                let packed = if p.packed { "packed, " } else { "" };
                 Ok(Shown {
-                    what: format!("{} picture, {mode}, 320×200", p.format.name()),
+                    what: format!("{} picture, {packed}{mode}{fli}, 320×200", p.format.name()),
                     pixels: p.pixels,
                     border: p.border,
                     screen: None,

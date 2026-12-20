@@ -496,6 +496,21 @@ file. Use the toggle in its header to switch views:
            Advanced Art Studio  multicolour, loads at $2000
            Art Studio           hires, loads at $2000
            Doodle!              hires, loads at $5C00
+           Drazpaint            multicolour, loads at $5800
+           Amica Paint          multicolour, loads at $4000
+           FLI Graph            multicolour FLI, at $3B00
+           FLI Designer         multicolour FLI, at $3C00
+                                (version 2: $3FF0)
+           Hires Manager        hires FLI, loads at $4000
+           AFLI Editor          hires FLI, loads at $4000
+         Packed Koala Painter, Doodle!, Drazpaint and Amica
+         Paint files are unpacked first. FLI Graph and Hires
+         Manager can pack theirs too; those aren't shown, and
+         the preview says so.
+         An FLI picture has new colours on every line. The
+         C64's video chip can't read them in time for the left
+         24 pixels, which come out light grey wherever they
+         aren't the background colour, here as on a C64.
          The format is worked out from the file's load address
          and size (format: AUTO). If a picture isn't recognised,
          choose its format from the menu above to show it as

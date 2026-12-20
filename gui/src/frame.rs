@@ -658,7 +658,7 @@ impl App {
                         !self.pane.nodes.is_empty(),
                         entry(&ic.blank, "Picture Gallery", "Ctrl+G").selected(self.windows.is_open(Win::Gallery)),
                         "thumbnails of every picture here (Koala Painter, Art Studio, \
-                         Advanced Art Studio, Doodle!)",
+                         Doodle!, Drazpaint, Amica Paint, FLI and more)",
                         "open a disk or archive to see its pictures",
                     ) {
                         acts.push(Act::ToggleGallery);

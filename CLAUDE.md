@@ -243,6 +243,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   The monitor's first reply line follows the previous prompt on the same
   line, it prints an extra prompt when it opens, and it takes one command
   from each packet. Skipped without `x64sc`.
+- `tests/vice_pictures.rs` compares `src/picture.rs` with the VIC-II's
+  pixels: a C64 in `x64sc` shows random data with a raster routine, and the
+  monitor's `screenshot "FILE" 0` writes a BMP whose four-bit pixels are C64
+  colour numbers. What it can't settle is masked with the reason (the first
+  FLI lines, the last three, and colour RAM under the FLI bug). Writing
+  `$D021` mid-screen leaves grey dots, as on a C64C. The packed layouts come
+  from documents; no real packed file has been tried.
 - `tests/vice_tap.rs` loads the TAPs we write (`src/tapwrite.rs`) from tape
   on a C64 in `x64sc` and compares memory. `tapectrl 1` presses PLAY.
 - Running the test suites as background jobs of a script (`cmd &`) makes
