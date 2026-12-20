@@ -129,7 +129,7 @@ archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
 ### `s64extract` — extract one file to stdout
 
 ```
-s64extract [--list[=v2|7.0|simons] | --text] <image> <name>
+s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text] <image> <name>
 s64extract [-r] -d <outdir> <disk, archive or folder>...
 ```
 
@@ -158,9 +158,11 @@ s64extract games.d64 "ZORK I" > zork.prg
 With `--list`, a BASIC program is printed as text instead, the way
 `LIST` shows it on a C64. Control codes inside quotes are shown by name
 (`{CLR}`, `{RED}`, `{5 DOWN}`), as in printed listings. The dialect is
-detected: BASIC 7.0 for programs saved on a C128, Simons' BASIC when its
-keywords are used, otherwise BASIC V2. Give it with `--list=v2`,
-`--list=7.0` or `--list=simons` when the guess is wrong. stderr says
+detected from where the program loads and the keywords it uses: BASIC 7.0
+for programs saved on a C128, 3.5 for a C16's or Plus/4's, 4.0 for a PET's
+or CBM-II's, Simons' BASIC when its keywords are used, otherwise BASIC V2
+(C64, VIC-20, older PETs). Give it with `--list=v2`, `--list=3.5`,
+`--list=4.0`, `--list=7.0` or `--list=simons` when the guess is wrong. stderr says
 which dialect was used, and whether machine code follows the program. A
 file that isn't a BASIC program is an error (exit 1).
 
@@ -343,13 +345,15 @@ in place of the size and checksums.
 ### `s64basic` — turn BASIC text into a program
 
 ```
-s64basic [--dialect=v2|7.0|simons] [--load=HEX] <text> <out.prg>
+s64basic [--dialect=v2|3.5|4.0|7.0|simons] [--load=HEX] <text> <out.prg>
 ```
 
 Tokenizes a BASIC program, one numbered line per line, into a runnable
 PRG: the reverse of `s64extract --list`. The dialect is BASIC V2 unless
-given. The program loads at $0801 ($1C01 for BASIC 7.0) unless `--load`
-or a petcat heading (`;name ==1001==`) says otherwise. Blank lines and
+given. The program loads at $0801 ($1001 for BASIC 3.5, $0401 for 4.0,
+$1C01 for 7.0) unless `--load` or a petcat heading (`;name ==1001==`) says
+otherwise: for an unexpanded VIC-20, `--load=1001`. BASIC 4.0 with
+`--load=0003` has the CBM-II's extra keywords. Blank lines and
 lines starting with `;` are skipped.
 
 ```sh

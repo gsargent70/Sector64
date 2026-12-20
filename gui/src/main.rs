@@ -791,10 +791,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;
-        let dialect = BASIC_DIALECTS
-            .iter()
-            .position(|(d, ..)| *d == b.dialect)
-            .unwrap_or(0) as u8;
+        let dialect = saved_dialect(b.dialect);
         eframe::set_value(
             storage,
             "basic_editor",

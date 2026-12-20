@@ -30,7 +30,7 @@ impl App {
                 app.basic = BasicEditor {
                     text,
                     name,
-                    dialect: BASIC_DIALECTS[usize::from(dialect).min(2)].0,
+                    dialect: restored_dialect(dialect),
                     load,
                     modified,
                     ..Default::default()

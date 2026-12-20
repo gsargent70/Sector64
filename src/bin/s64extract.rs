@@ -1,6 +1,6 @@
 //! `s64extract` — extract one file from a D64 image to stdout.
 //!
-//! Usage: `s64extract [--list[=v2|7.0|simons] | --text] <image> <name>`
+//! Usage: `s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text] <image> <name>`
 //!        `s64extract [-r] -d <outdir> <disk, archive or folder>...`
 //!
 //! The second form writes every file of each input to
@@ -16,9 +16,8 @@
 //! ```
 //!
 //! With `--list`, a BASIC program is listed as text instead, the way `LIST`
-//! shows it on a C64. The dialect (BASIC V2, the C128's BASIC 7.0 or Simons'
-//! BASIC) is detected, or given as `--list=v2`, `--list=7.0` or
-//! `--list=simons`. With `--text`, a text file (a SEQ, say) is converted
+//! shows it on a C64. The dialect (BASIC V2, 3.5, 4.0, 7.0 or Simons'
+//! BASIC) is detected, or given, as in `--list=3.5`. With `--text`, a text file (a SEQ, say) is converted
 //! from PETSCII to readable text, as `petcat -text` does.
 
 #[macro_use]
@@ -30,7 +29,8 @@ use sector64::{BasicDialect, Disk};
 
 const ABOUT: &str = "extract one file to stdout";
 
-const USAGE: &str = "usage: s64extract [--list[=v2|7.0|simons] | --text] <image> <name>\n       \
+const USAGE: &str =
+    "usage: s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text] <image> <name>\n       \
                      s64extract [-r] -d <outdir> <disk, archive or folder>...";
 
 /// What to write: the raw bytes, or a BASIC listing (in a given dialect, or
@@ -62,16 +62,13 @@ fn main() -> ExitCode {
             Some("--list") => output = Output::List(None),
             Some("--text") => output = Output::Text,
             Some(o) if o.starts_with("--list=") => {
-                let d = match o["--list=".len()..].to_ascii_lowercase().as_str() {
-                    "v2" | "2" => BasicDialect::V2,
-                    "7.0" | "7" | "v7" => BasicDialect::V7,
-                    "simons" => BasicDialect::Simons,
-                    other => {
-                        eprintln!(
-                            "s64extract: unknown BASIC dialect \"{other}\" (use v2, 7.0 or simons)"
-                        );
-                        return ExitCode::from(2);
-                    }
+                let name = &o["--list=".len()..];
+                let Some(d) = BasicDialect::parse(name) else {
+                    eprintln!(
+                        "s64extract: unknown BASIC dialect \"{name}\" \
+                         (use v2, 3.5, 4.0, 7.0 or simons)"
+                    );
+                    return ExitCode::from(2);
                 };
                 output = Output::List(Some(d));
             }
@@ -192,7 +189,11 @@ fn main() -> ExitCode {
 /// `-d OUTDIR`: every file of each input (folders expanded) to
 /// `OUTDIR/<input name>/`, a name already taken there getting ` (2)`, ` (3)`
 /// and so on.
-fn extract_all(inputs: &[std::ffi::OsString], outdir: &std::path::Path, recursive: bool) -> ExitCode {
+fn extract_all(
+    inputs: &[std::ffi::OsString],
+    outdir: &std::path::Path,
+    recursive: bool,
+) -> ExitCode {
     let paths = match common::expand_inputs(inputs, recursive) {
         Ok(p) => p,
         Err(e) => {
@@ -218,7 +219,10 @@ fn extract_all(inputs: &[std::ffi::OsString], outdir: &std::path::Path, recursiv
                 continue;
             }
         };
-        let name = input.file_name().unwrap_or(input.as_os_str()).to_string_lossy();
+        let name = input
+            .file_name()
+            .unwrap_or(input.as_os_str())
+            .to_string_lossy();
         let dir = outdir.join(sector64::listing::host_safe(&name));
         if let Err(e) = std::fs::create_dir_all(&dir) {
             eprintln!("s64extract: cannot make {}: {e}", dir.display());
@@ -243,13 +247,21 @@ fn extract_all(inputs: &[std::ffi::OsString], outdir: &std::path::Path, recursiv
                 k += 1;
             }
             if let Err(e) = std::fs::write(dir.join(&host), data) {
-                eprintln!("s64extract: cannot write {}: {e}", dir.join(&host).display());
+                eprintln!(
+                    "s64extract: cannot write {}: {e}",
+                    dir.join(&host).display()
+                );
                 return ExitCode::from(2);
             }
             taken.push(host);
             n += 1;
         }
-        outln!("{}: {n} file{} to {}", input.display(), if n == 1 { "" } else { "s" }, dir.display());
+        outln!(
+            "{}: {n} file{} to {}",
+            input.display(),
+            if n == 1 { "" } else { "s" },
+            dir.display()
+        );
     }
     if trouble {
         ExitCode::FAILURE

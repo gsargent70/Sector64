@@ -3,7 +3,7 @@
 _s64basic() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W "--dialect=v2 --dialect=7.0 --dialect=simons --load= -h --help -V --version" -- "$cur"))
+        COMPREPLY=($(compgen -W "--dialect=v2 --dialect=3.5 --dialect=4.0 --dialect=7.0 --dialect=simons --load= -h --help -V --version" -- "$cur"))
         return
     fi
     local IFS=$'\n'; COMPREPLY=($(compgen -f -- "$cur"))

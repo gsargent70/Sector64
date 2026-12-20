@@ -13,11 +13,13 @@
 //! tokenizing off). Every read is bounds-checked; malformed input gives
 //! `None`, never a panic.
 //!
-//! Two other dialects are understood (see [`Dialect`]): the C128's BASIC 7.0,
-//! which adds single-byte tokens `$CC`–`$FD` and two-byte ones behind the
-//! prefixes `$CE` and `$FE`, and Simons' BASIC for the C64, whose keywords are
-//! two bytes, `$64` followed by `$01`–`$7F`. Their keyword tables were checked
-//! token by token against VICE's `petcat` tokenizer.
+//! Four other dialects are understood (see [`Dialect`]): BASIC 3.5 (C16,
+//! Plus/4) and 4.0 (PET, CBM-II), which add single-byte tokens from `$CC`; the
+//! C128's BASIC 7.0, which adds those and two-byte ones behind the prefixes
+//! `$CE` and `$FE`; and Simons' BASIC for the C64, whose keywords are two
+//! bytes, `$64` followed by `$01`–`$7F`. Their keyword tables were checked
+//! token by token against VICE's `petcat` tokenizer, and the first two against
+//! the machines' ROMs.
 
 /// BASIC V2 keywords for tokens `$80`–`$CB`, in token order.
 pub(crate) const KEYWORDS: [&str; 76] = [
@@ -44,6 +46,28 @@ pub(crate) const V7_KEYWORDS: [&str; 50] = [
     "COPY", "RENAME", "BACKUP", "DELETE", "RENUMBER", "KEY", "MONITOR", "USING", // $F4
     "UNTIL", "WHILE", // $FC
 ];
+
+/// BASIC 3.5's tokens `$CC`–`$FD`: BASIC 7.0's, which grew out of it, but for
+/// `$CE`.
+pub(crate) const V35_KEYWORDS: [&str; 50] = {
+    let mut t = V7_KEYWORDS;
+    t[0xCE - 0xCC] = "RLUM";
+    t
+};
+
+/// BASIC 4.0's tokens from `$CC`. The PET has the first fifteen; the rest are
+/// the CBM-II's (BASIC 4.0+).
+#[rustfmt::skip]
+pub(crate) const V4_KEYWORDS: [&str; 29] = [
+    "CONCAT", "DOPEN", "DCLOSE", "RECORD", "HEADER", "COLLECT", "BACKUP", "COPY", // $CC
+    "APPEND", "DSAVE", "DLOAD", "CATALOG", "RENAME", "SCRATCH", "DIRECTORY", // $D4
+    "DCLEAR", "BANK", "BLOAD", "BSAVE", "KEY", "DELETE", "ELSE", "TRAP", // $DB
+    "RESUME", "DISPOSE", "PUDEF", "USING", "ERR$", "INSTR", // $E3
+];
+const PET_V4: usize = 15;
+
+/// Where a CBM-II puts a BASIC program.
+const CBM2_START: u16 = 0x0003;
 
 /// BASIC 7.0 functions behind the `$CE` prefix, from `$CE $02`.
 pub(crate) const V7_CE: [&str; 9] = [
@@ -118,8 +142,13 @@ pub(crate) const SIMONS: [&str; 127] = [
 /// Which BASIC a program is written in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dialect {
-    /// Commodore BASIC V2 (C64, VIC-20; also what PET BASIC 2 and 4 share).
+    /// Commodore BASIC V2 (C64, VIC-20; also the PET's BASIC 1 and 2).
     V2,
+    /// BASIC 3.5 (C16, C116, Plus/4).
+    V35,
+    /// BASIC 4.0 (PET; with its extra keywords for a program that loads where
+    /// a CBM-II's do, $0003).
+    V4,
     /// The C128's BASIC 7.0 (a superset of V2).
     V7,
     /// Simons' BASIC, the C64 cartridge (V2 plus `$64`-prefixed keywords).
@@ -127,20 +156,57 @@ pub enum Dialect {
 }
 
 impl Dialect {
+    /// Every dialect, with the short name the command line uses.
+    pub const ALL: [(Dialect, &'static str); 5] = [
+        (Dialect::V2, "v2"),
+        (Dialect::V35, "3.5"),
+        (Dialect::V4, "4.0"),
+        (Dialect::V7, "7.0"),
+        (Dialect::Simons, "simons"),
+    ];
+
+    /// The dialect `s` names: `v2`, `3.5`, `4.0`, `7.0` or `simons`, in any
+    /// case, with or without the `v` and the `.0`.
+    pub fn parse(s: &str) -> Option<Dialect> {
+        let s = s.to_ascii_lowercase();
+        let s = s.strip_prefix('v').unwrap_or(&s);
+        let s = s.strip_suffix(".0").unwrap_or(s);
+        let is = |name: &str| name.trim_start_matches('v').trim_end_matches(".0") == s;
+        Dialect::ALL
+            .into_iter()
+            .find(|(_, name)| is(name))
+            .map(|(d, _)| d)
+    }
+
+    /// The single-byte keywords the dialect adds, from `$CC`, for a program
+    /// that loads at `load`. An empty one isn't a keyword.
+    pub(crate) fn added(self, load: u16) -> &'static [&'static str] {
+        match self {
+            Dialect::V2 | Dialect::Simons => &[],
+            Dialect::V35 => &V35_KEYWORDS,
+            Dialect::V4 if load == CBM2_START => &V4_KEYWORDS,
+            Dialect::V4 => &V4_KEYWORDS[..PET_V4],
+            Dialect::V7 => &V7_KEYWORDS,
+        }
+    }
+
     /// The dialect's usual name.
     pub fn name(self) -> &'static str {
         match self {
             Dialect::V2 => "BASIC V2",
+            Dialect::V35 => "BASIC 3.5",
+            Dialect::V4 => "BASIC 4.0",
             Dialect::V7 => "BASIC 7.0",
             Dialect::Simons => "Simons' BASIC",
         }
     }
 }
 
-/// Load addresses where BASIC programs start on Commodore machines: PET and
-/// VIC-20 +3K ($0401), C64 ($0801), unexpanded VIC-20 and Plus/4 ($1001),
-/// VIC-20 +8K ($1201), C128 ($1C01) and C128 with a graphics screen ($4001).
-const BASIC_STARTS: [u16; 6] = [0x0401, 0x0801, 0x1001, 0x1201, 0x1C01, 0x4001];
+/// Load addresses where BASIC programs start on Commodore machines: CBM-II
+/// ($0003), PET and VIC-20 +3K ($0401), C64 ($0801), unexpanded VIC-20, C16
+/// and Plus/4 ($1001), VIC-20 +8K ($1201), C128 ($1C01), and C16, Plus/4 and
+/// C128 with a graphics screen ($4001).
+const BASIC_STARTS: [u16; 7] = [CBM2_START, 0x0401, 0x0801, 0x1001, 0x1201, 0x1C01, 0x4001];
 
 /// Highest line number BASIC accepts.
 pub(crate) const MAX_LINE_NUMBER: u16 = 63999;
@@ -166,23 +232,16 @@ pub struct BasicListing {
 }
 
 /// Detokenize `prg` (a PRG file including its load address), guessing its
-/// dialect: BASIC 7.0 when it loads where a C128 puts BASIC ($1C01, or $4001
-/// with a graphics screen), Simons' BASIC when it uses Simons' `$64` tokens
-/// (which typed V2 text can't contain), otherwise V2. Returns `None` when it
-/// isn't a well-formed BASIC program.
+/// dialect from where it loads and the keywords it uses: BASIC 7.0 where a
+/// C128 puts BASIC ($1C01, or $4001 with a graphics screen, unless it uses
+/// BASIC 3.5's `RLUM`); BASIC 3.5 at $1001, and 4.0 at $0401 or $0003, when it
+/// uses keywords they add, all of which that BASIC has (a VIC-20 uses the
+/// first two addresses too, and an old PET the second); Simons' BASIC when it
+/// uses Simons' `$64` tokens (which typed V2 text can't contain); otherwise
+/// V2. Returns `None` when it isn't a well-formed BASIC program.
 pub fn detokenize(prg: &[u8]) -> Option<BasicListing> {
     let program = parse(prg)?;
-    let dialect = if matches!(program.load, 0x1C01 | 0x4001) {
-        Dialect::V7
-    } else if program
-        .lines
-        .iter()
-        .any(|(_, body)| has_simons_tokens(body))
-    {
-        Dialect::Simons
-    } else {
-        Dialect::V2
-    };
+    let dialect = program.dialect();
     Some(program.list(dialect))
 }
 
@@ -242,12 +301,41 @@ struct Program<'a> {
 }
 
 impl Program<'_> {
+    /// The dialect it looks to be written in.
+    fn dialect(&self) -> Dialect {
+        let bodies = || self.lines.iter().map(|&(_, body)| body);
+        // It uses keywords `d` adds, and none that `d` hasn't got.
+        let written_in = |d: Dialect| {
+            let mut added = bodies().flat_map(added_tokens).peekable();
+            let table = d.added(self.load);
+            added.peek().is_some()
+                && added.all(|(b, _)| {
+                    let k = table.get(usize::from(b - 0xCC));
+                    k.is_some_and(|k| !k.is_empty())
+                })
+        };
+        // $CE is RLUM in BASIC 3.5, and a 7.0 keyword's first half.
+        let rlum = || {
+            bodies()
+                .flat_map(added_tokens)
+                .any(|(b, next)| b == 0xCE && !matches!(next, Some(0x02..=0x0A)))
+        };
+        match self.load {
+            0x4001 if rlum() && written_in(Dialect::V35) => Dialect::V35,
+            0x1C01 | 0x4001 => Dialect::V7,
+            0x1001 if written_in(Dialect::V35) => Dialect::V35,
+            0x0401 | CBM2_START if written_in(Dialect::V4) => Dialect::V4,
+            _ if bodies().any(has_simons_tokens) => Dialect::Simons,
+            _ => Dialect::V2,
+        }
+    }
+
     fn list(&self, dialect: Dialect) -> BasicListing {
         let mut text = String::new();
         for (number, body) in &self.lines {
             text.push_str(&number.to_string());
             text.push(' ');
-            list_line(body, dialect, &mut text);
+            list_line(body, dialect, self.load, &mut text);
             text.push('\n');
         }
         BasicListing {
@@ -312,6 +400,28 @@ fn parse(prg: &[u8]) -> Option<Program<'_>> {
     })
 }
 
+/// The tokens past BASIC V2's (`$CC`–`$FE`) in a line, each with the byte
+/// after it. What's typed in quotes, after `REM` or in a `DATA` line is kept
+/// as it is, so a shifted letter there can look like one.
+fn added_tokens(body: &[u8]) -> impl Iterator<Item = (u8, Option<u8>)> + '_ {
+    const DATA: u8 = 0x83;
+    const REM: u8 = 0x8F;
+    let (mut quoted, mut data, mut rem) = (false, false, false);
+    body.iter().enumerate().filter_map(move |(i, &b)| {
+        match b {
+            _ if rem => return None,
+            b'"' => quoted = !quoted,
+            _ if quoted => {}
+            b':' => data = false,
+            DATA => data = true,
+            REM => rem = true,
+            0xCC..=0xFE if !data => return Some((b, body.get(i + 1).copied())),
+            _ => {}
+        }
+        None
+    })
+}
+
 /// Whether a line uses a Simons' BASIC keyword outside quotes.
 fn has_simons_tokens(body: &[u8]) -> bool {
     let mut quoted = false;
@@ -324,7 +434,8 @@ fn has_simons_tokens(body: &[u8]) -> bool {
 }
 
 /// Append one line's tokenized body, expanded, to `out`.
-fn list_line(body: &[u8], dialect: Dialect, out: &mut String) {
+fn list_line(body: &[u8], dialect: Dialect, load: u16, out: &mut String) {
+    let added = dialect.added(load);
     let mut quoted = false;
     let mut i = 0;
     while i < body.len() {
@@ -361,10 +472,6 @@ fn list_line(body: &[u8], dialect: Dialect, out: &mut String) {
                     }
                     i += 1;
                 }
-                (Dialect::V7, 0xCC..=0xFD, _) => match V7_KEYWORDS[usize::from(b - 0xCC)] {
-                    "" => out.push_str(&format!("{{${b:02X}}}")),
-                    k => out.push_str(k),
-                },
                 (Dialect::Simons, 0x64, Some(n @ 0x01..=0x7F)) => {
                     match SIMONS[usize::from(n - 1)] {
                         "" => out.push_str(&format!("{{$64{n:02X}}}")),
@@ -372,8 +479,11 @@ fn list_line(body: &[u8], dialect: Dialect, out: &mut String) {
                     }
                     i += 1;
                 }
-                // Tokens the dialect doesn't have.
-                (_, 0xCC..=0xFE, _) => out.push_str(&format!("{{${b:02X}}}")),
+                (_, 0xCC..=0xFE, _) => match added.get(usize::from(b - 0xCC)) {
+                    Some(k) if !k.is_empty() => out.push_str(k),
+                    // A token the dialect doesn't have.
+                    _ => out.push_str(&format!("{{${b:02X}}}")),
+                },
                 _ => push_char(b, out),
             }
         }
@@ -587,6 +697,75 @@ pub(crate) mod tests {
             (as7.text.as_str(), as7.dialect),
             ("10 GRAPHIC 1\n", Dialect::V7)
         );
+    }
+
+    #[test]
+    fn c16_and_pet_programs_are_told_apart_from_vic_20_ones() {
+        let guess = |load, body: &[u8]| {
+            let l = detokenize(&prg(load, &[(10, body)])).unwrap();
+            (
+                l.dialect,
+                l.text.trim_start_matches("10 ").trim().to_string(),
+            )
+        };
+        let is = |d: Dialect, t: &str| (d, t.to_string());
+        use Dialect::{V2, V35, V4, V7};
+        // $CE is a keyword by itself in 3.5 and half of one in 7.0.
+        assert_eq!(
+            guess(0x1001, b"\x99\xce(1):\xeb"),
+            is(V35, "PRINTRLUM(1):DO")
+        );
+        assert_eq!(
+            guess(0x4001, b"\x99\xce(1):\xeb"),
+            is(V35, "PRINTRLUM(1):DO")
+        );
+        assert_eq!(guess(0x4001, b"\x99\xce\x02(1)"), is(V7, "PRINTPOT(1)"));
+        assert_eq!(guess(0x4001, b"\xce\x02:\xce("), is(V35, "RLUM{$02}:RLUM("));
+        assert_eq!(guess(0x4001, b"\xce(1):\xfe\x02").0, V7);
+        assert_eq!(guess(0x4001, b"\xeb").0, V7);
+        assert_eq!(
+            guess(0x0401, b"\xda:\xd6\"A\""),
+            is(V4, "DIRECTORY:DLOAD\"A\"")
+        );
+        // The CBM-II has more than the PET.
+        assert_eq!(guess(0x0003, b"\xe1:\xe8"), is(V4, "ELSE:INSTR"));
+        assert_eq!(guess(0x0401, b"\xcd:\xe1"), is(V2, "{$CD}:{$E1}"));
+        // A VIC-20's: only V2's keywords, and shifted letters (P is $D0) in
+        // quotes, remarks and DATA, where they're no keywords.
+        for load in [0x0401, 0x1001, 0x1201] {
+            for body in [
+                &b"\x99\"HI\""[..],
+                b"\x99\"\xd0\"",
+                b"\x8f \xd0: \xd0",
+                b"\x83 \xd0,\xd0",
+                b"A\xb2\xff",
+            ] {
+                assert_eq!(guess(load, body).0, V2, "{load:04X} {body:02X?}");
+            }
+        }
+        // The keyword after the DATA line's end counts.
+        assert_eq!(guess(0x1001, b"\x83 \xd0:\xeb").0, V35);
+        let forced = detokenize_as(&prg(0x0401, &[(1, b"\xcc:\xdb")]), V4).unwrap();
+        assert_eq!(forced.text, "1 CONCAT:{$DB}\n");
+    }
+
+    #[test]
+    fn dialects_are_named_on_the_command_line() {
+        for (d, name) in Dialect::ALL {
+            assert_eq!(Dialect::parse(name), Some(d));
+        }
+        for (s, d) in [
+            ("2", Dialect::V2),
+            ("V3.5", Dialect::V35),
+            ("4", Dialect::V4),
+            ("v7", Dialect::V7),
+            ("SIMONS", Dialect::Simons),
+        ] {
+            assert_eq!(Dialect::parse(s), Some(d), "{s}");
+        }
+        for s in ["", "v", "3", "5", ".0", "simon"] {
+            assert_eq!(Dialect::parse(s), None, "{s}");
+        }
     }
 
     #[test]

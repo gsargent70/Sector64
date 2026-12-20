@@ -1000,8 +1000,9 @@ impl App {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                             ui.selectable_value(&mut self.basic_dialect, None, "AUTO")
                                 .on_hover_text(
-                                    "guess: BASIC 7.0 for C128 programs, Simons' BASIC when its \
-                                 keywords are used, otherwise V2",
+                                    "guess: BASIC 7.0 for C128 programs, 3.5 for the C16 and \
+                                     Plus/4, 4.0 for the PET, Simons' BASIC when its keywords \
+                                     are used, otherwise V2",
                                 );
                             for (d, label, tip) in BASIC_DIALECTS {
                                 ui.selectable_value(&mut self.basic_dialect, Some(d), label)

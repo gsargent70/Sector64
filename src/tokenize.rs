@@ -18,9 +18,7 @@
 //! outside quotes, `REM` and `DATA`, with or without spaces around them, and
 //! in their abbreviated forms (`?`, or a shifted letter: `pO` is `POKE`).
 
-use crate::basic::{
-    Dialect, KEYWORDS, MAX_LINE_BYTES, MAX_LINE_NUMBER, SIMONS, V7_CE, V7_FE, V7_KEYWORDS,
-};
+use crate::basic::{Dialect, KEYWORDS, MAX_LINE_BYTES, MAX_LINE_NUMBER, SIMONS, V7_CE, V7_FE};
 
 /// A tokenized program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,10 +48,12 @@ impl std::fmt::Display for TextProblem {
 
 impl Dialect {
     /// Where the dialect's machine puts a BASIC program: $1C01 on a C128,
-    /// $0801 on a C64.
+    /// $1001 on a C16 or Plus/4, $0401 on a PET, $0801 on a C64.
     pub fn load_address(self) -> u16 {
         match self {
             Dialect::V7 => 0x1C01,
+            Dialect::V35 => 0x1001,
+            Dialect::V4 => 0x0401,
             Dialect::V2 | Dialect::Simons => 0x0801,
         }
     }
@@ -72,18 +72,20 @@ pub fn tokenize(
 ) -> Result<Tokenized, Vec<TextProblem>> {
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let shifted = shifted_case(text);
-    let words = keywords(dialect);
-    let mut heading = None;
+    let heading = || {
+        let comments = text
+            .lines()
+            .filter_map(|l| l.trim_start().strip_prefix(';'));
+        comments.into_iter().find_map(heading_address)
+    };
+    let load = load.or_else(heading).unwrap_or(dialect.load_address());
+    let words = keywords(dialect, load);
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
     let mut lines: Vec<(u16, Vec<u8>)> = Vec::new();
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim_start();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if let Some(h) = trimmed.strip_prefix(';') {
-            heading = heading.or_else(|| heading_address(h));
+        if trimmed.is_empty() || trimmed.starts_with(';') {
             continue;
         }
         match program_line(trimmed, shifted, &words) {
@@ -109,7 +111,6 @@ pub fn tokenize(
     if lines.is_empty() && errors.is_empty() {
         errors.push(whole("there's no program"));
     }
-    let load = load.or(heading).unwrap_or(dialect.load_address());
     let size: usize = lines.iter().map(|(_, b)| b.len() + 5).sum::<usize>() + 2;
     if usize::from(load) + size > 0x1_0000 {
         errors.push(whole("the program doesn't fit in memory"));
@@ -415,11 +416,12 @@ fn named(name: &str) -> Option<u8> {
 
 /// Every keyword and its token, in the order the machine tries them. The
 /// added keywords come before V2's: BASIC 7.0 looks through its two-byte
-/// tables first, and a cartridge gets the line before the ROM does.
-fn keywords(dialect: Dialect) -> Vec<(&'static str, Vec<u8>)> {
+/// tables first, and a cartridge gets the line before the ROM does. `load` is
+/// where the program loads (see [`Dialect::added`]).
+fn keywords(dialect: Dialect, load: u16) -> Vec<(&'static str, Vec<u8>)> {
     let mut out: Vec<(&str, Vec<u8>)> = Vec::new();
     match dialect {
-        Dialect::V2 => {}
+        Dialect::V2 | Dialect::V35 | Dialect::V4 => {}
         Dialect::V7 => {
             let two = |p: u8, t: &'static [&'static str]| {
                 t.iter()
@@ -442,9 +444,7 @@ fn keywords(dialect: Dialect) -> Vec<(&'static str, Vec<u8>)> {
             .map(move |(i, &k)| (k, vec![first + i as u8]))
     };
     out.extend(one(0x80, &KEYWORDS));
-    if dialect == Dialect::V7 {
-        out.extend(one(0xCC, &V7_KEYWORDS));
-    }
+    out.extend(one(0xCC, dialect.added(load)));
     out.retain(|(k, _)| !k.is_empty());
     out
 }
@@ -660,6 +660,15 @@ mod tests {
         );
         assert_eq!(v7("GETKEY A$:ELSEIF"), b"\xa1\xf9 A$:\xd5\x8b");
         assert_eq!(v2("DRAW"), b"DRAW");
+        let v35 = |l| body(l, Dialect::V35);
+        assert_eq!(v35("X=RLUM(1):DO:TRON"), b"X\xb2\xce(1):\xeb:\xd8");
+        // A CBM-II's keywords are variables on a PET.
+        let v4 = |l| body(l, Dialect::V4);
+        assert_eq!(v4("DLOAD\"A\":KEY=1"), b"\xd6\"A\":KEY\xb21");
+        let cbm2 = tokenize("10 DLOAD:KEY\n", Dialect::V4, Some(0x0003)).unwrap();
+        assert_eq!(cbm2.prg[6..9], *b"\xd6:\xdf");
+        let headed = tokenize("10 KEY\n;b.prg ==0003==\n", Dialect::V4, None).unwrap();
+        assert_eq!(headed.prg[6], 0xDF);
         let simons = |l| body(l, Dialect::Simons);
         assert_eq!(simons("HI COL1:END PROC:END"), b"\x64\x0c1:\x64\x34:\x80");
         assert_eq!(simons("ON KEY:ON A GOTO1"), b"\x64\x37:\x91 A \x891");
@@ -668,8 +677,8 @@ mod tests {
 
     #[test]
     fn every_keyword_lists_and_tokenizes_back() {
-        for d in [Dialect::V2, Dialect::V7, Dialect::Simons] {
-            for (k, token) in keywords(d) {
+        for (d, _) in Dialect::ALL {
+            for (k, token) in keywords(d, d.load_address()) {
                 assert_eq!(body(k, d), token, "{k}");
                 assert_eq!(body(&k.to_lowercase(), d), token, "{k}");
             }

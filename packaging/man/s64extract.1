@@ -4,7 +4,7 @@
 s64extract \- extract one file to stdout
 .SH SYNOPSIS
 .nf
-s64extract [\-\-list[=v2|7.0|simons] | \-\-text] <image> <name>
+s64extract [\-\-list[=v2|3.5|4.0|7.0|simons] | \-\-text] <image> <name>
 s64extract [\-r] \-d <outdir> <disk, archive or folder>...
 .fi
 .SH DESCRIPTION
@@ -21,7 +21,7 @@ s64extract games.d64 "ZORK I" > zork.prg
 .fi
 .RE
 .PP
-With \fB\-\-list\fR, a BASIC program is printed as text instead, the way \fBLIST\fR shows it on a C64. Control codes inside quotes are shown by name (\fB{CLR}\fR, \fB{RED}\fR, \fB{5 DOWN}\fR), as in printed listings. The dialect is detected: BASIC 7.0 for programs saved on a C128, Simons' BASIC when its keywords are used, otherwise BASIC V2. Give it with \fB\-\-list=v2\fR, \fB\-\-list=7.0\fR or \fB\-\-list=simons\fR when the guess is wrong. stderr says which dialect was used, and whether machine code follows the program. A file that isn't a BASIC program is an error (exit 1).
+With \fB\-\-list\fR, a BASIC program is printed as text instead, the way \fBLIST\fR shows it on a C64. Control codes inside quotes are shown by name (\fB{CLR}\fR, \fB{RED}\fR, \fB{5 DOWN}\fR), as in printed listings. The dialect is detected from where the program loads and the keywords it uses: BASIC 7.0 for programs saved on a C128, 3.5 for a C16's or Plus/4's, 4.0 for a PET's or CBM\-II's, Simons' BASIC when its keywords are used, otherwise BASIC V2 (C64, VIC\-20, older PETs). Give it with \fB\-\-list=v2\fR, \fB\-\-list=3.5\fR, \fB\-\-list=4.0\fR, \fB\-\-list=7.0\fR or \fB\-\-list=simons\fR when the guess is wrong. stderr says which dialect was used, and whether machine code follows the program. A file that isn't a BASIC program is an error (exit 1).
 .PP
 .RS 4
 .nf

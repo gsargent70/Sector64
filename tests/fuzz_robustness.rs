@@ -158,7 +158,7 @@ fn no_panics_on_arbitrary_input() {
             let mut prg = vec![0x01, 0x08];
             prg.extend_from_slice(&buf);
             let _ = sector64::detokenize_basic(&prg);
-            for dialect in [sector64::BasicDialect::V7, sector64::BasicDialect::Simons] {
+            for (dialect, _) in sector64::BasicDialect::ALL {
                 let _ = sector64::detokenize_basic_as(&prg, dialect);
             }
             for kind in [sector64::GfxKind::Sprites, sector64::GfxKind::Chars] {

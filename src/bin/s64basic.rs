@@ -1,11 +1,11 @@
 //! `s64basic` — turn a BASIC program's text into a runnable PRG.
 //!
-//! Usage: `s64basic [--dialect=v2|7.0|simons] [--load=HEX] <text> <out.prg>`
+//! Usage: `s64basic [--dialect=v2|3.5|4.0|7.0|simons] [--load=HEX] <text> <out.prg>`
 //!
 //! The text is one program line per line, as `s64extract --list` or VICE's
 //! `petcat` writes it. The dialect is V2 unless given; the load address is
-//! the dialect's usual one ($0801, or $1C01 for BASIC 7.0) unless given or
-//! named in a petcat heading. Problems are reported by line and nothing is
+//! the dialect's usual one ($0801; $1001 for BASIC 3.5, $0401 for 4.0, $1C01
+//! for 7.0) unless given or named in a petcat heading. Problems are reported by line and nothing is
 //! written.
 
 #[macro_use]
@@ -18,7 +18,8 @@ use sector64::BasicDialect;
 
 const ABOUT: &str = "turn BASIC text into a program";
 
-const USAGE: &str = "usage: s64basic [--dialect=v2|7.0|simons] [--load=HEX] <text> <out.prg>";
+const USAGE: &str =
+    "usage: s64basic [--dialect=v2|3.5|4.0|7.0|simons] [--load=HEX] <text> <out.prg>";
 
 fn main() -> ExitCode {
     common::help_and_version("s64basic", ABOUT, USAGE);
@@ -31,12 +32,12 @@ fn main() -> ExitCode {
             continue;
         };
         if let Some(d) = opt.strip_prefix("--dialect=") {
-            dialect = match d.to_ascii_lowercase().as_str() {
-                "v2" | "2" => BasicDialect::V2,
-                "7.0" | "7" | "v7" => BasicDialect::V7,
-                "simons" => BasicDialect::Simons,
-                other => {
-                    eprintln!("s64basic: unknown dialect \"{other}\" (use v2, 7.0 or simons)");
+            dialect = match BasicDialect::parse(d) {
+                Some(d) => d,
+                None => {
+                    eprintln!(
+                        "s64basic: unknown dialect \"{d}\" (use v2, 3.5, 4.0, 7.0 or simons)"
+                    );
                     return ExitCode::from(2);
                 }
             };

@@ -217,8 +217,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `$SECTOR64_SAMPLES`, defaulting to `~/Downloads/Sector64 Test Files`.
 - `tests/petcat_basic.rs` checks the BASIC detokenizer (`src/basic.rs`)
   against programs tokenized by VICE's **`petcat`** (installed with VICE):
-  `-w2` BASIC V2, `-w70` C128 BASIC 7.0, `-wsimon` Simons' BASIC, every
-  keyword of each. Note: in petcat source π is `~`; `{pi}` is literal text.
+  `-w2` BASIC V2, `-w3` 3.5, `-w40` 4.0, `-w70` C128 BASIC 7.0, `-wsimon`
+  Simons' BASIC, every keyword of each, and 3.5 and 4.0 against the keyword
+  tables in VICE's copies of the machines' ROMs. Which BASIC a program is in
+  goes by its load address and tokens: after REM, in DATA and in quotes a
+  shifted letter looks like a token (P is `$D0`), so those don't count. Note: in petcat source π is `~`; `{pi}` is literal text.
   The same file checks the tokenizer (`src/tokenize.rs`) byte for byte.
   petcat gets `?` and abbreviations wrong, so those were checked against the
   C64 and C128 ROMs in VICE (call CRUNCH through `$0304`).

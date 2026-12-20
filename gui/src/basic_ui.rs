@@ -94,11 +94,32 @@ pub(crate) fn put_basic(disk: &mut Disk, name: &str, prg: &[u8]) -> Result<bool,
 }
 
 /// The BASIC dialects, with a button label and a description each.
-pub(crate) const BASIC_DIALECTS: [(BasicDialect, &str, &str); 3] = [
+pub(crate) const BASIC_DIALECTS: [(BasicDialect, &str, &str); 5] = [
     (BasicDialect::V2, "V2", "Commodore BASIC V2 (C64, VIC-20)"),
+    (BasicDialect::V35, "3.5", "BASIC 3.5 (C16, Plus/4)"),
+    (BasicDialect::V4, "4.0", "BASIC 4.0 (PET)"),
     (BasicDialect::V7, "7.0", "the C128's BASIC 7.0"),
     (BasicDialect::Simons, "SIMONS", "Simons' BASIC (C64)"),
 ];
+
+/// The numbers the settings file keeps the editor's dialect as: never change
+/// one, only add to the end.
+const SAVED_DIALECTS: [BasicDialect; 5] = [
+    BasicDialect::V2,
+    BasicDialect::V7,
+    BasicDialect::Simons,
+    BasicDialect::V35,
+    BasicDialect::V4,
+];
+
+pub(crate) fn saved_dialect(d: BasicDialect) -> u8 {
+    SAVED_DIALECTS.iter().position(|&s| s == d).unwrap_or(0) as u8
+}
+
+pub(crate) fn restored_dialect(n: u8) -> BasicDialect {
+    let d = SAVED_DIALECTS.get(usize::from(n));
+    d.copied().unwrap_or(BasicDialect::V2)
+}
 
 /// Where the BASIC editor's program would go.
 pub(crate) struct BasicTarget {

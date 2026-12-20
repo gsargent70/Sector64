@@ -479,3 +479,37 @@ fn a_screen_dump_previews_as_a_screen() {
     assert_eq!(std::fs::read(&path).unwrap(), want);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn plus_4_and_pet_programs_list_in_their_basic() {
+    use BasicDialect::{V35, V4};
+    for (dialect, text, note) in [
+        (V35, "10 TRAP 50:PRINT RLUM(1)\n", "(listed as BASIC 3.5)\n"),
+        (V4, "10 DLOAD\"MENU\"\n", "(listed as BASIC 4.0)\n"),
+    ] {
+        let prg = tokenize(text, dialect, None).unwrap().prg;
+        assert_eq!(basic_preview(&prg, None), format!("{note}{text}"));
+
+        // List Selected puts it in the editor in that dialect, and the editor
+        // makes the same program of it; the settings keep the dialect.
+        let mut app = app_with_disk();
+        let disk = app.pane.disk.as_mut().unwrap();
+        disk.disk.write_file("PROG", FileType::Prg, &prg).unwrap();
+        app.pane.refresh();
+        app.apply(Act::Select(0));
+        app.basic_from_selected();
+        assert_eq!((app.basic.dialect, app.basic.load), (dialect, None));
+        assert_eq!(app.basic.check().as_ref().unwrap().prg, prg);
+        let mut kept = MemStorage::default();
+        eframe::App::save(&mut app, &mut kept);
+        assert_eq!(App::new(&[], Some(&kept)).basic.dialect, dialect);
+    }
+    // Settings written before there were five.
+    for (n, d) in [
+        (0, BasicDialect::V2),
+        (1, BasicDialect::V7),
+        (2, BasicDialect::Simons),
+    ] {
+        assert_eq!(restored_dialect(n), d);
+    }
+}

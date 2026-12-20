@@ -420,20 +420,29 @@ file. Use the toggle in its header to switch views:
          in printed magazine listings ({CLR}, {RVS ON}, {RED},
          {5 DOWN} for five in a row). π shows as π. Codes with no
          usual name show as {$xx}.
-         Three dialects are understood. The row under the
+         Five dialects are understood. The row under the
          buttons picks one:
-           AUTO    guess (the default): BASIC 7.0 for programs
-                   saved on a C128, Simons' BASIC when its
-                   keywords are used, otherwise V2. A guess
-                   other than V2 is noted on the first line,
-                   e.g. "(listed as BASIC 7.0)".
-           V2      Commodore BASIC V2 (C64, VIC-20).
+           AUTO    guess (the default), from where the program
+                   loads and the keywords it uses: BASIC 7.0
+                   for programs saved on a C128, 3.5 for a
+                   C16's or Plus/4's, 4.0 for a PET's, Simons'
+                   BASIC when its keywords are used, otherwise
+                   V2. A guess other than V2 is noted on the
+                   first line, e.g. "(listed as BASIC 7.0)".
+           V2      Commodore BASIC V2 (C64, VIC-20 and the
+                   older PETs).
+           3.5     BASIC 3.5 (C16, Plus/4: RLUM, TRAP...).
+           4.0     BASIC 4.0 (PET: DLOAD, CATALOG...), with
+                   the CBM-II's extra keywords for a program
+                   that loads at $0003.
            7.0     the C128's BASIC 7.0 (DO, LOOP, GRAPHIC...).
            SIMONS  Simons' BASIC for the C64 (HIRES, PROC...).
          Pick one by hand when the guess is wrong, e.g. a
          BASIC 7.0 program saved in C64 mode. Keywords a
          dialect doesn't have show as {$xx} (or {$xxxx} for
-         two-byte tokens).
+         two-byte tokens). Control codes go by their C64 names
+         whatever the machine; a Plus/4 or a PET does something
+         else with a few of them.
          A program that ends with a SYS line and machine code
          lists the BASIC part, then says how many bytes follow.
          A file that isn't a BASIC program says so; use HEX or
@@ -1578,8 +1587,10 @@ lines have problems. When it's right, give it a name and click
 Add to Disk: it's made into a PRG on the open disk (or in the new
 archive) and selected, ready for Ctrl+R to run it in VICE.
 
-    V2 / 7.0 / SIMONS  the BASIC it's written in: the C64's, the
-                       C128's, or Simons' BASIC
+    V2 / 3.5 / 4.0 / 7.0 / SIMONS
+                       the BASIC it's written in: the C64's and
+                       VIC-20's, the Plus/4's and C16's, the
+                       PET's, the C128's, or Simons' BASIC
     Open Text...       loads the text from a file. Listings from
                        s64extract --list and petcat work.
     List Selected      loads the program selected in the list

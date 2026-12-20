@@ -2,7 +2,7 @@
 
 complete -c s64extract -s h -l help -d 'Show what it is for and its usage'
 complete -c s64extract -s V -l version -d 'Show its version'
-complete -c s64extract -l list -x -a 'v2 7.0 simons'
+complete -c s64extract -l list -x -a 'v2 3.5 4.0 7.0 simons'
 complete -c s64extract -l text
 complete -c s64extract -s r
 complete -c s64extract -s d

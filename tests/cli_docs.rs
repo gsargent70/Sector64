@@ -578,7 +578,9 @@ fn synopses_parse_into_options_and_subcommands() {
         Opt {
             name: "--list".into(),
             value: Value::Choices {
-                list: vec!["v2".into(), "7.0".into(), "simons".into()],
+                list: ["v2", "3.5", "4.0", "7.0", "simons"]
+                    .map(String::from)
+                    .to_vec(),
                 optional: true
             }
         }
@@ -726,6 +728,6 @@ try s64basic --di
     assert_eq!(lines[3], "s64write|d|delete deleted");
     assert_eq!(
         lines[5],
-        "s64basic|--di|--dialect=v2 --dialect=7.0 --dialect=simons"
+        "s64basic|--di|--dialect=v2 --dialect=3.5 --dialect=4.0 --dialect=7.0 --dialect=simons"
     );
 }

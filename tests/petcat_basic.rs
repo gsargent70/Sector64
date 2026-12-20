@@ -1,8 +1,8 @@
 //! BASIC detokenizer differential against VICE's `petcat`.
 //!
 //! `petcat` tokenizes BASIC source text into a PRG independently of this
-//! crate (`-w2` for BASIC V2, `-w70` for the C128's BASIC 7.0, `-wsimon` for
-//! Simons' BASIC); `detokenize_basic` must list it back as the same program,
+//! crate (`-w2` for BASIC V2, `-w3` for BASIC 3.5, `-w40` for BASIC 4.0,
+//! `-w70` for the C128's BASIC 7.0, `-wsimon` for Simons' BASIC); `detokenize_basic` must list it back as the same program,
 //! recognising the dialect by itself. Skipped when `petcat` is absent.
 
 use std::fs;
@@ -339,4 +339,91 @@ fn tokenizes_like_petcat() {
                   20 repeat:get a$:until a$<>\"\":hi col 1:mob set 1:mob off\n\
                   30 proc done:print at(1,2)\"bye\":end proc:end:on key:on a goto 1\n";
     same_as_petcat("simon", Simons, "toks", simons);
+}
+
+#[test]
+fn basic_3_5_and_4_programs_list_and_tokenize_like_petcats() {
+    if !petcat_available() {
+        eprintln!("petcat not found; skipping");
+        return;
+    }
+    use BasicDialect::{V35, V4};
+    let keywords = |words: &str| -> Vec<(String, usize)> {
+        words.split(' ').map(|k| (k.to_string(), 1)).collect()
+    };
+    // Every keyword the two add.
+    let v35 = keywords(
+        "RGR RCLR RLUM JOY RDOT DEC HEX$ ERR$ INSTR ELSE RESUME TRAP TRON TROFF SOUND VOL AUTO \
+         PUDEF GRAPHIC PAINT CHAR BOX CIRCLE GSHAPE SSHAPE DRAW LOCATE COLOR SCNCLR SCALE HELP \
+         DO LOOP EXIT DIRECTORY DSAVE DLOAD HEADER SCRATCH COLLECT COPY RENAME BACKUP DELETE \
+         RENUMBER KEY MONITOR USING UNTIL WHILE PRINT GO",
+    );
+    let v4 = keywords(
+        "CONCAT DOPEN DCLOSE RECORD HEADER COLLECT BACKUP COPY APPEND DSAVE DLOAD CATALOG \
+         RENAME SCRATCH DIRECTORY PRINT GO",
+    );
+    for (version, dialect, load, words) in [("3", V35, 0x1001, &v35), ("40", V4, 0x0401, &v4)] {
+        let words: Vec<(&str, usize)> = words.iter().map(|(k, n)| (&k[..], *n)).collect();
+        round_trip(version, dialect, &words);
+        assert_eq!(dialect.load_address(), load);
+    }
+
+    let plus4 = "10 graphic 1,1:color 1,2,3:do:x=joy(1):loop until x\n\
+                 20 if rlum(1)=7 then print hex$(x):else trap 50:draw 1,0,0 to 9,9\n\
+                 30 dload\"menu\",d0,u8:key 1,\"run\":printusing\"#\";a:getkey a$\n\
+                 40 rem do:print\n50 data loop,\"do\":resume next\n";
+    same_as_petcat("3", V35, "tok35", plus4);
+    let pet = "10 dopen#1,\"data\",d0,w:record#1,(r):print#1,a$:dclose#1\n\
+               20 directory d0:catalog:dsave\"it\":scratch\"old\":ifds then print ds$\n\
+               30 concat d0,\"a\" to d1,\"b\":append#2,\"c\":header\"d\",i01:end\n";
+    same_as_petcat("40", V4, "tok4", pet);
+}
+
+/// The keyword tables of BASIC 3.5 and 4.0 as the machines' ROMs (VICE
+/// installs them) hold them: the last letter of each has its top bit set.
+#[test]
+fn keywords_are_in_the_roms_order() {
+    use BasicDialect::{V35, V4};
+    let mut checked = 0;
+    for (rom, dialect, load, count) in [
+        ("PLUS4/basic-318006-01.bin", V35, 0x1001u16, 126),
+        ("PET/basic-4.901465-23-20-21.bin", V4, 0x0401, 91),
+        ("CBM-II/basic-901242+3-04a.bin", V4, 0x0003, 105),
+    ] {
+        let Ok(rom) = fs::read(std::path::Path::new("/usr/share/vice").join(rom)) else {
+            eprintln!("{rom} not found; skipping");
+            continue;
+        };
+        let at = rom.windows(5).position(|w| w == b"EN\xc4FO").unwrap();
+        let mut words = vec![String::new()];
+        for &b in rom[at..].iter().take_while(|&&b| b != 0) {
+            words.last_mut().unwrap().push((b & 0x7F) as char);
+            if b & 0x80 != 0 {
+                words.push(String::new());
+            }
+        }
+        words.pop();
+        assert_eq!(words.len(), count);
+        // Line N holds token $80+N.
+        let mut prg = load.to_le_bytes().to_vec();
+        for (i, w) in words.iter().enumerate() {
+            prg.extend([1, 1, i as u8, 0, 0x80 + i as u8, 0]);
+            let text = format!("{i} {w}\n");
+            let t = sector64::tokenize::tokenize(&text, dialect, Some(load)).unwrap();
+            assert_eq!(t.prg[6..], [0x80 + i as u8, 0, 0, 0], "{w}");
+        }
+        prg.extend([0, 0]);
+        let listing = sector64::detokenize_basic(&prg).unwrap();
+        assert_eq!(listing.dialect, dialect);
+        let expected: Vec<String> = words
+            .iter()
+            .enumerate()
+            .map(|(i, w)| format!("{i} {w}"))
+            .collect();
+        assert_eq!(listing.text.lines().collect::<Vec<_>>(), expected);
+        checked += 1;
+    }
+    if checked == 0 {
+        eprintln!("no ROMs; nothing checked");
+    }
 }

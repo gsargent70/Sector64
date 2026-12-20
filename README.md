@@ -52,7 +52,7 @@ job with those failure modes designed out:
   cross-linked files and mends a broken directory. Fixes that might lose data
   start switched off.
 - **BASIC tokenizer** (`tokenize`): turns a program's text into a PRG, for BASIC
-  V2, the C128's BASIC 7.0 and Simons' BASIC. It matches VICE's `petcat` byte for
+  V2, 3.5, 4.0, 7.0 and Simons' BASIC. It matches VICE's `petcat` byte for
   byte on full keywords, and the C64 and C128 ROMs (run in VICE) on abbreviations.
 - **Relative files** (`Disk::side_sector_chain`, `rel_data_blocks`,
   `read_rel` → `RelFile`): follows a REL file's side-sector chain, gathers the
@@ -336,7 +336,7 @@ Open a `.d64/.d71/.d81/.d80/.d82/.x64/.g64/.nib/.nbz/.d2m` disk, an `.arc/.sda/.
 .t64/.lnx/.p00/.wr3` archive, a `.sid` tune or a `.zip` holding any of them, click a file, and **Extract selected** (or
 **Extract all**) to the chosen output directory. The side pane **previews** the
 selected file as a hex dump, PETSCII text, or a BASIC program listed as
-`LIST` shows it, in BASIC V2, the C128's BASIC 7.0 or Simons' BASIC (detected
+`LIST` shows it, in BASIC V2, 3.5 (C16, Plus/4), 4.0 (PET), 7.0 (C128) or Simons' BASIC (detected
 automatically, or picked by hand), as 6502 machine code (disassembled from the
 address a BASIC `SYS` line jumps to), as a Koala Painter, Art Studio, Advanced
 Art Studio or Doodle! picture (View > **Picture Gallery** shows every picture
@@ -555,7 +555,7 @@ against a real disk.
 | `src/bin/s64extract.rs` | CLI: extract one file to stdout, or list it as BASIC |
 | `src/bin/s64val.rs` | CLI: validate the disk against its BAM, draw its block map, or repair it |
 | `src/listing.rs`   | any disk or archive as one flat list of files |
-| `src/tokenize.rs`  | BASIC text to a PRG (V2, 7.0, Simons'), the reverse of `basic.rs` |
+| `src/tokenize.rs`  | BASIC text to a PRG (V2, 3.5, 4.0, 7.0, Simons'), the reverse of `basic.rs` |
 | `src/bin/s64basic.rs` | CLI: turn a BASIC program's text into a PRG |
 | `src/repair.rs`    | finding and fixing damage to a disk |
 | `src/compare.rs`   | file-by-file comparison of two listings |

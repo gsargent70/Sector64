@@ -4,11 +4,11 @@
 s64basic \- turn BASIC text into a program
 .SH SYNOPSIS
 .nf
-s64basic [\-\-dialect=v2|7.0|simons] [\-\-load=HEX] <text> <out.prg>
+s64basic [\-\-dialect=v2|3.5|4.0|7.0|simons] [\-\-load=HEX] <text> <out.prg>
 .fi
 .SH DESCRIPTION
 .PP
-Tokenizes a BASIC program, one numbered line per line, into a runnable PRG: the reverse of \fBs64extract \-\-list\fR. The dialect is BASIC V2 unless given. The program loads at $0801 ($1C01 for BASIC 7.0) unless \fB\-\-load\fR or a petcat heading (\fB;name ==1001==\fR) says otherwise. Blank lines and lines starting with \fB;\fR are skipped.
+Tokenizes a BASIC program, one numbered line per line, into a runnable PRG: the reverse of \fBs64extract \-\-list\fR. The dialect is BASIC V2 unless given. The program loads at $0801 ($1001 for BASIC 3.5, $0401 for 4.0, $1C01 for 7.0) unless \fB\-\-load\fR or a petcat heading (\fB;name ==1001==\fR) says otherwise: for an unexpanded VIC\-20, \fB\-\-load=1001\fR. BASIC 4.0 with \fB\-\-load=0003\fR has the CBM\-II's extra keywords. Blank lines and lines starting with \fB;\fR are skipped.
 .PP
 .RS 4
 .nf
