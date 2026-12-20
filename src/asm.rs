@@ -104,7 +104,7 @@ pub fn source(prg: &[u8], name: &str, asm: Assembler) -> Result<String, String> 
     let mut names: Vec<(String, u16)> = raw
         .iter()
         .filter_map(|l| l.target)
-        .filter(|&t| name_in(&raw, t).is_some_and(|n| !n.starts_with('L')))
+        .filter(|&t| name_in(&raw, t) == crate::names::name_of(t))
         .filter_map(|t| crate::names::named(t).map(|(n, at)| (n.to_string(), at)))
         .collect();
     names.sort_by_key(|&(_, at)| at);
@@ -218,6 +218,23 @@ mod tests {
         let acme = source(&prg, "HELLO", Assembler::Acme).unwrap();
         assert!(acme.contains("!byte $A7,$10"), "{acme}");
         assert!(acme.contains("acme -f cbm"), "{acme}");
+    }
+
+    #[test]
+    fn every_name_used_is_defined() {
+        // LOAD, LISTEN, LPENX and LPENY start with L, as labels do.
+        let prg = [
+            0x00, 0xC0, 0x20, 0xD5, 0xFF, 0x20, 0xB1, 0xFF, 0xAD, 0x13, 0xD0, 0xAD, 0x14, 0xD0,
+        ];
+        let src = source(&prg, "X", Assembler::Tass).unwrap();
+        for def in [
+            "LISTEN          = $FFB1",
+            "LOAD            = $FFD5",
+            "LPENX           = $D013",
+            "LPENY           = $D014",
+        ] {
+            assert!(src.contains(def), "{def} in\n{src}");
+        }
     }
 
     #[test]

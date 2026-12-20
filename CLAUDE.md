@@ -242,7 +242,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   keyboard buffer ($0277/$C6), and waits for the picked program's output.
   The monitor's first reply line follows the previous prompt on the same
   line, it prints an extra prompt when it opens, and it takes one command
-  from each packet. Skipped without `x64sc`.
+  from each packet. `Vice::start` reads past that opening prompt (a slow
+  first command lost the next one, one run in six under load) and gives
+  each test process its own block of monitor ports (with random free ports
+  two tests could share a C64). Skipped without `x64sc`.
 - `tests/asm_rebuild.rs` builds `src/asm.rs`'s source with 64tass and
   ACME (each skipped when missing; ACME isn't installed here yet) and
   compares the PRG byte for byte: every opcode, random files, VICE's ROMs.

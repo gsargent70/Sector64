@@ -772,6 +772,10 @@ const APP_ID: &str = "sector64-gui";
 
 impl eframe::App for App {
     /// Persist app state (window geometry is saved by eframe itself).
+    fn auto_save_interval(&self) -> std::time::Duration {
+        self.save_interval()
+    }
+
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.save_window_size(storage);
         eframe::set_value(storage, "out_dir", &self.out_dir);

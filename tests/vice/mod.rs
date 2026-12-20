@@ -30,6 +30,20 @@ pub fn free_port() -> u16 {
         .port()
 }
 
+/// A port for a VICE monitor. `free_port`'s can be handed to another test
+/// before VICE binds it (the system picks them at random from the same
+/// range), and then two tests share a C64. These come from a block of 40
+/// below that range for this process, in turn, skipping any in use.
+fn monitor_port() -> u16 {
+    use std::sync::atomic::{AtomicU16, Ordering};
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let base = 20_000 + (std::process::id() % 300) as u16 * 40;
+    (0..40)
+        .map(|_| base + NEXT.fetch_add(1, Ordering::Relaxed) % 40)
+        .find(|&p| std::net::TcpListener::bind(("127.0.0.1", p)).is_ok())
+        .unwrap_or_else(free_port)
+}
+
 /// A running C64, stopped when dropped. The machine is halted while the
 /// monitor has it; [`Vice::run`] lets it carry on.
 pub struct Vice {
@@ -47,7 +61,7 @@ impl Drop for Vice {
 impl Vice {
     /// Start it with `args`, its settings in `cfg`.
     pub fn start<S: AsRef<OsStr>>(args: &[S], cfg: &Path) -> Vice {
-        let port = free_port();
+        let port = monitor_port();
         let mut child = Command::new("x64sc")
             .args(["-default", "-console", "-sounddev", "dummy", "-warp"])
             .args(["-remotemonitor", "-remotemonitoraddress"])
@@ -68,7 +82,12 @@ impl Vice {
             panic!("VICE's monitor never answered");
         };
         mon.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-        Vice { child, mon }
+        let mut vice = Vice { child, mon };
+        // Past the prompt VICE prints as the monitor opens. Otherwise the
+        // first command's reply ends there, before the command has run, and
+        // the next command can reach VICE while it's still busy and be lost.
+        vice.send("print $abcd", "\t43981");
+        vice
     }
 
     /// A monitor command's reply. VICE prints a prompt when the monitor
@@ -86,7 +105,12 @@ impl Vice {
         let mut data = Vec::new();
         let mut buf = [0u8; 65536];
         loop {
-            let n = self.mon.read(&mut buf).unwrap();
+            let n = self.mon.read(&mut buf).unwrap_or_else(|e| {
+                panic!(
+                    "VICE's monitor: no answer to {c:?} ({e}); it had sent {:?}",
+                    String::from_utf8_lossy(&data)
+                )
+            });
             data.extend_from_slice(&buf[..n]);
             let text = String::from_utf8_lossy(&data);
             let tail = text.rsplit('\n').next().unwrap_or("");

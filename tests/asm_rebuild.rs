@@ -80,6 +80,13 @@ fn samples() -> Vec<(String, Vec<u8>)> {
         let load = u16::from_le_bytes([rng.byte(), rng.byte()]).min((0x10000 - len) as u16);
         out.push((format!("random{seed}"), prg(load, &body)));
     }
+    // Every address with a name, read or called, from code outside them.
+    let mut body = Vec::new();
+    for addr in (0..=0xFFFFu16).filter(|&a| sector64::names::named(a).is_some()) {
+        let op = if addr >= 0xFF00 { 0x20 } else { 0xAD };
+        body.extend([op, addr as u8, (addr >> 8) as u8]);
+    }
+    out.push(("names".into(), prg(0x1000, &body)));
     // 10 SYS2061 and some code.
     let mut basic = vec![0x0B, 0x08, 0x0A, 0x00, 0x9E];
     basic.extend(b"2061\0\0\0");

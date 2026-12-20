@@ -164,12 +164,36 @@ fn the_window_keeps_its_size_from_before_full_screen() {
     w.frame(&mut app, vec![]);
     assert_eq!(save(&mut app, &mut kept, "moved"), "moved");
 
+    // Resized since eframe last saved: going full screen asks it to save
+    // first (it checks after every frame), so the new size is the one kept.
+    let mut app2 = app_with_disk();
+    let mut w2 = Window::new();
+    w2.frame(
+        &mut app2,
+        vec![egui::Event::Key {
+            key: Key::F11,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert_eq!(
+        eframe::App::auto_save_interval(&app2),
+        std::time::Duration::ZERO
+    );
+    assert_eq!(save(&mut app2, &mut kept, "resized"), "resized");
+    w2.frame(&mut app2, vec![]);
+    assert!(w2.full);
+    assert_eq!(save(&mut app2, &mut kept, "whole screen"), "resized");
+    assert!(eframe::App::auto_save_interval(&app2) > std::time::Duration::from_secs(1));
+
     // Full screen before anything was saved in this run: the last run's size.
     let mut app = App::new(&[], Some(&kept));
     let mut w = Window::new();
     w.tap(&mut app, Key::F11);
     w.frame(&mut app, vec![]);
-    assert_eq!(save(&mut app, &mut kept, "whole screen"), "moved");
+    assert_eq!(save(&mut app, &mut kept, "whole screen"), "resized");
     // With no size known, none is kept.
     let mut app = app_with_disk();
     let mut w = Window::new();

@@ -17,7 +17,15 @@ pub(crate) struct FullScreen {
     /// The window's size and place when it last wasn't full screen, as
     /// eframe saves them.
     windowed: Option<String>,
+    /// Going full screen once eframe has saved the window as it is now, or
+    /// after this many more frames if it doesn't (no storage).
+    going: Option<u8>,
+    /// eframe saved since `going` was set.
+    saved: bool,
 }
+
+/// How long eframe waits between saves, unless it's asked for one now.
+const SAVE_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 impl App {
     /// At the start of a frame: switch if one of the keys was pressed. The
@@ -50,15 +58,43 @@ impl App {
         if toggles {
             self.toggle_full_screen(ctx);
         }
+        if let Some(left) = self.full_screen.going {
+            if self.full_screen.saved || left <= 1 {
+                self.full_screen.going = None;
+                self.full_screen.on = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+            } else {
+                self.full_screen.going = Some(left - 1);
+                ctx.request_repaint();
+            }
+        }
     }
 
+    /// Going full screen waits a frame, for eframe to save the window's size
+    /// and place first: its last save can be 30 seconds old.
     pub(crate) fn toggle_full_screen(&mut self, ctx: &egui::Context) {
-        let on = !self.full_screen.on;
-        // So a second press before the window has changed goes back.
-        self.full_screen.on = on;
-        ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on));
-        if on {
-            self.status = format!("Full screen: {} leaves it", full_screen_key());
+        // A second press before it happened: stay as it is.
+        if self.full_screen.going.take().is_some() {
+            return;
+        }
+        if self.full_screen.on {
+            // So a second press before the window has changed goes back.
+            self.full_screen.on = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+            return;
+        }
+        self.full_screen.going = Some(2);
+        self.full_screen.saved = false;
+        ctx.request_repaint();
+        self.status = format!("Full screen: {} leaves it", full_screen_key());
+    }
+
+    /// How soon eframe should save: at once when going full screen.
+    pub(crate) fn save_interval(&self) -> std::time::Duration {
+        if self.full_screen.going.is_some() {
+            std::time::Duration::ZERO
+        } else {
+            SAVE_EVERY
         }
     }
 
@@ -92,6 +128,7 @@ impl App {
     pub(crate) fn save_window_size(&mut self, storage: &mut dyn eframe::Storage) {
         if !self.full_screen.on {
             self.full_screen.windowed = storage.get_string(WINDOW_KEY);
+            self.full_screen.saved = true;
         } else if storage.get_string(WINDOW_KEY).is_some() {
             // With nothing to go back to, "()" is eframe's "not known", and
             // the window opens at its usual size.
