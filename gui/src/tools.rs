@@ -1118,59 +1118,75 @@ const DIFF_MARK: Color32 = Color32::from_rgb(0x8a, 0x3c, 0x48);
 /// How many rows of a hex diff the Compare window draws at most.
 pub(crate) const HEX_DIFF_ROWS: usize = 4096;
 
-/// Rows of the Compare byte view as one text: each 16-byte row as
-/// `OFFSET  left hex | right hex`, the bytes that differ on a red fill
-/// (a byte one file lacks shows as blanks on the fill), and each run of
-/// matching rows left out as a dim `… N matching bytes` line.
-pub(crate) fn hex_diff_layout(
-    pieces: &[sector64::compare::HexPiece],
-    font: egui::FontId,
-) -> egui::text::LayoutJob {
+/// One line of the Compare byte view: a 16-byte row as `OFFSET  left
+/// hex | right hex`, the bytes that differ on a red fill (a byte one file
+/// lacks shows as blanks on the fill), or a run of matching rows left out
+/// as a dim `… N matching bytes` line.
+fn hex_diff_piece(
+    job: &mut egui::text::LayoutJob,
+    piece: &sector64::compare::HexPiece,
+    font: &egui::FontId,
+) {
     use sector64::compare::HexPiece;
-    let mut job = egui::text::LayoutJob::default();
     let plain = egui::TextFormat::simple(font.clone(), c64::TEXT);
     let dim = egui::TextFormat::simple(font.clone(), c64::TEXT_DIM);
     let marked = egui::TextFormat {
         background: DIFF_MARK,
-        ..egui::TextFormat::simple(font, c64::BRIGHT)
+        ..egui::TextFormat::simple(font.clone(), c64::BRIGHT)
     };
-    for p in pieces.iter().take(HEX_DIFF_ROWS) {
-        match p {
-            HexPiece::Same { offset, rows } => {
-                job.append(
-                    &format!("        … {} matching bytes from {offset:06X}\n", rows * 16),
-                    0.0,
-                    dim.clone(),
-                );
-            }
-            HexPiece::Row(row) => {
-                job.append(&format!("{:06X}  ", row.offset), 0.0, dim.clone());
-                for (n, side) in [&row.left, &row.right].into_iter().enumerate() {
-                    if n == 1 {
-                        job.append("| ", 0.0, dim.clone());
-                    }
-                    for (i, b) in side.iter().enumerate() {
-                        if i == 8 {
-                            job.append(" ", 0.0, plain.clone());
-                        }
-                        let text = b.map_or("  ".to_string(), |b| format!("{b:02X}"));
-                        let fmt = if row.differs(i) { &marked } else { &plain };
-                        job.append(&text, 0.0, fmt.clone());
+    match piece {
+        HexPiece::Same { offset, rows } => {
+            job.append(
+                &format!("        … {} matching bytes from {offset:06X}", rows * 16),
+                0.0,
+                dim,
+            );
+        }
+        HexPiece::Row(row) => {
+            job.append(&format!("{:06X}  ", row.offset), 0.0, dim.clone());
+            for (n, side) in [&row.left, &row.right].into_iter().enumerate() {
+                if n == 1 {
+                    job.append("| ", 0.0, dim.clone());
+                }
+                for (i, b) in side.iter().enumerate() {
+                    if i == 8 {
                         job.append(" ", 0.0, plain.clone());
                     }
+                    let text = b.map_or("  ".to_string(), |b| format!("{b:02X}"));
+                    let fmt = if row.differs(i) { &marked } else { &plain };
+                    job.append(&text, 0.0, fmt.clone());
+                    job.append(" ", 0.0, plain.clone());
                 }
-                job.append("\n", 0.0, plain.clone());
             }
         }
     }
-    if pieces.len() > HEX_DIFF_ROWS {
-        job.append(
-            &format!("… and {} more rows", pieces.len() - HEX_DIFF_ROWS),
-            0.0,
-            dim,
-        );
+}
+
+/// The line after the last row drawn, when there are more.
+fn hex_diff_more(job: &mut egui::text::LayoutJob, pieces: usize, font: &egui::FontId) {
+    job.append(
+        &format!("… and {} more rows", pieces - HEX_DIFF_ROWS),
+        0.0,
+        egui::TextFormat::simple(font.clone(), c64::TEXT_DIM),
+    );
+}
+
+/// The hex diff of two files, kept between frames (egui's frame cache,
+/// keyed by both files' bytes) so a large file isn't compared again on
+/// every frame.
+#[derive(Default)]
+struct HexDiffs;
+
+impl
+    egui::util::cache::ComputerMut<(&[u8], &[u8]), std::sync::Arc<Vec<sector64::compare::HexPiece>>>
+    for HexDiffs
+{
+    fn compute(
+        &mut self,
+        (a, b): (&[u8], &[u8]),
+    ) -> std::sync::Arc<Vec<sector64::compare::HexPiece>> {
+        std::sync::Arc::new(sector64::compare::hex_diff(a, b, 1))
     }
-    job
 }
 
 /// The Compare window's contents: what each pane holds, a summary, and a
@@ -1375,12 +1391,28 @@ pub(crate) fn compare_ui(
     if fit < 1.0 {
         font.size = (font.size * fit).floor().max(7.0);
     }
-    let pieces = sector64::compare::hex_diff(a, b, 1);
+    type Cache =
+        egui::util::cache::FrameCache<std::sync::Arc<Vec<sector64::compare::HexPiece>>, HexDiffs>;
+    let pieces = ui.memory_mut(|m| m.caches.cache::<Cache>().get((a, b)));
+    // A row at a time, laying out only those in sight: a large file has
+    // thousands, too many to lay out on every frame.
+    let shown = pieces.len().min(HEX_DIFF_ROWS);
+    let lines = shown + usize::from(pieces.len() > HEX_DIFF_ROWS);
+    let row_h = ui.fonts(|f| f.row_height(&font));
     egui::ScrollArea::both()
         .id_salt("compare_bytes")
         .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.add(egui::Label::new(hex_diff_layout(&pieces, font)).extend());
+        .show_rows(ui, row_h, lines, |ui, range| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for i in range {
+                let mut job = egui::text::LayoutJob::default();
+                if i < shown {
+                    hex_diff_piece(&mut job, &pieces[i], &font);
+                } else {
+                    hex_diff_more(&mut job, pieces.len(), &font);
+                }
+                ui.add(egui::Label::new(job).extend());
+            }
         });
 }
 
