@@ -110,7 +110,10 @@ fn the_petscii_export_prints_as_list_shows_it() {
     let art = art_disk();
     let listing = to_petscii(&c64_listing(&art).unwrap());
     let n = listing.iter().filter(|&&b| b == 0x0D).count();
-    assert!(n >= 7 && n < 24, "{n} lines: fits the screen unscrolled");
+    assert!(
+        (7..24).contains(&n),
+        "{n} lines: fits the screen unscrolled"
+    );
     let art_img = dir.join("art.d64");
     std::fs::write(&art_img, art.as_bytes()).unwrap();
     let mut out = Disk::format("EXPORT", "EX");
@@ -158,25 +161,19 @@ fn the_petscii_export_prints_as_list_shows_it() {
         assert_eq!(rows(&mut c64, 1..2).0, [32; 40]);
         rows(&mut c64, 2..2 + n)
     };
+    // Screen codes as text, for the message: letters, digits and
+    // punctuation, reversed or not; anything else a dot.
     let text = |s: &[u8]| -> String {
-        s.chunks(40)
-            .map(|r| {
-                r.iter()
-                    .map(|&c| {
-                        if (1..=26).contains(&(c & 0x7F)) || (32..64).contains(&(c & 0x7F)) {
-                            char::from(if c & 0x7F < 32 {
-                                c & 0x7F | 0x40
-                            } else {
-                                c & 0x7F
-                            })
-                        } else {
-                            '.'
-                        }
-                    })
-                    .collect::<String>()
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
+        let ch = |c: u8| match c & 0x7F {
+            c @ 1..=26 => char::from(b'@' + c),
+            c @ 32..=63 => char::from(c),
+            _ => '.',
+        };
+        let rows: Vec<String> = s
+            .chunks(40)
+            .map(|r| r.iter().map(|&c| ch(c)).collect())
+            .collect();
+        rows.join("\n")
     };
     assert_eq!(
         printed.0,
