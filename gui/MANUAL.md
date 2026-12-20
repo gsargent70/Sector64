@@ -450,10 +450,16 @@ file. Use the toggle in its header to switch views:
 
   DIS    The bytes disassembled as 6502 machine code, the way a
          machine-code monitor lists it:
+             LC000:
              C000  A9 00     LDA #$00
-             C002  8D 20 D0  STA $D020
+             C002  8D 20 D0  STA EXTCOL
+             C005  D0 F9     BNE LC000
          Each line is the address, the instruction's bytes, and
-         the instruction. Where the listing starts is noted on
+         the instruction. An address the code uses inside itself
+         has a label (LC000, or LC000+1 for a byte inside an
+         instruction) shown above its line; a KERNAL routine or
+         an I/O register outside it has its usual name (CHROUT,
+         EXTCOL for the border colour at $D020, SIGVOL). Where the listing starts is noted on
          the first line:
            - a program with a BASIC line such as SYS 2061
              starts at the address the SYS jumps to, so a
@@ -467,6 +473,17 @@ file. Use the toggle in its header to switch views:
          run of them usually means the bytes there are data,
          such as graphics or text, rather than code.
          The first 8192 instructions are listed.
+         Save as Source (above a program's listing) saves the
+         whole program as assembler source, for 64tass or for
+         ACME, that builds back to the same bytes: the BASIC line
+         before the code as bytes, then the code with its labels
+         and names. Undocumented opcodes, absolute addresses
+         below $0100 (which an assembler would shorten) and the
+         like are written as bytes, with the instruction beside
+         them as a comment. Text and data in the program come
+         out as instructions, as in the listing, so check those
+         by hand before moving code around. The file's top lines
+         say how to build it.
 
   GFX    The bytes drawn as graphics, the way the C64's video
          chip would show them. The row under the buttons picks

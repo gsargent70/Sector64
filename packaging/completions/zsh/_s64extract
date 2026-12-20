@@ -4,6 +4,7 @@
 _arguments -s \
   '--list=-::value:(v2 3.5 4.0 7.0 simons)' \
   '--text' \
+  '--asm=-::value:(64tass acme)' \
   '-r' \
   '-d' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \

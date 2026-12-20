@@ -551,6 +551,8 @@ enum Act {
     BamSet(u8, u8, bool),
     /// Save the previewed screen dump as PETSCII to print (a .seq).
     SaveScreenPetscii,
+    /// Save the selected PRG as assembler source for this assembler.
+    SaveSource(sector64::asm::Assembler),
     /// Find window: search the listing's files.
     Find,
     /// Mark every file the listing shows (the filter decides which).

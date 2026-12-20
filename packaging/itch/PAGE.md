@@ -63,7 +63,7 @@ ZIP files holding any of them.
 
 ### Look inside
 
-- BASIC listings (V2, 3.5, 4.0, 7.0 and Simons' BASIC) and 6502 disassembly
+- BASIC listings (V2, 3.5, 4.0, 7.0 and Simons' BASIC) and 6502 disassembly with labels, saved as source for 64tass or ACME
 - Koala Painter, Art Studio, Drazpaint, Amica Paint, FLI and AFLI pictures, sprites and character sets, and a
   gallery of every picture on a disk
 - Hex, PETSCII text, SID tune details and cartridge banks

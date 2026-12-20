@@ -68,6 +68,19 @@ fn extract_lists_basic_programs() {
 
     assert_eq!(run(bin, &["--list=c65", img, "hello"]).0, Some(2));
     assert_eq!(run(bin, &["--lsit", img, "hello"]).0, Some(2));
+
+    // As source: the code from its load address, with CHROUT's name.
+    let (code, out, err) = run(bin, &["--asm=acme", img, "code"]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(
+        out.contains("                * = $C000\n                lda #$00\n"),
+        "{out}"
+    );
+    assert!(
+        err.contains("as ACME source; build it with acme -f cbm"),
+        "{err}"
+    );
+    assert_eq!(run(bin, &["--asm=ca65", img, "code"]).0, Some(2));
     assert_eq!(run(bin, &["--list", img]).0, Some(2));
 }
 

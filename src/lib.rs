@@ -41,6 +41,8 @@ pub mod directory;
 pub mod diredit;
 pub mod dirlisting;
 pub mod disasm;
+pub mod asm;
+pub mod names;
 pub mod error;
 pub mod g64;
 pub mod nib;

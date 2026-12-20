@@ -672,10 +672,13 @@ pub(crate) fn dis_preview(data: &[u8], is_prg: bool) -> String {
 /// Disassemble `code` from address `addr`, under a first line `note`.
 fn dis_lines(code: &[u8], addr: u16, note: String) -> String {
     use sector64::disasm;
-    let lines = disasm::disassemble(code, addr, DIS_MAX_LINES);
+    let (lines, labels) = disasm::with_labels(disasm::disassemble(code, addr, DIS_MAX_LINES));
     let mut out = note;
     out.push('\n');
     for l in &lines {
+        if labels.contains(&l.addr) {
+            out.push_str(&format!("{}:\n", disasm::label(l.addr)));
+        }
         out.push_str(&l.to_string());
         out.push('\n');
     }
@@ -689,8 +692,8 @@ fn dis_lines(code: &[u8], addr: u16, note: String) -> String {
     out
 }
 
-/// Lay out a DIS listing: addresses in the accent colour, and notes and
-/// undocumented opcodes (often a sign the bytes are data) dimmed.
+/// Lay out a DIS listing: addresses and labels in the accent colour, and
+/// notes and undocumented opcodes (often a sign the bytes are data) dimmed.
 pub(crate) fn dis_layout(
     text: &str,
     font: egui::FontId,
@@ -700,6 +703,11 @@ pub(crate) fn dis_layout(
     let fmt = |c| egui::TextFormat::simple(font.clone(), c);
     for line in text.lines() {
         let dim = line.starts_with(';') || line.get(15..16) == Some("*");
+        if line.ends_with(':') {
+            job.append(line, 0.0, fmt(c64::BRIGHT));
+            job.append("\n", 0.0, fmt(color));
+            continue;
+        }
         match line.split_at_checked(4) {
             Some((addr, rest)) if !dim => {
                 job.append(addr, 0.0, fmt(c64::ACCENT));

@@ -129,7 +129,7 @@ archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
 ### `s64extract` — extract one file to stdout
 
 ```
-s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text] <image> <name>
+s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] <image> <name>
 s64extract [-r] -d <outdir> <disk, archive or folder>...
 ```
 
@@ -168,6 +168,47 @@ file that isn't a BASIC program is an error (exit 1).
 
 ```sh
 s64extract --list games.d64 menu
+```
+
+With `--asm`, a program is written as assembler source for 64tass, or for
+ACME with `--asm=acme`, that builds back to the same bytes. The code is
+disassembled from where it starts (after a BASIC line's `SYS`, or from its
+load address), with a label for each address it uses inside itself
+(`L080F`, or `L080F+1` for a byte inside an instruction) and the usual
+names for KERNAL routines and I/O registers (`CHROUT`, `EXTCOL`, `SIGVOL`).
+The BASIC line before the code is written as bytes, and so is anything the
+two assemblers might build differently, with the instruction as a comment:
+undocumented opcodes, absolute operands below `$0100` (which an assembler
+shortens to zero page), branches that wrap past `$FFFF`, and a last
+instruction cut short. Text and data in the program come out as the
+instructions their bytes happen to make, as they do in the window's DIS
+view, so labels in data and addresses built from `#<` and `#>` aren't
+found: the source builds back as it is, but moving code means checking
+those by hand. A file that runs past `$FFFF` can't be source (exit 1).
+
+```sh
+$ s64extract --asm demo.d64 hello > hello.asm
+s64extract: "HELLO" as 64tass source; build it with 64tass -o FILE.prg FILE.asm
+$ cat hello.asm
+; HELLO
+; loads at $0801, 30 bytes, the code starts at $080D, where SYS goes
+; build it with: 64tass -o program.prg source.asm
+
+CHROUT          = $FFD2
+
+                * = $0801
+                .byte $0B,$08,$0A,$00,$9E,$32,$30,$36,$31,$00,$00,$00
+                ldx #$00
+L080F           lda L081B,X
+                beq L081A
+                jsr CHROUT
+                inx
+                bne L080F
+L081A           rts
+L081B           pha
+                eor #$0D
+                brk
+$ 64tass -o back.prg hello.asm
 ```
 
 ### `s64val` — validate, repair, re-lay or identify a disk

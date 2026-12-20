@@ -72,8 +72,19 @@ fn dis_preview_starts_at_the_sys_target() {
     assert_eq!(
         dis_preview(&prg, true),
         "; SYS 2061 → $080D (loads at $0801)\n\
-         080D  EE 20 D0  INC $D020\n\
+         080D  EE 20 D0  INC EXTCOL\n\
          0810  60        RTS\n"
+    );
+    // A loop's start gets a label; an address inside an instruction is
+    // that label plus how far in.
+    assert_eq!(
+        dis_preview(&[0x00, 0xC0, 0xCA, 0xD0, 0xFD, 0x4C, 0x04, 0xC0], true),
+        "; loads at $C000\n\
+         LC000:\n\
+         C000  CA        DEX\n\
+         C001  D0 FD     BNE LC000\n\
+         LC003:\n\
+         C003  4C 04 C0  JMP LC003+1\n"
     );
     // Without a load address, everything from $0000.
     assert_eq!(
@@ -235,7 +246,7 @@ fn a_sid_file_opens_and_shows_its_header_and_player() {
         "{dis}"
     );
     assert!(dis.contains("1000  A9 00     LDA #$00"), "{dis}");
-    assert!(dis.contains("STA $D418"), "{dis}");
+    assert!(dis.contains("STA SIGVOL"), "{dis}");
 
     // Anything else says why there's nothing to show.
     assert!(sid_preview(&[0x01, 0x08, 0, 0]).starts_with("(not a SID music file"));
@@ -520,4 +531,44 @@ fn plus_4_and_pet_programs_list_in_their_basic() {
     ] {
         assert_eq!(restored_dialect(n), d);
     }
+}
+
+#[test]
+fn a_program_saves_as_source_from_dis() {
+    let mut app = app_with_disk();
+    app.add("LOOP".into(), &[0x00, 0xC0, 0xCA, 0xD0, 0xFD, 0x60]);
+    app.add("TUNE".into(), &{
+        let mut sid = b"PSID\0\x02\0\x7C".to_vec();
+        sid.resize(0x7C, 0);
+        sid.extend([0x00, 0x10, 0x60]);
+        sid
+    });
+    app.apply(Act::Select(0));
+    app.show_preview = true;
+    app.preview_mode = PreviewMode::Dis;
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let texts = drawn_texts(&frames(&mut app, &ctx));
+    let has = |texts: &[(String, _)], want: &str| texts.iter().any(|(t, _)| t.contains(want));
+    assert!(has(&texts, "Save as Source") && has(&texts, "LC000:"));
+
+    let dir = crate::test_temp::dir("s64-source");
+    let path = dir.join("loop.asm");
+    app.save_source(&path, sector64::asm::Assembler::Acme);
+    let src = std::fs::read_to_string(&path).unwrap();
+    assert!(src.contains("LC000           dex\n"), "{src}");
+    assert!(app.status.contains("as ACME source"), "{}", app.status);
+
+    // Not for a SID file, whose header isn't code.
+    let tune = app
+        .pane
+        .nodes
+        .iter()
+        .position(|n| n.name == "TUNE")
+        .unwrap();
+    app.apply(Act::Select(tune));
+    let texts = drawn_texts(&frames(&mut app, &ctx));
+    assert!(!has(&texts, "Save as Source"));
+    let _ = std::fs::remove_dir_all(dir);
 }

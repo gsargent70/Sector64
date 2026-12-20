@@ -1,6 +1,6 @@
 //! `s64extract` — extract one file from a D64 image to stdout.
 //!
-//! Usage: `s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text] <image> <name>`
+//! Usage: `s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] <image> <name>`
 //!        `s64extract [-r] -d <outdir> <disk, archive or folder>...`
 //!
 //! The second form writes every file of each input to
@@ -18,7 +18,9 @@
 //! With `--list`, a BASIC program is listed as text instead, the way `LIST`
 //! shows it on a C64. The dialect (BASIC V2, 3.5, 4.0, 7.0 or Simons'
 //! BASIC) is detected, or given, as in `--list=3.5`. With `--text`, a text file (a SEQ, say) is converted
-//! from PETSCII to readable text, as `petcat -text` does.
+//! from PETSCII to readable text, as `petcat -text` does. With `--asm`, a
+//! program is written as assembler source for 64tass (or ACME, with
+//! `--asm=acme`) that builds back to the same bytes.
 
 #[macro_use]
 mod common;
@@ -30,7 +32,7 @@ use sector64::{BasicDialect, Disk};
 const ABOUT: &str = "extract one file to stdout";
 
 const USAGE: &str =
-    "usage: s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text] <image> <name>\n       \
+    "usage: s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] <image> <name>\n       \
                      s64extract [-r] -d <outdir> <disk, archive or folder>...";
 
 /// What to write: the raw bytes, or a BASIC listing (in a given dialect, or
@@ -40,6 +42,8 @@ enum Output {
     List(Option<BasicDialect>),
     /// PETSCII text as readable text.
     Text,
+    /// A program as assembler source.
+    Source(sector64::asm::Assembler),
 }
 
 fn main() -> ExitCode {
@@ -61,6 +65,15 @@ fn main() -> ExitCode {
             },
             Some("--list") => output = Output::List(None),
             Some("--text") => output = Output::Text,
+            Some("--asm") => output = Output::Source(sector64::asm::Assembler::Tass),
+            Some(o) if o.starts_with("--asm=") => {
+                let name = &o["--asm=".len()..];
+                let Some(a) = sector64::asm::Assembler::parse(name) else {
+                    eprintln!("s64extract: unknown assembler \"{name}\" (use 64tass or acme)");
+                    return ExitCode::from(2);
+                };
+                output = Output::Source(a);
+            }
             Some(o) if o.starts_with("--list=") => {
                 let name = &o["--list=".len()..];
                 let Some(d) = BasicDialect::parse(name) else {
@@ -143,6 +156,23 @@ fn main() -> ExitCode {
             "s64extract: \"{}\" as text ({} bytes)",
             entry.name,
             data.len()
+        );
+        return ExitCode::SUCCESS;
+    }
+
+    if let Output::Source(asm) = output {
+        match sector64::asm::source(&data, &entry.name, asm) {
+            Ok(src) => common::write_stdout(src.as_bytes()),
+            Err(why) => {
+                eprintln!("s64extract: \"{}\" can't be source: {why}", entry.name);
+                return ExitCode::FAILURE;
+            }
+        }
+        eprintln!(
+            "s64extract: \"{}\" as {} source; build it with {}",
+            entry.name,
+            asm.name(),
+            asm.command("FILE.asm", "FILE.prg")
         );
         return ExitCode::SUCCESS;
     }

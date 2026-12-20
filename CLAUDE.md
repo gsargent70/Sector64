@@ -243,6 +243,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   The monitor's first reply line follows the previous prompt on the same
   line, it prints an extra prompt when it opens, and it takes one command
   from each packet. Skipped without `x64sc`.
+- `tests/asm_rebuild.rs` builds `src/asm.rs`'s source with 64tass and
+  ACME (each skipped when missing; ACME isn't installed here yet) and
+  compares the PRG byte for byte: every opcode, random files, VICE's ROMs.
 - `tests/vice_pictures.rs` compares `src/picture.rs` with the VIC-II's
   pixels: a C64 in `x64sc` shows random data with a raster routine, and the
   monitor's `screenshot "FILE" 0` writes a BMP whose four-bit pixels are C64

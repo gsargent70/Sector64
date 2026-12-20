@@ -1116,6 +1116,31 @@ impl App {
                                 &mut acts,
                             );
                         } else if self.preview_mode == PreviewMode::Dis {
+                            let prg = self
+                                .pane
+                                .selected
+                                .and_then(|i| self.pane.nodes.get(i))
+                                .is_some_and(|n| {
+                                    n.badge == "prg"
+                                        && n.data
+                                            .as_ref()
+                                            .is_ok_and(|d| sector64::sid::parse_sid(d).is_err())
+                                });
+                            if prg {
+                                ui.menu_button("Save as Source", |ui| {
+                                    for asm in sector64::asm::Assembler::ALL {
+                                        if ui.button(format!("for {}…", asm.name())).clicked() {
+                                            acts.push(Act::SaveSource(asm));
+                                            ui.close_menu();
+                                        }
+                                    }
+                                })
+                                .response
+                                .on_hover_text(
+                                    "this program as assembler source that builds back to \
+                                     the same bytes",
+                                );
+                            }
                             let job = dis_layout(
                                 &preview,
                                 egui::TextStyle::Monospace.resolve(ui.style()),

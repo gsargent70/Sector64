@@ -337,7 +337,7 @@ Open a `.d64/.d71/.d81/.d80/.d82/.x64/.g64/.nib/.nbz/.d2m` disk, an `.arc/.sda/.
 **Extract all**) to the chosen output directory. The side pane **previews** the
 selected file as a hex dump, PETSCII text, or a BASIC program listed as
 `LIST` shows it, in BASIC V2, 3.5 (C16, Plus/4), 4.0 (PET), 7.0 (C128) or Simons' BASIC (detected
-automatically, or picked by hand), as 6502 machine code (disassembled from the
+automatically, or picked by hand), as 6502 machine code (disassembled, with labels and the KERNAL's names, from the
 address a BASIC `SYS` line jumps to), as a Koala Painter, Art Studio, Advanced
 Art Studio, Doodle!, Drazpaint, Amica Paint, FLI or AFLI picture (View > **Picture Gallery** shows every picture
 on a disk or in an archive as thumbnails), as sprites and characters (hires or

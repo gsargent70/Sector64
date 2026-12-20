@@ -113,6 +113,12 @@ can't have.
       shows, with the right program's name. Their layouts come from published
       documents, and only made-up files have been tried; the packed Drazpaint
       layout is the least sure. (VIEW-15, #170, unreleased)
+- [ ] **90.** Pick one of your own machine-code programs, choose DIS, then
+      Save as Source for 64tass, and build the file with the command at its
+      top. The PRG it makes should match the original (`cmp`), and the labels
+      and names should read sensibly. If you install ACME (`sudo pacman -S
+      acme`), try the ACME choice too: its automatic test skips until then.
+      (VIEW-16, #171, unreleased)
 - [ ] **44.** Open an X64 from an old collection, change it, save it, and
       check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
 - [ ] **45.** Open the CRT files in your collection. The hardware names and
@@ -343,7 +349,7 @@ You need: a real one: CI only builds it and takes a screenshot.
 - [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
       (CLI-09, #92, #94, v1.0.18)
 
-Next free number: 90.
+Next free number: 91.
 
 ## Done
 

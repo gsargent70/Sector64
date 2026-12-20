@@ -6,6 +6,8 @@
 //! community names (`LAX`, `SAX`, `DCP`, `JAM`…) and are flagged, so a viewer
 //! can mark them: in a listing they are often a sign the bytes are data.
 
+use std::collections::BTreeSet;
+
 /// How an instruction finds its operand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -153,6 +155,68 @@ pub struct Line {
     pub text: String,
     /// The opcode is undocumented.
     pub undocumented: bool,
+    /// The address in the text: a branch's target, or a 16-bit operand.
+    pub target: Option<u16>,
+}
+
+impl Line {
+    /// The same line with its address given as `name`.
+    fn naming(mut self, name: &str) -> Line {
+        if let Some(t) = self.target {
+            self.text = self.text.replacen(&format!("${t:04X}"), name, 1);
+        }
+        self
+    }
+}
+
+/// The label a listing gives an address.
+pub fn label(addr: u16) -> String {
+    format!("L{addr:04X}")
+}
+
+/// How the listing `lines` names `addr`: `LC002` for the line there,
+/// `LC002+1` for a byte inside it, the usual name of a KERNAL routine or I/O
+/// register ([`crate::names`]) outside it, or `None`.
+pub fn name_in(lines: &[Line], addr: u16) -> Option<String> {
+    let i = lines.partition_point(|l| l.addr <= addr).checked_sub(1);
+    match i.map(|i| &lines[i]) {
+        Some(l) if usize::from(addr.wrapping_sub(l.addr)) < l.bytes.len() => {
+            Some(match addr.wrapping_sub(l.addr) {
+                0 => label(addr),
+                n => format!("{}+{n}", label(l.addr)),
+            })
+        }
+        _ => crate::names::name_of(addr),
+    }
+}
+
+/// The same listing with names for the addresses its instructions use (as
+/// [`name_in`] gives them), and the addresses of the lines that need a label.
+/// `lines` must be in address order, as [`disassemble`] gives them when the
+/// code doesn't run past $FFFF.
+pub fn with_labels(lines: Vec<Line>) -> (Vec<Line>, BTreeSet<u16>) {
+    let names: Vec<Option<String>> = lines
+        .iter()
+        .map(|l| l.target.and_then(|t| name_in(&lines, t)))
+        .collect();
+    let labels = lines
+        .iter()
+        .filter_map(|l| l.target)
+        .filter_map(|t| {
+            let i = lines.partition_point(|l| l.addr <= t).checked_sub(1)?;
+            let l = &lines[i];
+            (usize::from(t.wrapping_sub(l.addr)) < l.bytes.len()).then_some(l.addr)
+        })
+        .collect();
+    let lines = lines
+        .into_iter()
+        .zip(names)
+        .map(|(l, name)| match name {
+            Some(name) => l.naming(&name),
+            None => l,
+        })
+        .collect();
+    (lines, labels)
 }
 
 impl std::fmt::Display for Line {
@@ -186,12 +250,18 @@ pub fn disassemble(code: &[u8], origin: u16, max_lines: usize) -> Vec<Line> {
                 bytes: vec![code[pos]],
                 text: format!(".BYTE ${:02X}", code[pos]),
                 undocumented: false,
+                target: None,
             });
             pos += 1;
             continue;
         };
         let b = bytes.get(1).copied().unwrap_or(0);
         let w = u16::from_le_bytes([b, bytes.get(2).copied().unwrap_or(0)]);
+        let target = match op.mode {
+            Mode::Relative => Some(addr.wrapping_add(2).wrapping_add(b as i8 as u16)),
+            m if m.bytes() == 3 => Some(w),
+            _ => None,
+        };
         let operand = match op.mode {
             Mode::Implied => String::new(),
             Mode::Accumulator => "A".into(),
@@ -205,10 +275,7 @@ pub fn disassemble(code: &[u8], origin: u16, max_lines: usize) -> Vec<Line> {
             Mode::Indirect => format!("(${w:04X})"),
             Mode::IndirectX => format!("(${b:02X},X)"),
             Mode::IndirectY => format!("(${b:02X}),Y"),
-            Mode::Relative => {
-                let target = addr.wrapping_add(2).wrapping_add(b as i8 as u16);
-                format!("${target:04X}")
-            }
+            Mode::Relative => format!("${:04X}", target.unwrap_or(0)),
         };
         let text = if operand.is_empty() {
             op.mnemonic.to_string()
@@ -220,6 +287,7 @@ pub fn disassemble(code: &[u8], origin: u16, max_lines: usize) -> Vec<Line> {
             bytes: bytes.to_vec(),
             text,
             undocumented: op.undocumented,
+            target,
         });
         pos += len;
     }
@@ -333,6 +401,39 @@ mod tests {
                 "2002  00        BRK",
             ]
         );
+    }
+
+    #[test]
+    fn labels_and_names_stand_in_for_addresses() {
+        let code = [
+            0xA2, 0x05, // C000 LDX #$05
+            0x20, 0xD2, 0xFF, // C002 JSR $FFD2
+            0x9D, 0x20, 0xD0, // C005 STA $D020,X
+            0xCA, // C008 DEX
+            0xD0, 0xF7, // C009 BNE $C002
+            0x8D, 0x15, 0x03, // C00B STA $0315
+            0x4C, 0x03, 0xC0, // C00E JMP $C003, inside the JSR
+            0xAD, 0x02, 0xC0, // C011 LDA $C002
+        ];
+        let (lines, labels) = with_labels(disassemble(&code, 0xC000, 99));
+        let text: Vec<&str> = lines.iter().map(|l| &l.text[..]).collect();
+        assert_eq!(
+            text,
+            [
+                "LDX #$05",
+                "JSR CHROUT",
+                "STA EXTCOL,X",
+                "DEX",
+                "BNE LC002",
+                "STA CINV+1",
+                "JMP LC002+1",
+                "LDA LC002",
+            ]
+        );
+        assert_eq!(labels.into_iter().collect::<Vec<_>>(), [0xC002]);
+        // Past the end, an address keeps its number.
+        let (lines, _) = with_labels(disassemble(&[0xAD, 0x14, 0xC0], 0xC011, 9));
+        assert_eq!(lines[0].text, "LDA $C014");
     }
 
     #[test]

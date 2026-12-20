@@ -183,7 +183,13 @@ fn no_panics_on_arbitrary_input() {
                     let _ = sector64::disasm::disassemble(&p[s.offset..], s.addr, 1000);
                 }
             }
+            // As source (the two assemblers differ only in a word), from a
+            // slice: whole files make this test twice as slow.
+            for asm in sector64::asm::Assembler::ALL {
+                let _ = sector64::asm::source(&prg[..prg.len().min(600)], "FUZZ", asm);
+            }
             let lines = sector64::disasm::disassemble(&buf, 0xFFF0, usize::MAX);
+            let _ = sector64::disasm::with_labels(lines.clone());
             assert_eq!(
                 lines.iter().map(|l| l.bytes.len()).sum::<usize>(),
                 buf.len()
@@ -212,7 +218,11 @@ fn no_panics_on_arbitrary_input() {
             // The same for a NIB, plain and packed.
             let mut nib = b"MNIB-1541-RAW\x03\x00\x01\x02\x03\x03\x03".to_vec();
             nib.resize(0x100, 0);
-            nib.extend(buf.iter().cycle().take(if buf.is_empty() { 0 } else { 0x4000 }));
+            nib.extend(
+                buf.iter()
+                    .cycle()
+                    .take(if buf.is_empty() { 0 } else { 0x4000 }),
+            );
             let _ = Disk::load(nib);
             let mut nbz = b"\x60MNIB-1541-RAW".to_vec();
             nbz.extend_from_slice(&buf);

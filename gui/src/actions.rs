@@ -631,6 +631,22 @@ impl App {
                     app.export_directory(kind, &path);
                 });
             }
+            Act::SaveSource(asm) => {
+                let name = self
+                    .pane
+                    .selected
+                    .and_then(|i| self.pane.nodes.get(i))
+                    .map_or_else(
+                        || "program".to_string(),
+                        |n| sanitize(&n.name.to_lowercase()),
+                    );
+                let dlg = rfd::FileDialog::new()
+                    .add_filter("assembler source", &["asm", "s"])
+                    .set_file_name(format!("{name}.asm"));
+                self.ask(Pick::Save, dlg, move |app, path| {
+                    app.save_source(&path, asm)
+                });
+            }
             Act::SaveScreenPetscii => {
                 let name = self
                     .pane
@@ -1482,6 +1498,38 @@ impl App {
         let bytes = dump.to_petscii(self.screen_lower);
         self.status = match std::fs::write(path, bytes) {
             Ok(()) => format!("Saved the screen as PETSCII to {}", path.display()),
+            Err(e) => format!("Couldn't save {}: {e}", path.display()),
+        };
+    }
+
+    /// DIS's Save as Source: the selected PRG as source for `asm` that builds
+    /// back to the same bytes.
+    pub(crate) fn save_source(&mut self, path: &Path, asm: sector64::asm::Assembler) {
+        let Some(node) = self.pane.selected.and_then(|i| self.pane.nodes.get(i)) else {
+            self.status = "Select a program to save it as source".into();
+            return;
+        };
+        let data = match &node.data {
+            Ok(d) => d,
+            Err(e) => {
+                self.status = format!("Couldn't read \"{}\": {e}", node.name);
+                return;
+            }
+        };
+        let src = match sector64::asm::source(data, &node.name, asm) {
+            Ok(s) => s,
+            Err(why) => {
+                self.status = format!("Can't save \"{}\" as source: {why}", node.name);
+                return;
+            }
+        };
+        self.status = match std::fs::write(path, src) {
+            Ok(()) => format!(
+                "Saved \"{}\" as {} source to {}",
+                node.name,
+                asm.name(),
+                path.display()
+            ),
             Err(e) => format!("Couldn't save {}: {e}", path.display()),
         };
     }
