@@ -56,6 +56,28 @@ cp disk.d64 disk.d81 disks/
 "$bin/s64pack" hello.t64 hello.prg
 "$bin/s64ls" hello.t64 >/dev/null 2>&1 || true
 
+echo "== Terminal: bash 3.2 and zsh, as README-MACOS.txt says"
+# As downloaded: every file marked, then cleared with the README's command.
+find "$pkg" -exec xattr -w com.apple.quarantine "0083;00000000;Safari;" {} \;
+xattr -dr com.apple.quarantine "$pkg"
+if xattr -lr "$pkg" | grep -q com.apple.quarantine; then
+    echo "error: the README's xattr command left the download mark" >&2
+    exit 1
+fi
+for sh in /bin/bash /bin/zsh; do
+    echo "-- $sh: $("$sh" -c 'echo ${BASH_VERSION:-$ZSH_VERSION}')"
+    # bin/ on the PATH, a pattern the shell expands, a pipe and a redirect.
+    "$sh" -c '
+        set -e
+        PATH="$1:$PATH"
+        s64ls disks/*.d64 | grep -q "HELLO"
+        test "$(s64ls -r disks | grep -c "==> ")" -eq 2
+        s64extract disk.d64 HELLO >from-shell.prg
+        cmp hello.prg from-shell.prg
+        s64val --help | head -n 1 >/dev/null
+    ' sh "$bin"
+done
+
 echo "== app"
 open "$app" --args "$work/disk.d64"
 sleep 15
