@@ -29,32 +29,19 @@ You need: nothing but Sector64 and a few disks of your own.
 - [ ] **22.** Read the first-run question and the Check for Updates window as
       a new user: is it clear what's sent, and why a copy can't update itself
       when it can't? (APP-26, #122, v1.0.21)
-- [ ] **23.** Turn on "Once a day" and start Sector64 on two days: it checks
-      on the second, and stays quiet when there's nothing new. (APP-26, #122,
-      v1.0.21)
 - [ ] **24.** Try the right-click menu on a few blocks, with Edit BAM on and
       off: it should be clear what each click will do. (DISK-14, #117,
       v1.0.20)
 - [ ] **25.** Try the keys as you'd expect a hex editor to work (typing hex
       and text, Tab, Insert, Delete, Backspace, PgUp/PgDn, Ctrl+Z inside the
       grid) and note anything that feels wrong. (EDIT-15, #116, v1.0.20)
-- [ ] **26.** Edit a large file (100 KB or more on a D81): scrolling and
-      typing should stay smooth. (EDIT-15, #116, v1.0.20)
 - [ ] **27.** Compare two versions of one of your programs (say a cracked and
       an original release) and click Bytes on a file that differs: the red
       bytes should be the ones that changed, and the view should be easy to
       read at your usual window size. (VIEW-13, #115, v1.0.20)
-- [ ] **28.** Try it on a large file (a D81 file of 100 KB or more) and check
-      the window stays responsive while scrolling. (VIEW-13, #115, v1.0.20)
 - [ ] **29.** Check the title line, Backspace and View > Up a Directory look
       and feel right, and that a long path fits in a narrow window. (FMT-21,
       #108, v1.0.20)
-- [ ] **30.** Look and feel: the window at a small and a large window size,
-      the verdict at the top, and Esc closing it. (DISK-10, #90, v1.0.18)
-- [ ] **31.** Click a thumbnail: the file is selected and shows full size in
-      the PIC preview, in dual-pane view too. (APP-21, #91, v1.0.18)
-- [ ] **32.** Resize the gallery window. Then add, delete or undo a file while
-      it's open: the thumbnails follow. (APP-21, #91, v1.0.18)
 
 ### At this PC: your desktop and shell
 
@@ -72,8 +59,6 @@ You need: Sector64 installed with `packaging/install.sh`.
       renders the pages; `s64write <Tab>`, `s64val --<Tab>` and a name
       with a space complete. Still to try: after install.sh, in your own
       bash.
-- [ ] **35.** zsh and fish, if you use them. Neither is installed here, so
-      their completions have never been run. (CLI-09, #92, #94, v1.0.18)
 - [ ] **36.** Drop a folder of your own files on the window (on X11), and try
       File > New > Disk from Folder…: the disk should list them in name order
       with sensible names and types, and load in VICE. (EDIT-20, #111,
@@ -91,9 +76,6 @@ can't have.
 - [ ] **38.** File > Export Directory ▸ Picture (PNG) on a few disks,
       including one with PETSCII directory art: it should look like the C64
       screen. (VIEW-17, #114, v1.0.20)
-- [ ] **39.** Open the PETSCII export (or `s64ls --petscii`) in a PETSCII
-      editor or viewer you use, and print it on a C64 (as a SEQ): it should
-      show the listing as LIST does. (VIEW-17, #114, v1.0.20)
 - [ ] **40.** Run Disk Health on protected G64s from your collection (ones
       known to use extra tracks, half tracks or duplicate sectors): the report
       should name them, and a clean G64 should have nothing extra. (DISK-12,
@@ -201,9 +183,6 @@ with CMD's ROM).
       disk, save, and read it on the real drive (or a CMD emulation): the
       subdirectory and everything in it should be there, and the drive's
       validate should change nothing. (FMT-22, #109, v1.0.20)
-- [ ] **60.** Convert a real CMD disk with subdirectories to a D81 and load a
-      program from it by its path name (`LOAD"TOOLS/EDIT",8`) on a C128 or in
-      VICE. (FMT-22, #109, v1.0.20)
 - [ ] **61.** Re-lay a well-used CMD disk image from your collection (with
       subdirectories if you have one), save it as a new file and use it on the
       real drive or in VICE: every program should load, subdirectories should
@@ -310,9 +289,6 @@ You need: a real one: Wine and CI do the rest.
 - [ ] **66.** Use the Windows zip on a real PC for a session: open, edit and
       save, drag and drop, Run in VICE, the Disk Health and Gallery windows.
       CI only builds it. (every Windows build)
-- [ ] **67.** On Windows, in `cmd.exe` (which doesn't expand `*`), run `s64ls
-      games\*.d64` and `s64conv -d out --to d81 games\*.d64`: each file should
-      be listed and converted. (CLI-11, #112, v1.0.20)
 - [ ] **68.** On a real Windows PC: run `register-file-types.cmd`, then
       double-click a `.d64`. "Open with" offers Sector64, and
       `unregister-file-types.cmd` undoes it. (Only tested under Wine.)
@@ -326,9 +302,6 @@ You need: a real one: Wine and CI do the rest.
       `.minisig` on another machine (or Windows/macOS with minisign installed)
       and check it as the README says: it should verify, with the comment
       naming that version and file. (APP-27, #121, v1.0.21)
-- [ ] **21.** On a computer without C64 Pro Mono (or the Windows zip on a
-      fresh machine), the window is in the C64 font, and File > Export
-      Directory > Picture (PNG) works. (APP-40, #140, v1.0.22)
 - [ ] **88.** F11 and Alt+Enter each fill the whole screen, taskbar included,
       and go back to the window's old size and place. Quit while full screen:
       the next start is in a window of the old size. Under Wine the window did
@@ -343,15 +316,94 @@ You need: a real one: CI only builds it and takes a screenshot.
       disk, extract, edit and save, Run in VICE, file dialogs, drag and drop.
       (APP-09)
 - [ ] **72.** The Intel build on a newer macOS than 14 (Sonoma). (APP-09)
+      CI starts the app, screenshots it and runs the tools on macOS 15
+      (Apple Silicon and Intel) and macOS 26 on every packaging change;
+      this is for a person using it there.
 - [ ] **73.** The same on a Mac, once with Sector64.app in its unpacked folder
       and once moved to Applications. macOS may ask again whether to open it.
       (APP-26, #122, v1.0.21)
-- [ ] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
-      (CLI-09, #92, #94, v1.0.18)
 
 Next free number: 91.
 
 ## Done
+
+### Automated 2026-12-20 (#173)
+
+These moved here when tests took them over. Writing them found three
+bugs, fixed in the same PR (APP-49 in `docs/FEATURES.md`).
+
+- [x] **21.** On a computer without C64 Pro Mono (or the Windows zip on a
+      fresh machine), the window is in the C64 font, and File > Export
+      Directory > Picture (PNG) works. (APP-40, #140, v1.0.22)
+      ✓ checked automatically 2026-12-20 (#173): a GUI test runs itself again
+      with an empty home folder and no fontconfig fonts
+      (`without_c64_pro_mono_the_built_in_font_is_used`); the built-in font
+      draws, and the directory picture is the one it draws.
+      `packaging/check-wine.sh` runs the same test in a fresh Wine prefix
+      (the Windows search).
+- [x] **23.** Turn on "Once a day" and start Sector64 on two days: it checks
+      on the second, and stays quiet when there's nothing new. (APP-26, #122,
+      v1.0.21)
+      ✓ checked automatically 2026-12-20 (#173):
+      `once_a_day_checks_on_the_next_day_and_is_quiet_with_nothing_new`
+      starts the app on two days against a fake server.
+- [x] **26.** Edit a large file (100 KB or more on a D81): scrolling and
+      typing should stay smooth. (EDIT-15, #116, v1.0.20)
+      ✓ checked automatically 2026-12-20 (#173):
+      `the_hex_editor_stays_quick_on_a_large_file`: a 100 KB file costs what
+      a 10 KB one does, typing included (0.3 ms a frame, optimised).
+- [x] **28.** Try it on a large file (a D81 file of 100 KB or more) and check
+      the window stays responsive while scrolling. (VIEW-13, #115, v1.0.20)
+      ✓ checked automatically 2026-12-20 (#173):
+      `compare_bytes_stays_quick_on_a_large_file`. It found the byte view
+      took 32 ms a frame on 100 KB (optimised); fixed, now 0.2 ms.
+- [x] **30.** Look and feel: the window at a small and a large window size,
+      the verdict at the top, and Esc closing it. (DISK-10, #90, v1.0.18)
+      ✓ checked automatically 2026-12-20 (#173):
+      `disk_health_fits_small_and_large_screens_with_the_verdict_first` (480
+      × 360 and 1600 × 1000); Esc in
+      `esc_closes_every_window_in_the_registrys_order`. It found the window
+      ran off a short screen; fixed.
+- [x] **31.** Click a thumbnail: the file is selected and shows full size in
+      the PIC preview, in dual-pane view too. (APP-21, #91, v1.0.18)
+      ✓ checked automatically 2026-12-20 (#173):
+      `clicking_a_thumbnail_selects_it_and_shows_it_in_the_preview` clicks
+      the thumbnail where it's drawn, from dual-pane view.
+- [x] **32.** Resize the gallery window. Then add, delete or undo a file while
+      it's open: the thumbnails follow. (APP-21, #91, v1.0.18)
+      ✓ checked automatically 2026-12-20 (#173):
+      `the_gallery_resizes_and_follows_the_listing` drags the window's
+      corner, then adds, deletes and undoes. It found the window couldn't be
+      made narrower (four thumbnails to a row whatever its width) and ran off
+      narrow screens; fixed.
+- [x] **35.** zsh and fish, if you use them. Neither is installed here, so
+      their completions have never been run. (CLI-09, #92, #94, v1.0.18)
+      ✓ checked automatically 2026-12-20 (#173): `zsh_completions_complete`
+      (zsh on a pseudo-terminal) and `fish_completions_complete`; both shells
+      are installed here now.
+- [x] **39.** Open the PETSCII export (or `s64ls --petscii`) in a PETSCII
+      editor or viewer you use, and print it on a C64 (as a SEQ): it should
+      show the listing as LIST does. (VIEW-17, #114, v1.0.20)
+      ✓ checked automatically 2026-12-20 (#173):
+      `tests/vice_dirlisting_seq.rs` prints the export from a SEQ file on a
+      C64 in VICE: the screen is LIST's, directory art included.
+- [x] **60.** Convert a real CMD disk with subdirectories to a D81 and load a
+      program from it by its path name (`LOAD"TOOLS/EDIT",8`) on a C128 or in
+      VICE. (FMT-22, #109, v1.0.20)
+      ✓ checked automatically 2026-12-20 (#173): `tests/vice_cmd_to_d81.rs`:
+      the 1581's own DOS in VICE loads `TOOLS/EDIT` from the converted D81,
+      byte for byte.
+- [x] **67.** On Windows, in `cmd.exe` (which doesn't expand `*`), run `s64ls
+      games\*.d64` and `s64conv -d out --to d81 games\*.d64`: each file should
+      be listed and converted. (CLI-11, #112, v1.0.20)
+      ✓ checked automatically 2026-12-20 (#173): `packaging/check-wine.sh`
+      runs both commands in Wine's `cmd.exe`, which leaves `*` alone as
+      Windows' does.
+- [x] **74.** macOS Terminal (bash 3.2 or zsh) with the Mac download's tools.
+      (CLI-09, #92, #94, v1.0.18)
+      ✓ checked automatically 2026-12-20 (#173): `packaging/check-macos.sh`
+      now runs the tools in `/bin/bash` (3.2) and `/bin/zsh` on every CI Mac,
+      after README-MACOS's `xattr` command.
 
 ### APP-34: the toolbar (#131, v1.0.22)
 

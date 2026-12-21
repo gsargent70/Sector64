@@ -731,3 +731,132 @@ try s64basic --di
         "s64basic|--di|--dialect=v2 --dialect=3.5 --dialect=4.0 --dialect=7.0 --dialect=simons"
     );
 }
+
+/// Whether `prog` runs here; the zsh and fish tests skip (not fail) without
+/// it.
+fn have(prog: &str) -> bool {
+    Command::new(prog).arg("--version").output().is_ok()
+}
+
+/// The words zsh's completion has to offer, in its words: `init` turns
+/// zsh's own completion on, and has every match printed instead of shown;
+/// `cap` types `words` and a Tab into an interactive zsh on a pseudo-
+/// terminal (zsh's `zpty`, as zsh's own tests do), then picks the matches
+/// out of what it prints.
+const ZSH_INIT: &str = r#"PROMPT=''
+autoload -U compinit; compinit -u -D
+_cap_words=()
+compadd() { local -a _tmp; builtin compadd -O _tmp "$@"; _cap_words+=($_tmp); builtin compadd "$@"; }
+_cap() { compstate[insert]=''; compstate[list]=''; local i; for i in $_cap_words; do print -rn -- "@@MATCH:$i"; done; print -r -- "@@DONE:"; }
+comppostfuncs=(_cap)
+bindkey '^I' complete-word
+"#;
+const ZSH_CAP: &str = r#"zmodload zsh/zpty
+zpty z zsh -f -i
+zpty -w z "fpath=($1 \$fpath); source $2"
+zpty -w -n z "$3"$'\t'
+local out chunk i
+for i in {1..200}; do
+  zpty -rt z chunk && out+=$chunk || sleep 0.05
+  [[ $out == *DONE:* ]] && break
+done
+zpty -d z
+local -a m
+m=(${(u)${(M)${(s:@@:)out}:#MATCH:*}#MATCH:})
+print -r -- "${(j: :)m}"
+"#;
+
+/// zsh loads each completion and it completes: options after a dash,
+/// subcommands first, a value list after `=`, and nothing offered for a
+/// number. Skipped when `zsh` isn't installed.
+#[test]
+fn zsh_completions_complete() {
+    if !have("zsh") {
+        eprintln!("skipped: zsh isn't installed");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("s64-zsh-{}", std::process::id()));
+    let fns = dir.join("functions");
+    std::fs::create_dir_all(&fns).unwrap();
+    let (secs, _) = sections(&read_cli_md());
+    for s in &secs {
+        std::fs::write(fns.join(format!("_{}", s.tool)), zsh_completion(s)).unwrap();
+    }
+    std::fs::write(dir.join("init.zsh"), ZSH_INIT).unwrap();
+    std::fs::write(dir.join("cap.zsh"), ZSH_CAP).unwrap();
+    let complete = |words: &str| {
+        let o = Command::new("zsh")
+            .arg("-f")
+            .arg(dir.join("cap.zsh"))
+            .arg(&fns)
+            .arg(dir.join("init.zsh"))
+            .arg(words)
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).trim().to_string()
+    };
+    let cases = [
+        ("s64ls --j", "--json"),
+        ("s64write d", "delete deleted"),
+        ("s64basic --dialect=", "v2 3.5 4.0 7.0 simons"),
+        ("s64extract --asm=", "64tass acme"),
+        ("s64find --max ", ""),
+    ];
+    let mut got = Vec::new();
+    for (words, want) in cases {
+        got.push((words, complete(words), want));
+    }
+    let first = complete("s64write ");
+    let _ = std::fs::remove_dir_all(&dir);
+    for (words, out, want) in got {
+        assert_eq!(out, want, "zsh completing {words:?}");
+    }
+    assert!(first.starts_with("format add delete"), "{first}");
+}
+
+/// fish loads each completion and it completes, as for zsh. Skipped when
+/// `fish` isn't installed.
+#[test]
+fn fish_completions_complete() {
+    if !have("fish") {
+        eprintln!("skipped: fish isn't installed");
+        return;
+    }
+    let (secs, _) = sections(&read_cli_md());
+    let mut script = String::new();
+    for s in &secs {
+        script.push_str(&fish_completion(s));
+    }
+    for words in [
+        "s64ls --j",
+        "s64write d",
+        "s64basic --dialect=",
+        "s64extract --asm=",
+        "s64write ",
+    ] {
+        script.push_str(&format!(
+            "echo (complete -C '{words}' | string split -f1 \\t | string join ' ')\n"
+        ));
+    }
+    let o = Command::new("fish")
+        .args(["--no-config", "-c", &script])
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success() && err.is_empty(), "{err}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines[0], "--json");
+    assert_eq!(lines[1], "delete deleted");
+    assert_eq!(
+        lines[2],
+        "--dialect=3.5 --dialect=4.0 --dialect=7.0 --dialect=simons --dialect=v2"
+    );
+    assert_eq!(lines[3], "--asm=64tass --asm=acme");
+    assert!(
+        lines[4].contains("format") && lines[4].contains("undelete"),
+        "{}",
+        lines[4]
+    );
+}

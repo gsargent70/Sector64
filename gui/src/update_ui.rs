@@ -68,10 +68,28 @@ impl App {
     /// up after an earlier update, and start an automatic check if one is
     /// due. `storage` is `None` in tests, which never check.
     pub(crate) fn init_updates(&mut self, storage: Option<&dyn eframe::Storage>) {
+        self.init_updates_at(
+            storage,
+            update::now_secs(),
+            update::github_url(),
+            update::itch_url(),
+        );
+    }
+
+    /// [`App::init_updates`] as if started at `now` (seconds since 1970),
+    /// asking `github_url` and `itch_url`: tests start it on other days,
+    /// against a server of their own.
+    pub(crate) fn init_updates_at(
+        &mut self,
+        storage: Option<&dyn eframe::Storage>,
+        now: u64,
+        github_url: String,
+        itch_url: String,
+    ) {
         let u = &mut self.updates;
         u.key = update::PUBLIC_KEY.to_string();
-        u.github_url = update::github_url();
-        u.itch_url = update::itch_url();
+        u.github_url = github_url;
+        u.itch_url = itch_url;
         let Some(s) = storage else { return };
         u.cadence = eframe::get_value::<u8>(s, "update_cadence")
             .map(Cadence::from_code)
@@ -90,7 +108,7 @@ impl App {
             update::clean_up(root);
         }
         u.kind = Some(kind);
-        if u.cadence.due(u.last_check, update::now_secs()) {
+        if u.cadence.due(u.last_check, now) {
             self.start_update_check(true);
         }
     }

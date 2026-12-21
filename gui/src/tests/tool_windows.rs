@@ -836,7 +836,11 @@ fn export_copies_a_folder_for_a_device() {
         frames(&mut app, &ctx);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    assert!(app.status.starts_with("Export failed: there's no folder"), "{}", app.status);
+    assert!(
+        app.status.starts_with("Export failed: there's no folder"),
+        "{}",
+        app.status
+    );
 }
 
 /// The second program runs in the VICE the first one opened, and nobody
@@ -1067,7 +1071,10 @@ fn answers_belong_to_the_vice_that_was_asked() {
         })
     };
     let run = |line| ViceRun {
-        child: std::process::Command::new("sleep").arg("30").spawn().unwrap(),
+        child: std::process::Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .unwrap(),
         exe: exe.clone(),
         dirs: vec![],
         line: Some(line),
@@ -1101,4 +1108,232 @@ fn answers_belong_to_the_vice_that_was_asked() {
         r.child.wait().unwrap();
         r.dirs.clear();
     }
+}
+
+/// Hand test 30: on a small screen and a large one, the Disk Health
+/// window fits on the screen, the verdict is the first thing in it, and
+/// Close can be reached; Esc closes it (`esc_closes_every_window_…`).
+#[test]
+fn disk_health_fits_small_and_large_screens_with_the_verdict_first() {
+    // A D64 with read errors in its error table, for a long report.
+    let mut d = Disk::format("ERRORS", "ER");
+    d.write_file("GAME", FileType::Prg, &[7; 20000]).unwrap();
+    let mut bytes = d.as_bytes().to_vec();
+    let mut errors = vec![1u8; 683];
+    for (i, e) in errors.iter_mut().enumerate().skip(30).step_by(17) {
+        *e = [20, 21, 22, 23, 27][i % 5];
+    }
+    bytes.extend(errors);
+    for size in [egui::vec2(480.0, 360.0), egui::vec2(1600.0, 1000.0)] {
+        let mut app = App {
+            pane: Pane {
+                disk: Some(EditDisk {
+                    disk: Disk::load(bytes.clone()).unwrap(),
+                    path: None,
+                    dirty: false,
+                }),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        app.pane.refresh();
+        app.apply(Act::Health);
+        let report = app.health.as_ref().unwrap();
+        assert!(
+            !report.protection.is_empty(),
+            "the report has a verdict to give"
+        );
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let mut out = None;
+        for _ in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            out = Some(ctx.run(input, |ctx| app.frame_ui(ctx)));
+        }
+        let window = ctx
+            .memory(|m| m.area_rect(egui::Id::new("DISK HEALTH")))
+            .expect("the Disk Health window");
+        assert!(screen.contains_rect(window), "{window:?} on {size:?}");
+        let texts: Vec<(String, egui::Rect)> = drawn_texts(&out.unwrap())
+            .into_iter()
+            .filter(|(_, r)| window.contains_rect(*r))
+            .collect();
+        let title = texts.iter().find(|(t, _)| t == "DISK HEALTH").unwrap().1;
+        let first = texts
+            .iter()
+            .filter(|(_, r)| r.min.y > title.max.y)
+            .min_by(|a, b| a.1.min.y.total_cmp(&b.1.min.y))
+            .unwrap();
+        assert_eq!(first.0, "SIGNS OF COPY PROTECTION", "on {size:?}");
+        let close = texts.iter().find(|(t, _)| t == "Close");
+        assert!(close.is_some(), "Close is on screen at {size:?}");
+    }
+}
+
+/// A 1280 × 800 frame of the whole window with `events`.
+fn big_frame(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) -> egui::FullOutput {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1280.0, 800.0),
+        )),
+        events,
+        ..Default::default()
+    };
+    ctx.run(input, |ctx| app.frame_ui(ctx))
+}
+
+/// The quickest of ten frames, after three to settle: what a frame costs
+/// when nothing else gets in the way.
+fn fastest_frame(ctx: &egui::Context, app: &mut App) -> std::time::Duration {
+    for _ in 0..3 {
+        big_frame(ctx, app, vec![]);
+    }
+    (0..10)
+        .map(|_| {
+            let t = std::time::Instant::now();
+            big_frame(ctx, app, vec![]);
+            t.elapsed()
+        })
+        .min()
+        .unwrap()
+}
+
+/// `size` bytes, and the same with every byte changed.
+fn two_versions(size: usize) -> (Vec<u8>, Vec<u8>) {
+    let a: Vec<u8> = (0..size).map(|i| (i * 7 % 251) as u8).collect();
+    let b = a.iter().map(|x| x ^ 0x55).collect();
+    (a, b)
+}
+
+/// Compare's byte view of two versions of a `size`-byte file.
+fn comparing(size: usize) -> (App, egui::Context) {
+    let (a, b) = two_versions(size);
+    let mut app = app_with_disk();
+    app.dual = true;
+    app.add("BIG".into(), &a);
+    app.apply(Act::FocusOther);
+    app.apply(Act::Create);
+    app.add("BIG".into(), &b);
+    app.windows.set(Win::Compare, true);
+    app.compare_bytes = Some((0, 0));
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    (app, ctx)
+}
+
+/// Hand test 28: a 100 KB file in Compare's byte view draws as much as a
+/// 10 KB one (only the rows in sight; it used to lay out 4096 rows and
+/// compare the files again on every frame, 32 ms a frame optimised), a
+/// frame costs about the same, and scrolling reaches the last row.
+#[test]
+fn compare_bytes_stays_quick_on_a_large_file() {
+    let rows_drawn = |out: &egui::FullOutput| {
+        drawn_texts(out)
+            .into_iter()
+            .filter(|(t, _)| t.contains(" | "))
+            .count()
+    };
+    let (mut small, ctx_s) = comparing(10_000);
+    let (mut large, ctx_l) = comparing(100_000);
+    let quick = fastest_frame(&ctx_s, &mut small);
+    let slow = fastest_frame(&ctx_l, &mut large);
+    let (n_small, n_large) = (
+        rows_drawn(&big_frame(&ctx_s, &mut small, vec![])),
+        rows_drawn(&big_frame(&ctx_l, &mut large, vec![])),
+    );
+    assert!(n_small > 5 && n_small < 100, "{n_small} rows drawn");
+    assert_eq!(n_large, n_small, "the same rows in sight");
+    assert!(
+        slow < quick * 3 + std::time::Duration::from_millis(2),
+        "a frame takes {slow:?} for 100 KB, {quick:?} for 10 KB"
+    );
+
+    // Scroll to the end: the last row shown, then the line saying more.
+    let out = big_frame(&ctx_l, &mut large, vec![]);
+    let at = drawn_texts(&out)
+        .into_iter()
+        .find(|(t, _)| t.starts_with("000000"))
+        .expect("the first row")
+        .1
+        .center();
+    for _ in 0..40 {
+        big_frame(
+            &ctx_l,
+            &mut large,
+            vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Page,
+                    delta: egui::vec2(0.0, -50.0),
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        );
+    }
+    let texts: Vec<String> = drawn_texts(&big_frame(&ctx_l, &mut large, vec![]))
+        .into_iter()
+        .map(|t| t.0)
+        .collect();
+    // 100,000 bytes are 6250 rows, all differing; 4096 are shown.
+    assert!(texts.iter().any(|t| t.starts_with("00FFF0")), "{texts:?}");
+    assert!(
+        texts.iter().any(|t| t == "… and 2154 more rows"),
+        "{texts:?}"
+    );
+}
+
+/// Hand test 26: the hex editor on a 100 KB file draws as much as on a
+/// 10 KB one, and a frame costs about the same, while typing too.
+#[test]
+fn the_hex_editor_stays_quick_on_a_large_file() {
+    let editing = |size: usize| {
+        let mut app = app_with_disk();
+        app.add("BIG".into(), &two_versions(size).0);
+        app.apply(Act::Select(0));
+        app.apply(Act::HexEdit);
+        let ctx = egui::Context::default();
+        load_c64_font(&ctx);
+        apply_c64_theme(&ctx);
+        (app, ctx)
+    };
+    let (mut small, ctx_s) = editing(10_000);
+    let (mut large, ctx_l) = editing(100_000);
+    let texts = |ctx, app: &mut App| drawn_texts(&big_frame(ctx, app, vec![])).len();
+    assert_eq!(texts(&ctx_l, &mut large), texts(&ctx_s, &mut small));
+    let quick = fastest_frame(&ctx_s, &mut small);
+    let slow = fastest_frame(&ctx_l, &mut large);
+    assert!(
+        slow < quick * 3 + std::time::Duration::from_millis(2),
+        "a frame takes {slow:?} for 100 KB, {quick:?} for 10 KB"
+    );
+    // Typing half-way through: each digit and its frame.
+    let typing = |ctx: &egui::Context, app: &mut App| {
+        let len = app.hex.as_ref().unwrap().buf.len();
+        app.hex.as_mut().unwrap().place(len / 2);
+        (0..20)
+            .map(|i| {
+                let t = std::time::Instant::now();
+                app.hex.as_mut().unwrap().type_digit(i % 16);
+                big_frame(ctx, app, vec![]);
+                t.elapsed()
+            })
+            .min()
+            .unwrap()
+    };
+    let quick = typing(&ctx_s, &mut small);
+    let slow = typing(&ctx_l, &mut large);
+    assert!(
+        slow < quick * 3 + std::time::Duration::from_millis(2),
+        "a typed digit takes {slow:?} for 100 KB, {quick:?} for 10 KB"
+    );
+    let h = large.hex.as_ref().unwrap();
+    assert!(
+        h.modified() && h.buf.len() == 100_000,
+        "typed over, not inserted"
+    );
 }

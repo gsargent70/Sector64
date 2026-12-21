@@ -228,3 +228,66 @@ fn the_update_question_waits_while_a_file_is_open() {
     let mut app = App::new(&[], Some(&store));
     assert!(shown(&mut app), "asked on the start screen");
 }
+
+/// Hand test 23: with "Once a day" on, the first start of a day checks
+/// and stays quiet when there's nothing new, a second start that day
+/// doesn't check, and the next day's start checks again and shows the
+/// window for a new version.
+#[test]
+fn once_a_day_checks_on_the_next_day_and_is_quiet_with_nothing_new() {
+    use std::collections::HashMap;
+    use update::tests::*;
+    let answer = |tag: &str| {
+        let json = github_json("http://127.0.0.1:9", tag, &[]);
+        serve(HashMap::from([(
+            "/latest".to_string(),
+            (200, json.into_bytes(), None),
+        )]))
+    };
+    let same = answer(&format!("v{}", update::VERSION));
+    let newer = answer("v99.0.0");
+    let mut store = MemStorage::default();
+    eframe::set_value(&mut store, "update_asked", &true);
+    eframe::set_value(&mut store, "update_cadence", &update::Cadence::Daily.code());
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let start = |store: &MemStorage, now: u64, server: &str| {
+        let mut app = App::new(&[], None);
+        app.init_updates_at(
+            Some(store),
+            now,
+            format!("{server}/latest"),
+            format!("{server}/itch"),
+        );
+        app
+    };
+    let day = 86_400;
+    let now = update::now_secs();
+
+    // The first start: it checks, finds this version, and says nothing.
+    let mut app = start(&store, now, &same);
+    assert!(app.updates.busy(), "the first start checks");
+    let texts = settle_updates(&ctx, &mut app);
+    assert!(
+        !app.updates.show && app.updates.found.is_none(),
+        "{texts:?}"
+    );
+    assert!(!texts.iter().any(|t| t.contains("CHECK FOR UPDATES")));
+    assert!(app.updates.last_check >= now, "the check is remembered");
+    eframe::App::save(&mut app, &mut store);
+
+    // Later the same day: no check.
+    let app = start(&store, now + 3 * 3600, &newer);
+    assert!(!app.updates.busy(), "no second check the same day");
+
+    // The next day: it checks, and the new version opens the window.
+    let mut app = start(&store, now + day + 60, &newer);
+    assert!(app.updates.busy(), "the next day checks");
+    let texts = settle_updates(&ctx, &mut app);
+    assert!(app.updates.show, "the window opens by itself");
+    assert!(
+        texts.iter().any(|t| t == "Sector64 99.0.0 is out."),
+        "{texts:?}"
+    );
+}

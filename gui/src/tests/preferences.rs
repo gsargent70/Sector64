@@ -380,3 +380,68 @@ fn animations_do_not_draw_flat_out() {
     }
     assert!(start.elapsed() >= FramePacer::MIN_FRAME * 12);
 }
+
+/// Hand test 21: on a computer without C64 Pro Mono the window draws in
+/// the built-in C64 font, and Export Directory ▸ Picture (PNG) works. The
+/// test runs itself again in a child process that can't find the font:
+/// its home folder is empty and fontconfig has no font folders.
+#[test]
+fn without_c64_pro_mono_the_built_in_font_is_used() {
+    const CHILD: &str = "S64_NO_FONT_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        assert!(find_c64_font().is_none(), "C64 Pro Mono was found");
+        let ctx = egui::Context::default();
+        apply_c64_theme(&ctx);
+        let mut app = app_with_disk();
+        app.add("HELLO".into(), b"\x01\x08hi");
+        frames(&mut app, &ctx);
+        assert!(app.font_builtin, "the built-in font stands in");
+        assert_eq!(&*c64_font_bytes(app.font_builtin), BUILTIN_FONT);
+        // The C64 font's PETSCII characters are there to draw.
+        let font = egui::FontId::monospace(16.0);
+        assert!(ctx.fonts(|f| f.has_glyph(&font, petscii_glyph(0x41).unwrap())));
+        assert!(ctx.fonts(|f| f.has_glyph(&font, petscii_glyph(0xA6).unwrap())));
+        // The picture is the one the built-in font draws.
+        let dir = crate::test_temp::dir("s64-nofont");
+        std::fs::create_dir_all(&dir).unwrap();
+        app.export_directory(DirExport::Png, &dir.join("found.png"));
+        app.builtin_font = true;
+        frames(&mut app, &ctx);
+        app.export_directory(DirExport::Png, &dir.join("chosen.png"));
+        let found = std::fs::read(dir.join("found.png")).unwrap();
+        assert!(found.starts_with(b"\x89PNG"), "{}", app.status);
+        assert_eq!(found, std::fs::read(dir.join("chosen.png")).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    }
+    let home = crate::test_temp::dir("s64-nofont-home");
+    std::fs::create_dir_all(&home).unwrap();
+    let conf = home.join("fonts.conf");
+    std::fs::write(
+        &conf,
+        "<?xml version=\"1.0\"?>\n<fontconfig></fontconfig>\n",
+    )
+    .unwrap();
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "tests::preferences::without_c64_pro_mono_the_built_in_font_is_used",
+            "--test-threads=1",
+            "--nocapture",
+        ])
+        .env(CHILD, "1")
+        .env("HOME", &home)
+        .env("XDG_DATA_HOME", home.join("share"))
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .env("XDG_CACHE_HOME", home.join("cache"))
+        .env("FONTCONFIG_FILE", &conf)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && text.contains("1 passed"),
+        "{text}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&home);
+}
