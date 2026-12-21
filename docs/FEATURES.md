@@ -29,7 +29,7 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
-| VIEW-19 | Packed FLI Graph and Hires Manager pictures, and more paint programs (Vidcom 64, Blazing Paddles, Saracen Paint, Hi-Eddi, Image System, Artist 64, Interpaint) | follow-up to VIEW-15; the two packers work backwards and their published description is marked as unsure, so real files are needed to check against; the rest are plain layouts |
+| VIEW-19 | Packed FLI Graph and Hires Manager pictures, and more paint programs (Vidcom 64, Blazing Paddles, Saracen Paint, Hi-Eddi, Image System, Artist 64, Interpaint) | follow-up to VIEW-15; the two packers work backwards and their published description is marked as unsure, so real files are needed to check against; the rest are plain layouts, planned for set G |
 
 ---
 
@@ -67,7 +67,7 @@ ends).
 | FMT-25 | More CMD images: D1M and D4M, and DHD hard-drive images with several partitions | M | Idea | follow-up to FMT-03 |
 | FMT-26 | 40- and 42-track D64s as SpeedDOS and Dolphin DOS keep them: their BAM layouts, format, write | S | Done v1.0.22 | started 2026-12-08: new 40-track disks in SpeedDOS ($C0), DolphinDOS ($AC) or stock layout (`Disk::format_40`, `s64write format … speeddos/dolphindos/d64-40`, New Disk's D64/40); files run onto 36-40 under SpeedDOS/DolphinDOS; 42-track D64s (205,312/206,114 bytes) open, and 41-42 are never written (no DOS's BAM has them); `c1541` reads back files written across 36-40 (it knows neither extended BAM, so the layouts come from the published format); a disk with 36-40 all full can't show its DOS and opens as stock |
 | FMT-27 | Write a TAP from PRGs in the KERNAL's tape format (for TAPuino and real datasettes) | M | Done (unreleased, #162) | the reverse of FMT-15: `src/tapwrite.rs`, File > Convert To > TAP and `s64conv` (a `.prg` as input too); programs only, the rest listed with why; `tests/vice_tap.rs` loads them from tape on a C64 in VICE and compares memory |
-| FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Idea | FMT-15 reports turbo parts but can't read them |
+| FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Planned | set H; FMT-15 reports turbo parts but can't read them |
 | FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M | Done (unreleased, #163) | File > Make Cartridge… on the selected program, `s64conv [--program NAME] [--start ADDRESS] … out.crt`; `src/cartridge.rs`: BASIC runs from 8K only (16K covers BASIC's ROM), machine code or a `SYS` line up to 16K; `tests/vice_cartridge.rs` starts them on a C64 in VICE and reads them with `cartconv` |
 | FMT-30 | Make an EasyFlash cartridge: many PRGs (picked, or all of a disk's programs) into one EasyFlash CRT (up to 1 MB) with a start menu that lists them and runs the one picked | M | Idea | set E; the user's idea, 2026-12-08; FMT-29's big brother: needs our own clean-room menu and a small file system in the flash banks (no EasyFlash or EasyProg code); the CRT reader already knows the EasyFlash type (32); check with `cartconv` and by running it in `x64sc` (`-cartcrt`) |
 
@@ -84,7 +84,7 @@ Seeing inside files without extracting them.
 | VIEW-05 | GFX: sprites and characters, hires or multicolour | M | Done v1.0.7 | |
 | VIEW-06 | DIS: 6502 disassembly, starting at the SYS target | M | Done v1.0.8 | all 256 opcodes checked against VICE |
 | VIEW-07 | PIC: Koala, Art Studio, Advanced Art Studio, Doodle! | M | Done v1.0.8 | pixel-checked against VICE |
-| VIEW-08 | geoPaint pictures in PIC | L | Planned | needs a GEOS geoPaint decoder first |
+| VIEW-08 | geoPaint pictures in PIC | L | Planned | set G; needs a GEOS geoPaint decoder first |
 | VIEW-09 | SID music info: title, author, release, load/init/play addresses, songs | S | Done v1.0.14 | core `sector64::sid` (PSID/RSID v1-4, from the published format); GUI SID preview mode; DIS starts at a SID's init; a `.sid` opens as a one-tune listing (so s64find/s64cmp/s64conv read it too) |
 | VIEW-10 | Search by name across a listing, or inside files for text or hex bytes | M | Done v1.0.12 | core `sector64::search`; GUI Find window (Ctrl+F) shows matches in the hex preview or the Sector Editor |
 | VIEW-11 | Play a SID tune: Run in VICE (Ctrl+R) starts a selected SID tune in VICE's `vsid` player | S | Done v1.0.14 | a .sid, or a PSID/RSID on a disk or in an archive; the parser is now checked against vsid (tests/vsid_sid.rs) |
@@ -122,7 +122,7 @@ Changing disks and building archives.
 | EDIT-15 | Hex editor for a whole file, with undo (the sector editor works one block at a time) | M | Done v1.0.20 | Tools > Hex Editor (Ctrl+H); `Disk::rewrite_entry` |
 | EDIT-18 | Write new files with the drive's own interleave (10 on a 1541, as CBM DOS lays them out), not one block after another | S | Done v1.0.19 | core `src/alloc.rs`: first block on the track nearest the directory, then the drive's interleave (10 on a 1541, 6 on a 1571 and 8050, 5 on an 8250, 1 on a 1581 and CMD native), directory blocks 3 apart; every writer uses it (new files, copies, REL, GEOS); `tests/c1541_alloc.rs` writes and scratches the same files as `c1541` on every disk kind and gets the same image byte for byte; also: new D81s get the 1581's I/O byte `$C0` in their BAM blocks, as `c1541` writes it; CMD native corrected in DISK-13 (#110): from track 1 sector 64, block after block |
 | EDIT-20 | Make a disk from a folder: drop a folder in the GUI, or `s64write build` from a manifest (names, types, order, separators) for build pipelines | S | Done v1.0.20 | core `src/build.rs`: `host_file` (Add Files' typing by name, moved from the GUI), `parse_manifest` (`disk`, `file PATH [as NAME] [type] [locked]`, `separator`, `menu`; errors name the line), `folder_manifest`, `build` (all or nothing); `s64write build <image> <folder\|manifest> [--force]`; GUI File > New > Disk from Folder…, a dropped folder makes a D64 (D81 when it doesn't fit) or adds to the open disk; `tests/s64write_build.rs`: `c1541` lists and reads the built disks and its validate changes nothing |
-| EDIT-21 | Unpack crunched programs: run the decruncher in a built-in 6502 emulator until it jumps to the program, and save the unpacked PRG | L | Idea | clean room, no packer code; checked against VICE memory dumps |
+| EDIT-21 | Unpack crunched programs: run the decruncher in a built-in 6502 emulator until it jumps to the program, and save the unpacked PRG | L | Planned | set F; clean room, no packer code; checked against VICE memory dumps |
 
 ## 4. Disk tools (DISK)
 
@@ -175,7 +175,7 @@ Checking and inspecting a disk's structure.
 | CLI-08 | `s64ls` lists archives and ZIP files too, not just disks | S | Done v1.0.16 | size, name, type, packed size and method, or why a file can't be read; `--json` for archives too; the shared loader now carries the archive's kind |
 | CLI-05 | Repair from the command line (`s64val --repair`) | S | Done v1.0.17 | safe fixes by default, `--all` for those that can lose data, `--dry-run`, `-o`, `--json`; repeats until nothing more applies; a G64 needs `-o`; c1541 -validate changes nothing on the result |
 | CLI-09 | Shell completions and man pages for the CLI tools | S | Done v1.0.18 | made from CLI.md by `tests/cli_docs.rs` into `packaging/man` and `packaging/completions/{bash,zsh,fish}` (a golden test; `SECTOR64_BLESS=1` remakes them); every tool takes `-h`/`--help` and `-V`/`--version`; `install.sh` and the Linux tarball install them; checked with `groff -ww` and by completing in `bash` |
-| CLI-10 | `s64sh`: an interactive shell and script runner with c1541-style commands and history | M | Idea | |
+| CLI-10 | `s64sh`: an interactive shell and script runner with c1541-style commands and history | M | Planned | set I |
 | CLI-11 | Batch over many files: the tools take folders and globs, `-r`, and `-d OUTDIR` | S | Done v1.0.20 | `common::expand_inputs`: a folder stands for the disk images and archives in it, in name order (`-r` into its folders; dot-names left out), and a `*`/`?` pattern a Windows shell leaves alone is matched; `s64ls`, `s64val` (every mode; `-o` with one image only) and `s64find` take many, each after a `==> path <==` line, or with `--json` one array with each report's `path`, exiting with the worst status; `s64conv -d OUTDIR --to FMT` converts many (no overwriting without `--force`, nor one input over another's output); `s64extract -d OUTDIR` writes every file of each input to `OUTDIR/<input>/`, named as the window's Extract names them (`listing::host_name`, moved from the GUI) |
 | CLI-12 | Publish the core crate on crates.io, with docs.rs pages and examples | S | Idea | the core is already dependency-free |
 | CLI-13 | Bug: `s64val` on a folder took the archives in it too, each failing with "unknown D64 image size", so a collection with any archive always failed. A folder now stands for its disk images only (the user's choice, 2026-12-08); an archive named on its own says it's an archive, not a disk | S | Done v1.0.22 | found running `s64val -r` over the samples |
@@ -206,7 +206,7 @@ Checking and inspecting a disk's structure.
 | APP-11 | Sign and notarize the Mac app | S | Idea | once enrolled; needs an Apple Developer account ($99/yr) |
 | APP-12 | Test the Mac GUI by remote control in CI (or a Mac over SSH): file dialogs, drag-and-drop, shortcuts, Run in VICE | M | Idea | less urgent now v1.0.11 was tried by hand; follow-up to APP-09; needs the runners to allow scripted clicks and keys, not tried yet |
 | APP-22 | Settings: text size and UI scale, colour themes (C64 blue, light, high contrast), remembered pane layout | M | Idea | |
-| APP-23 | A browser (WASM) build, so people can try Sector64 on its itch page | M | Idea | egui runs in the browser; files through upload and download |
+| APP-23 | A browser (WASM) build, so people can try Sector64 on its itch page | M | Planned | set J; egui runs in the browser; files through upload and download |
 | APP-24 | Flatpak and AppImage packages, and an AUR package once the account exists | M | Idea | |
 | APP-25 | Tabs: several disks open in each pane | S | Idea | |
 | APP-26 | Update checker: look for a new version on GitHub or itch.io on a schedule the user sets (off, at start, daily, weekly, monthly), show what's new, and download and install it with one button | M | Done v1.0.21 | Help > Check for Updates… (cadence Never / each start / daily / weekly / monthly, Check Now, notes, Skip This Version); asked once on the first run (Check weekly / Don't check), off until then; GitHub `releases/latest`, or itch's `wharf/latest` for an itch app install (then: update in the itch app); Download and Install only for a release package unpacked into a writable folder (detected from the program's place: tarball `bin/` + INSTALL.txt, Windows README-WINDOWS.txt, Mac app in its package or alone), else Open Download Page with the reason; the package's own `.minisig` must check against the built-in key with the comment `sector64 <tag> <file>` (APP-27); unpacked with the core's inflate/ZIP reader (paths checked, no links); installed by staging beside the copy, swapping file by file and putting everything back on any failure; Restart Now goes through the unsaved-changes check and starts the new copy on exit; `gui/src/update.rs`, `update_ui.rs`; ureq (rustls) + serde_json + minisign-verify in the GUI crate only; tests: a fake HTTP server (404, cut short, forged signature, unsigned, nobody answering), whole-window clicks through check → install → Restart Now, GNU tar and Python zipfile as independent package writers, planted bugs caught; tried live on the Linux build against a local fake release: found at start-up, installed, restarted into the new files |
@@ -235,13 +235,13 @@ Checking and inspecting a disk's structure.
 
 ---
 
-## Feature sets: the next five releases (a design choice; the user decides)
+## Feature sets: the next releases (a design choice; the user decides)
 
 Written 2026-12-08, after v1.0.22 was finished (cut Fri 2026-12-11). One set
 a release, one release every Friday. Call a set by its letter ("start set
 A"); each feature in it is its own PR, stacked, merged together. A set that
 runs late ships on the following Friday with whatever is merged, and the
-rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08). Set C was merged early (2026-12-20) to ship with set B in v1.0.24, so the later sets moved up a week.
+rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08). Set C was merged early (2026-12-20) to ship with set B in v1.0.24, so the later sets moved up a week. Sets F to K were added 2026-12-20 (the user's choice): every open feature that isn't waiting on hardware, an account or winit has a release.
 
 | Set | Release | Theme | Features |
 |---|---|---|---|
@@ -250,6 +250,12 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | C | v1.0.24 (Dec 25, with set B) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
 | D | v1.0.25 (Jan 1) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
 | E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
+| F | v1.0.27 (Jan 15) | Unpacking | EDIT-21 |
+| G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts) |
+| H | v1.0.29 (Jan 29) | Turbo tapes | FMT-28 |
+| I | v1.0.30 (Feb 5) | The shell, and the ROM hand checks | CLI-10, automating hand checks 18, 19, 57–59, 61, 62, 64, 65 |
+| J | v1.0.31 (Feb 12) | Try it in a browser | APP-23 |
+| K | v1.0.32 (Feb 19) | Open: new ideas, or whatever has been unblocked by then | — |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
   while the hardware is on the desk.
@@ -301,17 +307,46 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - FMT-30: an EasyFlash cartridge holding many PRGs, with a start
     menu (follows FMT-29 in set B).
 
-**After these** (larger, or waiting on something):
-- Larger features, a set of their own:
-  - VIEW-08: geoPaint pictures.
-  - EDIT-21: unpack crunched programs in a 6502 emulator.
-  - FMT-28: turbo tape loaders.
-  - CLI-10: the `s64sh` shell.
-  - APP-23: a browser build for the itch page.
-- Waiting on hardware or accounts:
-  - TOOL-07: needs an IEEE-488 drive.
-  - APP-11: needs an Apple Developer account.
-- Waiting on winit or Mac access: TOOL-02, APP-10 and APP-12.
+- **Set F: Unpacking.**
+  - EDIT-21: unpack crunched programs by running the decruncher in a
+    built-in 6502 emulator, checked against VICE memory dumps. Test files
+    are made with exomizer, which is installed.
+- **Set G: GEOS and more pictures.**
+  - VIEW-08: geoPaint pictures in PIC.
+  - VIEW-19: the plain layouts only (Vidcom 64, Blazing Paddles, Saracen
+    Paint, Hi-Eddi and the others). Packed FLI Graph and Hires Manager
+    wait for real files.
+  - Needs the user's GEOS boot disk, which also lets hand checks 52–55
+    be automated.
+- **Set H: Turbo tapes.**
+  - FMT-28: Turbo Tape 64, Novaload and the other common loaders, so FMT-15
+    can read the turbo parts it now only reports. Needs real turbo tape
+    files to test against (downloading them needs the user's OK).
+- **Set I: The shell, and the ROM hand checks.**
+  - CLI-10: `s64sh`, an interactive shell and script runner with
+    c1541-style commands and history.
+  - Automate the hand checks that need ROMs: CMD (57–59, 61, 62),
+    SpeedDOS or DolphinDOS (18, 19), JiffyDOS or Action Replay (64, 65).
+    Needs those ROM files from the user.
+- **Set J: Try it in a browser.**
+  - APP-23: a browser (WASM) build for the itch page, with files through
+    upload and download.
+- **Set K: open.** Nothing unblocked is left after set J. Fill it with new
+  ideas from the inbox, or with any of the waiting items below that has
+  been unblocked.
+
+Things that need the user in sets D and E: TOOL-04 is tested on the
+user's C64 Ultimate (ask first); CLI-12 is published to crates.io by the
+user's own login; APP-24's AUR part waits for the AUR account.
+
+**Not in a set** (waiting on something outside the code):
+- TOOL-07: needs an IEEE-488 drive.
+- APP-11: needs an Apple Developer account.
+- VIEW-19's two packed formats: need real files, since their published
+  description is marked as unsure.
+- TOOL-02 and APP-10: wait on winit (dragging out; Finder's Apple events).
+- APP-12: needs the Mac runners to allow scripted clicks and keys, not
+  tried yet.
 
 **Earlier order, kept for the record:**
 - Groups 1-3 (builders, finishing started work, inspecting and
