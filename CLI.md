@@ -631,6 +631,8 @@ cartridge or an EPROM.
   bytes), because a 16K cartridge covers the C64's BASIC. Machine code is
   called where it loads, or at `--start` (`49152`, `$C000` or `0xC000`). A
   program that begins with a `SYS` line can be up to about 16,000 bytes.
+- A BASIC program that loads anywhere but `$0801` (one for a VIC-20, PET or
+  C128, say) is refused, unless `--start` gives machine code in it to call.
 - The program is copied to where it normally loads, so it has to load
   between `$0400` and `$7FFF`, or `$C000` and `$CFFF`. It gets less memory
   than usual: the cartridge stays at `$8000`.

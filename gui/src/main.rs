@@ -823,6 +823,15 @@ impl eframe::App for App {
                 let _ = self.drive.poll();
             }
         }
+        // An export stops after the file it's on, so no part of one stays.
+        if self.export.busy() {
+            self.export.stop();
+            let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            while self.export.busy() && std::time::Instant::now() < until {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                let _ = self.export.poll();
+            }
+        }
         for run in &mut self.vice_runs {
             if !run.alive() {
                 run.remove_dirs();

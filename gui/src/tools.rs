@@ -1399,11 +1399,12 @@ pub(crate) fn compare_ui(
     let shown = pieces.len().min(HEX_DIFF_ROWS);
     let lines = shown + usize::from(pieces.len() > HEX_DIFF_ROWS);
     let row_h = ui.fonts(|f| f.row_height(&font));
+    // No gaps between rows: set out here, since `show_rows` counts them too.
+    ui.spacing_mut().item_spacing.y = 0.0;
     egui::ScrollArea::both()
         .id_salt("compare_bytes")
         .auto_shrink([false, true])
         .show_rows(ui, row_h, lines, |ui, range| {
-            ui.spacing_mut().item_spacing.y = 0.0;
             for i in range {
                 let mut job = egui::text::LayoutJob::default();
                 if i < shown {

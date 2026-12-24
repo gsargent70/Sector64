@@ -39,6 +39,8 @@ The input is a \fB.prg\fR, or a disk or archive with one program in it; \fB\-\-p
 .IP \(bu 2
 A BASIC program is started with \fBRUN\fR, and has to fit in 8K (about 8,000 bytes), because a 16K cartridge covers the C64's BASIC. Machine code is called where it loads, or at \fB\-\-start\fR (\fB49152\fR, \fB$C000\fR or \fB0xC000\fR). A program that begins with a \fBSYS\fR line can be up to about 16,000 bytes.
 .IP \(bu 2
+A BASIC program that loads anywhere but \fB$0801\fR (one for a VIC\-20, PET or C128, say) is refused, unless \fB\-\-start\fR gives machine code in it to call.
+.IP \(bu 2
 The program is copied to where it normally loads, so it has to load between \fB$0400\fR and \fB$7FFF\fR, or \fB$C000\fR and \fB$CFFF\fR. It gets less memory than usual: the cartridge stays at \fB$8000\fR.
 .IP \(bu 2
 A program that loads more files from disk still needs its disk.

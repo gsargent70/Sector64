@@ -85,6 +85,12 @@ pub fn make(name: &str, prg: &[u8], start: Option<u16>) -> Result<Cartridge, Str
             end - 1
         ));
     }
+    if start.is_none() && load != BASIC_START && basic::linked_at(prg).is_some() {
+        return Err(format!(
+            "it's a BASIC program that loads at ${load:04X}, and a C64's load at \
+             ${BASIC_START:04X}: it was written for another machine or memory layout"
+        ));
+    }
     let is_basic = load == BASIC_START && basic::detokenize(prg).is_some();
     // With BASIC's ROM there (8K) and then without it (16K).
     let small = match start {
@@ -294,5 +300,27 @@ mod tests {
         let c = make("ROM", &prg, None).unwrap();
         assert_eq!((c.kib, c.start), (8, Start::Itself));
         assert!(parse_crt(&c.crt).unwrap().chips[0].data.starts_with(&rom));
+    }
+
+    /// BASIC for another machine has nothing a C64 could call; machine code
+    /// at the same address, or a `start` given, is taken as it is.
+    #[test]
+    fn basic_for_another_machine_is_refused() {
+        for load in [0x0401, 0x1001, 0x1201, 0x1C01, 0x4001] {
+            let prg = tokenize("10 PRINT \"HI\"\n", Dialect::V2, Some(load))
+                .unwrap()
+                .prg;
+            let e = make("X", &prg, None).map(|c| c.start).unwrap_err();
+            let said = format!("BASIC program that loads at ${load:04X}");
+            assert!(e.contains(&said), "{e}");
+            assert_eq!(
+                make("X", &prg, Some(0x2000)).unwrap().start,
+                Start::Call(0x2000)
+            );
+            // LDA #0 / STA $D020 / RTS, then zeros: it even splits into lines.
+            let [lo, hi] = load.to_le_bytes();
+            let ml = [lo, hi, 0xA9, 0x00, 0x8D, 0x20, 0xD0, 0x60, 0, 0, 0, 0];
+            assert_eq!(make("X", &ml, None).unwrap().start, Start::Call(load));
+        }
     }
 }

@@ -395,3 +395,34 @@ fn a_zip_in_a_zip_is_left_out_and_said() {
     assert!(err.contains("a ZIP in a ZIP"), "{err}");
     assert_eq!(tree(&at.join("out")), ["both/one.d64", "one.d64"]);
 }
+
+/// cmd.exe leaves `*` for the tool to expand; folders still keep theirs.
+#[test]
+fn a_pattern_stands_for_the_files_it_matches() {
+    let at = dir("pattern");
+    let d = disk("ONE");
+    for name in ["one.d64", "two.d64", "Games/three.d64"] {
+        write(&at, name, d.image_bytes());
+    }
+    let run = |input: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_s64conv"))
+            .current_dir(&at)
+            .args(["-d", "out", "--for", "sd2iec"])
+            .args(input)
+            .output()
+            .unwrap();
+        (
+            o.status.code().unwrap(),
+            String::from_utf8(o.stderr).unwrap(),
+        )
+    };
+    assert_eq!(run(&["in/*.d64", "in/Games"]), (0, String::new()));
+    let names: Vec<String> = tree(&at.join("out"))
+        .iter()
+        .map(|n| n.to_lowercase())
+        .collect();
+    assert_eq!(names, ["games/three.d64", "one.d64", "two.d64"]);
+    let (code, err) = run(&["in/*.g64"]);
+    assert_eq!(code, 2);
+    assert!(err.contains("no files match"), "{err}");
+}

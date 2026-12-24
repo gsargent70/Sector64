@@ -1944,7 +1944,9 @@ impl App {
             .add_filter(ext.to_uppercase(), &[ext])
             .set_file_name(format!("{stem}.{ext}"));
         self.ask(Pick::Save, dlg, move |app, path| {
-            let path = path.with_extension(ext);
+            let Some(path) = app.with_ending(path, ext) else {
+                return;
+            };
             match std::fs::write(&path, &converted.bytes) {
                 Ok(()) => {
                     let shown = path.file_name().map_or_else(
@@ -1956,6 +1958,21 @@ impl App {
                 Err(e) => app.status = format!("Save failed: {e}"),
             }
         });
+    }
+
+    /// The path a save window gave, with the ending `ext`. `None` (said on
+    /// the status line) when that makes it another file that's there: the
+    /// save window asked only about the name as it was typed.
+    fn with_ending(&mut self, chosen: PathBuf, ext: &str) -> Option<PathBuf> {
+        let path = chosen.with_extension(ext);
+        if path != chosen && path.exists() {
+            self.status = format!(
+                "Not saved: {} is there already. Choose it by its full name to replace it",
+                path.file_name().unwrap_or_default().to_string_lossy()
+            );
+            return None;
+        }
+        Some(path)
     }
 
     /// File > Make Cartridge: the selected program as a CRT that starts it,
@@ -1983,7 +2000,9 @@ impl App {
             .add_filter("CRT", &["crt"])
             .set_file_name(format!("{}.crt", safe_file_name(&name)));
         self.ask(Pick::Save, dlg, move |app, path| {
-            let path = path.with_extension("crt");
+            let Some(path) = app.with_ending(path, "crt") else {
+                return;
+            };
             app.status = match std::fs::write(&path, &made.crt) {
                 Ok(()) => format!(
                     "Wrote {}: \"{name}\" in {} {}K cartridge, {}",

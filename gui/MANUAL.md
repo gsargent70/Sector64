@@ -944,7 +944,8 @@ EXPORTING FOR SD2IEC, PI1541 OR KUNG FU FLASH
       sorts before them, the numbers can move along, so look at
       the list before ticking Replace.
   The list says what was left out or changed, and why. Closing the
-  window doesn't stop the export; Stop does.
+  window doesn't stop the export; Stop does, and so does
+  quitting Sector64, once the file being copied is finished.
 
 MAKING A CARTRIDGE
 
@@ -953,7 +954,8 @@ MAKING A CARTRIDGE
   emulator, a flash cartridge or an EPROM. The status line says
   whether it's an 8K or a 16K one, and how it starts.
     - A BASIC program has to fit in 8K (about 8,000 bytes),
-      because a 16K cartridge covers the C64's BASIC.
+      because a 16K cartridge covers the C64's BASIC. One for
+      another machine (a VIC-20, say) is refused.
     - Machine code is started where it loads. A program that
       begins with a SYS line can be up to about 16,000 bytes.
     - It has to load between $0400 and $7FFF, or $C000 and

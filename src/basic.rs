@@ -298,6 +298,14 @@ struct Program<'a> {
     load: u16,
     lines: Vec<(u16, &'a [u8])>,
     trailing_bytes: usize,
+    /// Every line's link is the next one's address.
+    links_ok: bool,
+}
+
+/// Where a program loads that's certainly BASIC: each line links to the
+/// next, which machine code doesn't by chance.
+pub(crate) fn linked_at(prg: &[u8]) -> Option<u16> {
+    parse(prg).filter(|p| p.links_ok).map(|p| p.load)
 }
 
 impl Program<'_> {
@@ -397,6 +405,7 @@ fn parse(prg: &[u8]) -> Option<Program<'_>> {
         load,
         lines,
         trailing_bytes: prg.len().saturating_sub(pos),
+        links_ok,
     })
 }
 

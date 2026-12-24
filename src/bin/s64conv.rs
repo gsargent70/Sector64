@@ -226,9 +226,10 @@ fn convert(path: &Path, to: Target, names: FlatNames) -> Result<Converted, Strin
 /// `--for DEVICE`: copy the inputs to the output folder for the device,
 /// saying what each became.
 fn export(opts: &device::Options, inputs: &[std::ffi::OsString], recursive: bool) -> ExitCode {
-    let paths: Vec<_> = inputs.iter().map(std::path::PathBuf::from).collect();
     let (mut written, mut same, mut left) = (0, 0, 0);
-    let done = device::inputs(&paths, recursive, &opts.out).and_then(|files| {
+    let files = common::expand_patterns(inputs)
+        .and_then(|paths| device::inputs(&paths, recursive, &opts.out));
+    let done = files.and_then(|files| {
         if files.is_empty() {
             return Err("no disk images, archives or programs in it".into());
         }

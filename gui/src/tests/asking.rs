@@ -239,9 +239,11 @@ fn make_cartridge_saves_a_crt_of_the_selected_program() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut d = Disk::format("CARTS", "C1");
-    d.write_file("GAME", FileType::Prg, &[0x00, 0xC0, 0x60]).unwrap();
+    d.write_file("GAME", FileType::Prg, &[0x00, 0xC0, 0x60])
+        .unwrap();
     d.write_file("NOTES", FileType::Seq, b"text").unwrap();
-    d.write_file("HIGH", FileType::Prg, &[0x00, 0xA0, 0x60]).unwrap();
+    d.write_file("HIGH", FileType::Prg, &[0x00, 0xA0, 0x60])
+        .unwrap();
     let mut app = app_with_disk();
     app.pane.disk.as_mut().unwrap().disk = d;
     app.pane.refresh();
@@ -266,4 +268,32 @@ fn make_cartridge_saves_a_crt_of_the_selected_program() {
     let crt = std::fs::read(dir.join("game.crt")).unwrap();
     assert_eq!(sector64::crt::parse_crt(&crt).unwrap().name, "GAME");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A name typed without its ending isn't the file the save window asked
+/// about, so one already there under the full name is left alone.
+#[test]
+fn an_added_ending_never_replaces_a_file() {
+    let dir = scratch("added-ending");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut app = app_with_disk();
+    app.add("GAME".into(), &[0x00, 0xC0, 0x60]);
+    app.pane.selected = Some(0);
+    for ext in ["crt", "d81"] {
+        let act = || match ext {
+            "crt" => Act::MakeCartridge,
+            _ => Act::ConvertTo(sector64::convert::Target::D81),
+        };
+        let there = dir.join(format!("game.{ext}"));
+        std::fs::write(&there, b"mine").unwrap();
+        app.apply(act());
+        app.answer(vec![dir.join("game")]);
+        assert_eq!(std::fs::read(&there).unwrap(), b"mine", "{}", app.status);
+        assert!(app.status.contains("is there already"), "{}", app.status);
+        // Chosen by its full name, the save window has asked.
+        app.apply(act());
+        app.answer(vec![there.clone()]);
+        assert_ne!(std::fs::read(&there).unwrap(), b"mine", "{}", app.status);
+    }
 }

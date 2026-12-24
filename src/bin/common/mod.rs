@@ -235,35 +235,61 @@ fn expand(
     let mut out = Vec::new();
     for arg in args {
         let p = PathBuf::from(arg);
-        let last = p.file_name().map(|n| n.to_string_lossy().into_owned());
         if p.is_dir() {
             let before = out.len();
             sector64::anyfile::walk(&p, recursive, &keep, &mut out)?;
             if out.len() == before {
                 return Err(format!("{}: no {what} in it", p.display()));
             }
-        } else if let Some(pat) =
-            last.filter(|n| !p.exists() && (n.contains('*') || n.contains('?')))
-        {
-            let dir = match p.parent() {
-                Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
-                _ => PathBuf::from("."),
-            };
-            let mut found: Vec<PathBuf> = std::fs::read_dir(&dir)
-                .map_err(|e| format!("cannot read {}: {e}", dir.display()))?
-                .flatten()
-                .filter(|e| sector64::anyfile::wildcard(&pat, &e.file_name().to_string_lossy()))
-                .map(|e| e.path())
-                .filter(|p| p.is_file())
-                .collect();
-            if found.is_empty() {
-                return Err(format!("{}: no files match", p.display()));
-            }
-            found.sort_by_key(|p| p.to_string_lossy().to_lowercase());
-            out.extend(found);
+        } else if let Some(found) = matches(&p) {
+            out.extend(found?);
         } else {
             out.push(p);
         }
     }
     Ok(out)
+}
+
+/// Inputs with each name holding `*` or `?` replaced by the files it
+/// matches. Folders are kept, for a tool that looks in them itself.
+#[allow(dead_code)]
+pub fn expand_patterns(args: &[std::ffi::OsString]) -> Result<Vec<std::path::PathBuf>, String> {
+    let mut out = Vec::new();
+    for arg in args {
+        let p = std::path::PathBuf::from(arg);
+        match matches(&p) {
+            Some(found) => out.extend(found?),
+            None => out.push(p),
+        }
+    }
+    Ok(out)
+}
+
+/// The files a path with `*` or `?` in its last part matches, in name
+/// order; `None` when it's no pattern, or there's a file of that very name.
+#[allow(dead_code)]
+fn matches(p: &std::path::Path) -> Option<Result<Vec<std::path::PathBuf>, String>> {
+    let pat = p.file_name()?.to_string_lossy().into_owned();
+    if !pat.contains(['*', '?']) || p.exists() {
+        return None;
+    }
+    let dir = match p.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d,
+        _ => std::path::Path::new("."),
+    };
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => return Some(Err(format!("cannot read {}: {e}", dir.display()))),
+    };
+    let mut found: Vec<_> = entries
+        .flatten()
+        .filter(|e| sector64::anyfile::wildcard(&pat, &e.file_name().to_string_lossy()))
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    if found.is_empty() {
+        return Some(Err(format!("{}: no files match", p.display())));
+    }
+    found.sort_by_key(|p| p.to_string_lossy().to_lowercase());
+    Some(Ok(found))
 }

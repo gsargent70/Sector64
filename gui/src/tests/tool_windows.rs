@@ -1337,3 +1337,102 @@ fn the_hex_editor_stays_quick_on_a_large_file() {
         "typed over, not inserted"
     );
 }
+
+/// Enter in a text field is the field's: egui takes the keyboard from it in
+/// that same frame, and the file selected behind it was extracted too.
+#[test]
+fn enter_in_a_text_field_extracts_nothing() {
+    let dir = scratch("enter_in_field");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("out")).unwrap();
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let enter = || egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let written = || std::fs::read_dir(dir.join("out")).unwrap().count();
+    let mut app = app_with_disk();
+    app.add("ONE".into(), b"\x01\x08\x00\x00");
+    app.pane.selected = Some(0);
+    app.out_dir = dir.join("out").display().to_string();
+    app.collection.file = dir.join("collection.s64cat");
+    app.apply(Act::Collection);
+
+    for field in [
+        "a file, disk or image name; * and ? work",
+        "type to filter by name",
+    ] {
+        click_text(&ctx, &mut app, field);
+        assert!(ctx.wants_keyboard_input(), "{field}: has the keyboard");
+        frames_with(&ctx, &mut app, vec![enter()]);
+        assert_eq!(written(), 0, "{field}: {}", app.status);
+        app.collection.show = false;
+    }
+    // With no field in use, Enter does extract.
+    frames_with(&ctx, &mut app, vec![]);
+    frames_with(&ctx, &mut app, vec![enter()]);
+    assert_eq!(written(), 1, "{}", app.status);
+}
+
+fn frames_with(ctx: &egui::Context, app: &mut App, events: Vec<egui::Event>) {
+    big_frame(ctx, app, events);
+}
+
+/// Compare's rows fill the view down to its bottom edge: egui was told of
+/// taller rows than were drawn, which left part of it empty.
+#[test]
+fn compare_bytes_fills_its_view() {
+    let (mut app, ctx) = comparing(100_000);
+    for _ in 0..3 {
+        big_frame(&ctx, &mut app, vec![]);
+    }
+    let out = big_frame(&ctx, &mut app, vec![]);
+    let rows: Vec<(egui::Rect, egui::Rect)> = out
+        .shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.text().contains(" | ") => {
+                Some((t.visual_bounding_rect(), s.clip_rect))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(rows.len() > 5, "{} rows", rows.len());
+    let (last, view) = rows.last().unwrap();
+    let pitch = rows[1].0.min.y - rows[0].0.min.y;
+    let empty = view.max.y - last.max.y;
+    assert!(empty < 2.0 * pitch, "{empty} px empty, rows of {pitch} px");
+}
+
+/// Quitting stops an export after the file it's on, and waits for that one,
+/// so no part of a file is left on the card.
+#[test]
+fn quitting_lets_an_export_finish_its_file() {
+    let dir = scratch("export_quit");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("in")).unwrap();
+    let image = Disk::format("ONE", "01").image_bytes().to_vec();
+    for i in 0..300 {
+        std::fs::write(dir.join(format!("in/{i}.d64")), &image).unwrap();
+    }
+    let mut app = App::default();
+    app.export.from = dir.join("in").display().to_string();
+    app.export.to = dir.join("out").display().to_string();
+    app.export.start();
+    eframe::App::on_exit(&mut app, None);
+    assert!(!app.export.busy(), "still copying as the program ends");
+    let mut left = Vec::new();
+    if dir.join("out").is_dir() {
+        sector64::anyfile::walk(&dir.join("out"), true, &|_| true, &mut left).unwrap();
+    }
+    assert!(left.len() < 300, "it stopped");
+    assert!(
+        left.iter()
+            .all(|p| p.extension().is_some_and(|e| e == "d64")),
+        "{left:?}"
+    );
+}

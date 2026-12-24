@@ -65,6 +65,10 @@ wine cmd /c 's64conv -d out --to d81 games\*.d64' >/dev/null 2>&1 ||
 for d in one two; do
     [ "$(wc -c < "out/$d.d81")" = 819200 ] || fail "out/$d.d81 isn't a D81"
 done
+echo "cmd.exe: s64conv -d card --for sd2iec games\\*.d64"
+wine cmd /c 's64conv -d card --for sd2iec games\*.d64' >/dev/null 2>&1 ||
+    fail "s64conv --for exited with an error"
+[ "$(find card -type f | wc -l)" = 2 ] || fail "not two files exported: $(ls card)"
 cd - >/dev/null
 
 echo "Building the GUI's tests for $TARGET…"

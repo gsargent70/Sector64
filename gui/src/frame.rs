@@ -42,6 +42,11 @@ impl App {
             && !ctx.wants_keyboard_input()
             && ctx.input(|i| i.modifiers.is_none() && i.key_pressed(egui::Key::Tab));
 
+        // Enter pressed in a text field is the field's. egui takes the
+        // keyboard from it in that same frame, so this too is asked before
+        // any widget runs.
+        let enter_in_field = ctx.wants_keyboard_input();
+
         // Guard the window close against unsaved disk edits.
         let any_dirty = self.pane.is_dirty() || self.back.is_dirty();
         #[cfg(target_os = "macos")]
@@ -1418,7 +1423,10 @@ impl App {
                 if i.modifiers.command && i.key_pressed(egui::Key::A) && n > 0 {
                     acts.push(Act::SelectAll);
                 }
-                if i.key_pressed(egui::Key::Enter) && (sel_extractable || sel_dir) {
+                if i.key_pressed(egui::Key::Enter)
+                    && !enter_in_field
+                    && (sel_extractable || sel_dir)
+                {
                     acts.push(Act::Activate);
                 }
                 // Up out of a CMD subdirectory: Backspace (on a Mac, whose
