@@ -78,6 +78,12 @@ ZIP files holding any of them.
   block
 - A sector editor, a hex editor and a BASIC editor
 - Start a disk in the VICE emulator with one click
+- Make an autostarting cartridge (CRT) or a tape image (TAP) from a program
+- Export a folder of disks for SD2IEC, Pi1541 or Kung Fu Flash, with names
+  those devices take
+- Catalog a whole collection: search every disk at once and find duplicate
+  files
+- Menus in the C64 font or an ordinary one, and full screen with F11
 
 ### Real drives
 

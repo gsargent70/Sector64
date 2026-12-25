@@ -94,13 +94,13 @@ can't have.
       packed Koala (`.gg`) pictures, if you have any, and press Ctrl+G: each
       shows, with the right program's name. Their layouts come from published
       documents, and only made-up files have been tried; the packed Drazpaint
-      layout is the least sure. (VIEW-15, #170, unreleased)
+      layout is the least sure. (VIEW-15, #170, v1.0.24)
 - [ ] **90.** Pick one of your own machine-code programs, choose DIS, then
       Save as Source for 64tass, and build the file with the command at its
       top. The PRG it makes should match the original (`cmp`), and the labels
       and names should read sensibly. Try the ACME choice too (`acme -f cbm`),
       though both assemblers already pass the automatic test.
-      (VIEW-16, #171, unreleased)
+      (VIEW-16, #171, v1.0.24)
 - [ ] **44.** Open an X64 from an old collection, change it, save it, and
       check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
 - [ ] **45.** Open the CRT files in your collection. The hardware names and
@@ -199,7 +199,7 @@ datasette and a way to record one.
 
 - [ ] **84.** File > Convert To > TAP on a disk with two or three programs,
       put the TAP on the player, and `LOAD` each on a C64: they load and run.
-      VICE loads them; this is for a real tape port. (FMT-27, #162, unreleased)
+      VICE loads them; this is for a real tape port. (FMT-27, #162, v1.0.24)
 
 ### Flash cartridge
 
@@ -208,7 +208,7 @@ You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
 - [ ] **85.** File > Make Cartridge… on a small BASIC program and on a
       one-file game that begins with a SYS line: each CRT starts its program
       when the C64 is switched on, and again after a reset. VICE starts them;
-      this is for a real C64. (FMT-29, #163, unreleased)
+      this is for a real C64. (FMT-29, #163, v1.0.24)
 
 ### SD card devices
 
@@ -217,14 +217,14 @@ You need: an SD2IEC, a Pi1541 or a Kung Fu Flash, and its SD card.
 - [ ] **86.** File > Export for a Device… for the one you have, from a folder
       with long names, a G64 and an LNX in it: on the C64 every name shows in
       full and loads, and the images open. No emulator runs these devices'
-      own firmware. (TOOL-06, #164, unreleased)
+      own firmware. (TOOL-06, #164, v1.0.24)
 
 ### VICE on Windows or a Mac
 
 - [ ] **87.** With VICE there: Tools > Run in VICE on one program, then on
       another with that VICE still open: the second runs in the same window.
       Tested on Linux by a test; there's no VICE for Windows or macOS in the
-      automatic builds. (TOOL-05, #165, unreleased)
+      automatic builds. (TOOL-05, #165, v1.0.24)
 
 ### Real drives
 
@@ -306,7 +306,7 @@ You need: a real one: Wine and CI do the rest.
       and go back to the window's old size and place. Quit while full screen:
       the next start is in a window of the old size. Under Wine the window did
       as it was told, but Wine's window handling isn't Windows'. (APP-48, #168,
-      unreleased; then every Windows build)
+      v1.0.24; then every Windows build)
 
 ### Mac
 
