@@ -4,9 +4,23 @@
 s64ls \- list disks and archives
 .SH SYNOPSIS
 .nf
-s64ls [\-\-json | \-\-petscii] [\-r] <disk, archive, zip or folder>...
+s64ls [\-\-json | \-\-petscii] [\-\-partitions | \-\-partition=N] [\-r] <disk, archive, zip or folder>...
 .fi
 .SH DESCRIPTION
+.PP
+A CMD image (D1M, D2M, D4M, or a DHD hard drive) can hold several partitions, each a disk in itself. \fB\-\-partitions\fR lists them, and \fB\-\-partition=N\fR lists the files in partition N instead of the first:
+.PP
+.RS 4
+.nf
+$ s64ls \-\-partitions work.d2m
+D2M image, 2 partitions
+  1  1581            3200 blocks  "GASS CPORT"
+  2  1581            3200 blocks  "GASS RAW/REU"
+$ s64ls \-\-partition=2 work.d2m
+.fi
+.RE
+.PP
+With \fB\-\-json\fR, \fB\-\-partitions\fR gives \fBimage\fR and \fBpartitions\fR (each with \fBnumber\fR, \fBtype\fR, \fBname\fR and \fBblocks\fR). \fBs64extract\fR, \fBs64conv\fR and \fBs64write\fR take \fB\-\-partition=N\fR too.
 .PP
 With \fB\-\-petscii\fR, a disk's directory is written to stdout as the bytes a C64 prints after \fBLOAD"$",8\fR and \fBLIST\fR: each line as the drive sends it (RVS ON before the header's name, the DOS's own padding), after its block count and a space, ending in RETURN. It's a PETSCII file for a PETSCII editor; a C64 in VICE lists exactly these bytes.
 .PP

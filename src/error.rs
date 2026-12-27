@@ -58,6 +58,9 @@ pub enum Error {
     CannotCopy(&'static str),
     /// This file's bytes can't be edited in place (the reason says why).
     CannotEdit(&'static str),
+    /// A CMD image has no such partition, or it doesn't hold a disk; 0 when
+    /// none of its partitions does.
+    NoPartition(u8),
     /// A CMD subdirectory with files in it can't be scratched.
     SubdirectoryNotEmpty,
     /// The disk can't be re-laid ([`crate::Disk::relaid`]), and why.
@@ -116,6 +119,10 @@ impl fmt::Display for Error {
             Error::FileExists => write!(f, "a file with that name already exists"),
             Error::CannotCopy(why) => write!(f, "can't copy {why}"),
             Error::CannotEdit(why) => write!(f, "can't edit {why}"),
+            Error::NoPartition(0) => write!(f, "none of its partitions holds a disk"),
+            Error::NoPartition(n) => {
+                write!(f, "it has no partition {n} that holds a disk")
+            }
             Error::SubdirectoryNotEmpty => {
                 write!(f, "the subdirectory has files in it; scratch them first")
             }

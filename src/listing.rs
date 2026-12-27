@@ -127,8 +127,8 @@ fn is_p00(ext: &str) -> bool {
 }
 
 /// The extensions of the disk images Sector64 reads.
-const DISK_EXTS: [&str; 10] = [
-    "d64", "d71", "d81", "g64", "nib", "nbz", "d2m", "d80", "d82", "x64",
+const DISK_EXTS: [&str; 13] = [
+    "d64", "d71", "d81", "g64", "nib", "nbz", "d2m", "d80", "d82", "x64", "d1m", "d4m", "dhd",
 ];
 
 /// A file name's extension, lower case ("" for none).
@@ -156,7 +156,8 @@ pub fn opens(name: &str) -> bool {
 /// A ZIP member's badge: a CBM type for a file named like one, the format
 /// for a disk image or archive, else none.
 fn member_kind(name: &str) -> &'static str {
-    const KNOWN: [&str; 29] = [
+    const KNOWN: [&str; 32] = [
+        "d1m", "d4m", "dhd",
         "prg", "seq", "usr", "del", "rel", "d64", "d71", "d81", "g64", "d2m", "d80", "d82", "x64",
         "t64", "lnx", "lbr", "arc", "sda", "lha", "lzh", "sfx", "wr3", "p00", "sid", "tap", "zip",
         "crt", "nib", "nbz",

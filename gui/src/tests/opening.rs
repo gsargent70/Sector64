@@ -757,3 +757,145 @@ fn a_g64_named_d64_opens_read_only() {
     assert!(app.pane.disk.is_none() && app.pane.read_only_disk);
     assert_eq!(app.pane.map_disk().unwrap().raw_format(), Some("G64"));
 }
+
+/// A CMD image with a 1541, a 1571 and a 1581 partition, one file in each.
+fn cmd_image(kind: sector64::partition::ContainerKind) -> Vec<u8> {
+    let mut a = Disk::format("GAMES", "41");
+    a.write_file("PACMAN", FileType::Prg, &[1; 3000]).unwrap();
+    let mut b = Disk::format_d71("WORK", "71");
+    b.write_file("LETTER", FileType::Seq, b"DEAR SIR").unwrap();
+    let mut c = Disk::format_d81("BIG", "81");
+    c.write_file("ATLAS", FileType::Prg, &[3; 9000]).unwrap();
+    sector64::partition::build(kind, &[("GAMES", &a), ("WORK", &b), ("BIG", &c)]).unwrap()
+}
+
+#[test]
+fn a_cmd_images_partitions_are_shown_edited_and_saved_one_at_a_time() {
+    use sector64::partition::ContainerKind;
+    for (kind, name) in [
+        (ContainerKind::D4m, "fd.d4m"),
+        (ContainerKind::Dhd, "hd.dhd"),
+    ] {
+        let dir = scratch(name);
+        let path = dir.join(name);
+        let image = cmd_image(kind);
+        std::fs::write(&path, &image).unwrap();
+        let mut app = App::default();
+        app.open(&path);
+        assert!(app.pane.disk.is_some(), "{name}: {}", app.status);
+        assert_eq!(names(&app), ["PACMAN"]);
+
+        // The picker is drawn, with the partition shown.
+        let ctx = egui::Context::default();
+        let texts: Vec<String> = drawn_texts(&frames(&mut app, &ctx))
+            .into_iter()
+            .map(|(t, _)| t)
+            .collect();
+        assert!(texts.iter().any(|t| t == "Partition:"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "1: GAMES (1541)"), "{texts:?}");
+        let of = format!("of 3 in this {} image", kind.name());
+        assert!(texts.contains(&of), "{texts:?}");
+
+        app.apply(Act::Partition(3));
+        assert_eq!(app.status, "Partition 3, \"BIG\"");
+        assert_eq!(names(&app), ["ATLAS"]);
+        assert_eq!(app.pane.selected, Some(0));
+        assert!(!app.pane.is_dirty());
+        app.add("NEW".into(), &[7; 2000]);
+        assert!(app.pane.is_dirty());
+        // The change stays in the image while another partition is shown.
+        app.apply(Act::Partition(2));
+        assert_eq!(names(&app), ["LETTER"]);
+        assert!(app.pane.is_dirty());
+        app.save_to(path.clone());
+        assert!(app.status.starts_with("Saved "), "{}", app.status);
+        let saved = std::fs::read(&path).unwrap();
+        assert_eq!(saved.len(), image.len(), "{name}: the whole image");
+        let three = Disk::load_partition(saved.clone(), 3).unwrap();
+        let e = three.find_entry("NEW").unwrap().unwrap();
+        assert_eq!(three.read_entry(&e).unwrap(), vec![7; 2000]);
+        for n in [1, 2] {
+            let was = Disk::load_partition(image.clone(), n).unwrap();
+            let now = Disk::load_partition(saved.clone(), n).unwrap();
+            assert!(
+                was.image_bytes() == now.image_bytes(),
+                "{name}: partition {n}"
+            );
+        }
+
+        // Saved under a plain disk's name, it's that partition alone.
+        let alone = dir.join("work.d71");
+        app.save_to(alone.clone());
+        let d71 = std::fs::read(&alone).unwrap();
+        assert_eq!(d71.len(), 349_696);
+        let d = Disk::load(d71).unwrap();
+        assert_eq!(d.header().unwrap().name, "WORK");
+        assert!(d.partition().is_none());
+
+        // A partition that isn't there changes nothing.
+        app.open(&path);
+        app.apply(Act::Partition(9));
+        assert_eq!(
+            app.status,
+            "Can't show partition 9: it has no partition 9 that holds a disk"
+        );
+        assert_eq!(names(&app), ["PACMAN"]);
+        // Undo goes back to the image as it was, whichever partition is up.
+        app.apply(Act::Partition(2));
+        app.add("MORE".into(), &[5; 300]);
+        app.apply(Act::Partition(1));
+        app.apply(Act::Undo);
+        assert_eq!(names(&app), ["LETTER"]);
+        assert_eq!(
+            app.pane.disk.as_ref().unwrap().disk.as_bytes(),
+            &saved[..],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_large_hard_drive_image_opens_read_only_and_still_switches() {
+    let dir = scratch("bighd");
+    let path = dir.join("big.dhd");
+    let disks: Vec<Disk> = (0..42)
+        .map(|i| {
+            let mut d = Disk::format_d81(&format!("VOL {i}"), "81");
+            d.write_file(&format!("FILE{i}"), FileType::Prg, &[i as u8; 500])
+                .unwrap();
+            d
+        })
+        .collect();
+    let parts: Vec<(&str, &Disk)> = disks.iter().map(|d| ("VOLUME", d)).collect();
+    let image =
+        sector64::partition::build(sector64::partition::ContainerKind::Dhd, &parts).unwrap();
+    assert!(image.len() > EDITABLE_IMAGE);
+    std::fs::write(&path, &image).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    assert!(
+        app.pane.read_only_disk && app.pane.disk.is_none(),
+        "{}",
+        app.status
+    );
+    assert!(
+        app.pane
+            .title
+            .ends_with("(read-only: a large hard-drive image)"),
+        "{}",
+        app.pane.title
+    );
+    assert_eq!(names(&app), ["FILE0"]);
+    app.apply(Act::Partition(42));
+    assert_eq!(names(&app), ["FILE41"]);
+    assert!(
+        app.pane.title.contains("VOL 41")
+            && app
+                .pane
+                .title
+                .ends_with("(read-only: a large hard-drive image)"),
+        "{}",
+        app.pane.title
+    );
+    assert!(app.pane.read_only_disk);
+}

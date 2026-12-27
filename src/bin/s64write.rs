@@ -54,20 +54,43 @@ const USAGE: &str = "usage:\n  \
     s64write import    <image> <archive.t64|.lnx|.lbr|.p00|.r00|.cvt>\n  \
     s64write unzip     <out.d64> <zipcode base>   (reads 1!base..4!base)\n  \
     s64write build     <image> <folder|manifest> [--force]\n\
-    An <entry> is a file's name or #N, the Nth entry in directory order.";
+    An <entry> is a file's name or #N, the Nth entry in directory order.\n\
+    With --partition=N before the command, <image> is partition N of a CMD\n\
+    image (D1M, D2M, D4M or DHD).";
 
 fn main() -> ExitCode {
     common::help_and_version("s64write", ABOUT, USAGE);
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let strs: Vec<String> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+    let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    // `--partition=N`, before the command.
+    if let Some(r) = args
+        .first()
+        .and_then(|a| a.to_str())
+        .and_then(common::partition_option)
+    {
+        if let Err(e) = r {
+            eprintln!("s64write: {e}");
+            return ExitCode::from(2);
+        }
+        args.remove(0);
+    }
+    let strs: Vec<String> = args
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
 
     let result = match strs.first().map(String::as_str) {
-        Some("format") if strs.len() == 4 || strs.len() == 5 => {
-            cmd_format(&strs[1], &strs[2], &strs[3], strs.get(4).map(String::as_str))
-        }
-        Some("add") if strs.len() == 4 || strs.len() == 5 => {
-            cmd_add(&strs[1], &strs[2], &strs[3], strs.get(4).map(String::as_str))
-        }
+        Some("format") if strs.len() == 4 || strs.len() == 5 => cmd_format(
+            &strs[1],
+            &strs[2],
+            &strs[3],
+            strs.get(4).map(String::as_str),
+        ),
+        Some("add") if strs.len() == 4 || strs.len() == 5 => cmd_add(
+            &strs[1],
+            &strs[2],
+            &strs[3],
+            strs.get(4).map(String::as_str),
+        ),
         Some("delete") if strs.len() == 3 => cmd_delete(&strs[1], &strs[2]),
         Some("rename") if strs.len() == 4 => cmd_rename(&strs[1], &strs[2], &strs[3]),
         Some("name") if strs.len() == 4 => cmd_name(&strs[1], &strs[2], &strs[3]),
@@ -115,14 +138,16 @@ fn parse_type(s: Option<&str>) -> Result<FileType, String> {
         None | Some("prg") => Ok(FileType::Prg),
         Some("seq") => Ok(FileType::Seq),
         Some("usr") => Ok(FileType::Usr),
-        Some(other) => Err(format!("unknown file type '{other}' (use prg, seq, or usr)")),
+        Some(other) => Err(format!(
+            "unknown file type '{other}' (use prg, seq, or usr)"
+        )),
     }
 }
 
 fn load(image: &str) -> Result<Disk, String> {
-    let bytes =
-        std::fs::read(image).map_err(|e| format!("cannot read {image}: {e}"))?;
-    Disk::load(bytes).map_err(|e| format!("{image}: {e}"))
+    let bytes = std::fs::read(image).map_err(|e| format!("cannot read {image}: {e}"))?;
+    let disk = Disk::load(bytes).map_err(|e| format!("{image}: {e}"))?;
+    common::chosen_partition(disk, image)
 }
 
 fn save(image: &str, disk: &Disk) -> Result<(), String> {

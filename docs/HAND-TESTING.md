@@ -181,6 +181,13 @@ You need: a GEOS boot disk, in VICE or on a C64.
 
 ### CMD disks
 
+- [ ] **94.** If you have (or can make with real CMD tools or an emulator
+      of your own) a DHD hard-drive image, a D1M or a D4M: open it. The
+      Partition box should list the partitions with their right names and
+      kinds, and each should show its files. By hand because no such file
+      was to hand and nothing here makes one: the tests use images built
+      from the published layout. (FMT-25, #PRNUM, unreleased)
+
 You need: CMD disk images with subdirectories, and a CMD drive (or VICE
 with CMD's ROM).
 

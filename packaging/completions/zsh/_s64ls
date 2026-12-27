@@ -4,6 +4,8 @@
 _arguments -s \
   '--json' \
   '--petscii' \
+  '--partitions' \
+  '--partition=:value: ' \
   '-r' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \

@@ -32,8 +32,8 @@ use sector64::{BasicDialect, Disk};
 const ABOUT: &str = "extract one file to stdout";
 
 const USAGE: &str =
-    "usage: s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] <image> <name>\n       \
-                     s64extract [-r] -d <outdir> <disk, archive or folder>...";
+    "usage: s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] [--partition=N] <image> <name>\n       \
+                     s64extract [--partition=N] [-r] -d <outdir> <disk, archive or folder>...";
 
 /// What to write: the raw bytes, or a BASIC listing (in a given dialect, or
 /// detected when `None`).
@@ -56,6 +56,12 @@ fn main() -> ExitCode {
         let opt = arg.to_str().filter(|a| a.starts_with('-') && a.len() > 1);
         match opt {
             Some("-r" | "--recursive") => recursive = true,
+            Some(o) if o.starts_with("--partition=") => {
+                if let Some(Err(e)) = common::partition_option(o) {
+                    eprintln!("s64extract: {e}");
+                    return ExitCode::from(2);
+                }
+            }
             Some("-d") => match args.next() {
                 Some(d) => outdir = Some(d),
                 None => {
@@ -116,7 +122,9 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let disk = match Disk::load(bytes) {
+    let shown = path.to_string_lossy();
+    let disk = Disk::load(bytes).map_err(|e| e.to_string());
+    let disk = match disk.and_then(|d| common::chosen_partition(d, &shown)) {
         Ok(d) => d,
         Err(e) => {
             eprintln!("s64extract: {e}");
@@ -233,7 +241,7 @@ fn extract_all(
     };
     let mut trouble = false;
     for input in &paths {
-        let files = match common::load_any(input) {
+        let files = match common::load_chosen(input) {
             Ok(common::Loaded::Disk(d)) => match sector64::listing::disk_files(&d) {
                 Ok(f) => f,
                 Err(e) => {

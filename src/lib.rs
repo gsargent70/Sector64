@@ -61,6 +61,7 @@ pub mod undelete;
 pub mod vlir;
 pub mod wr3;
 pub mod zip;
+pub mod partition;
 pub mod petscii;
 pub mod picture;
 pub mod relay;

@@ -58,8 +58,11 @@
     <glob pattern="*.crt" weight="30"/>
   </mime-type>
   <mime-type type="application/x-cmd-d2m-disk">
-    <comment>CMD FD-2000 floppy disk image</comment>
+    <comment>CMD floppy or hard drive image</comment>
     <glob pattern="*.d2m"/>
+    <glob pattern="*.d1m"/>
+    <glob pattern="*.d4m"/>
+    <glob pattern="*.dhd"/>
   </mime-type>
   <mime-type type="application/x-pc64-file">
     <comment>PC64 Commodore file</comment>

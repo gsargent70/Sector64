@@ -445,6 +445,47 @@ pub(crate) fn pane_ui(
             });
         ui.add_space(2.0);
     }
+    // A CMD image with more than one partition: which one is shown.
+    if let Some(table) = pane.map_disk().and_then(|d| d.partitions().map(|t| (d, t))) {
+        let (disk, table) = table;
+        if table.partitions.len() > 1 {
+            let now = disk.partition();
+            let shown = table
+                .partitions
+                .iter()
+                .find(|p| Some(p.number) == now)
+                .map(partition_label)
+                .unwrap_or_default();
+            ui.horizontal(|ui| {
+                ui.label("Partition:");
+                egui::ComboBox::from_id_salt(("partition", side))
+                    .selected_text(egui::RichText::new(shown).monospace())
+                    .show_ui(ui, |ui| {
+                        for p in &table.partitions {
+                            let label = egui::RichText::new(partition_label(p)).monospace();
+                            let pick = egui::SelectableLabel::new(Some(p.number) == now, label);
+                            let r = ui
+                                .add_enabled(p.kind.is_disk(), pick)
+                                .on_disabled_hover_text(
+                                    "this kind of partition doesn't hold a Commodore disk",
+                                );
+                            if r.clicked() {
+                                acts.push(Act::Partition(p.number));
+                            }
+                        }
+                    });
+                ui.label(
+                    egui::RichText::new(format!(
+                        "of {} in this {} image",
+                        table.partitions.len(),
+                        table.kind.name()
+                    ))
+                    .color(c64::TEXT_DIM),
+                );
+            });
+            ui.add_space(2.0);
+        }
+    }
     if pane.nodes.is_empty() {
         empty_ui(ui, pane);
         return;

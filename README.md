@@ -195,6 +195,12 @@ job with those failure modes designed out:
   byte-for-byte against real archives' original files. Only an unknown method
   byte returns `Error::UnsupportedArcMethod`.
 
+- **CMD partitions** (`sector64::partition`): a D1M, D2M or D4M floppy or a DHD
+  hard-drive image holds a partition table; `partition::table` reads it,
+  `Disk::load_partition` opens any 1541, 1571, 1581 or native partition in place
+  (edits go back into the image), and `Disk::load` opens the first. Both
+  partitions of a real two-partition D2M match `c1541`. No DHD, D1M or D4M file
+  was to hand, so those are tested with images built from the published layout.
 - **CMD D2M** (`Disk::load` auto-detects by size): the CMD FD-2000 native image.
   A D2M holds one partition — either **CMD-native (DNP)** geometry (256 sectors
   per track, `block = (track−1)×256 + sector`, header at 1/1, directory at 1/34)
@@ -372,8 +378,9 @@ and PC64 `.P00` files keep their type), rename, delete, reorder the directory
 (Alt+Up/Down), undelete scratched files, add a boot menu (a BASIC program
 that loads the program you pick), add separator lines, type PETSCII graphics into names (a
 character picker, for directory art), lock files, change the disk's name and ID,
-and Save / Save As. G64, 1581-partition D2Ms, and
-archives are read-only.
+and Save / Save As. G64 and
+archives are read-only. A CMD image with several partitions (D1M, D2M, D4M, DHD) shows a
+Partition box to switch between them.
 Double-click a file to extract it; the Open dialog filters to known types.
 Drag a disk or archive onto the window to open it (when nothing editable is
 open). On Linux, drag-and-drop needs X11: on a Wayland desktop, start the GUI

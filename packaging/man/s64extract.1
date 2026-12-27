@@ -4,10 +4,12 @@
 s64extract \- extract one file to stdout
 .SH SYNOPSIS
 .nf
-s64extract [\-\-list[=v2|3.5|4.0|7.0|simons] | \-\-text | \-\-asm[=64tass|acme]] <image> <name>
-s64extract [\-r] \-d <outdir> <disk, archive or folder>...
+s64extract [\-\-list[=v2|3.5|4.0|7.0|simons] | \-\-text | \-\-asm[=64tass|acme]] [\-\-partition=N] <image> <name>
+s64extract [\-\-partition=N] [\-r] \-d <outdir> <disk, archive or folder>...
 .fi
 .SH DESCRIPTION
+.PP
+\fB\-\-partition=N\fR reads partition N of a CMD image (see \fBs64ls \-\-partitions\fR) instead of its first.
 .PP
 With \fB\-d\fR, it writes every file of each disk or archive given (folders expanded) to \fB<outdir>/<the input's name>/\fR, each named as the window's Extract names it (unsafe characters made \fB_\fR, a GEOS VLIR file as \fBNAME.cvt\fR; a name already taken gets \fB (2)\fR), and says how many each gave.
 .PP

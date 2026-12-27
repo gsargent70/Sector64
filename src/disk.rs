@@ -24,6 +24,9 @@ pub struct Disk {
     /// Where the disk starts in `data`: 64 past an X64 file's header, else 0.
     /// The header is kept, so the image saves back as the X64 it came from.
     base: usize,
+    /// For a partition of a CMD image, its number. `data` is then the whole
+    /// image, and `base` where the partition starts in it.
+    part: Option<u8>,
     /// For a disk read from a G64 or NIB: what that held that the disk
     /// can't (sectors held twice, tracks past 35, half tracks).
     g64: Option<crate::g64::G64Extras>,
@@ -90,6 +93,12 @@ impl Disk {
     /// for data reads.
     pub fn load(bytes: impl Into<Vec<u8>>) -> Result<Disk> {
         let mut data = bytes.into();
+        // A CMD image with a partition table opens at its first partition
+        // that holds a disk.
+        if let Some(table) = crate::partition::table(&data) {
+            let first = table.first_disk().ok_or(Error::NoPartition(0))?.number;
+            return Disk::load_partition(data, first);
+        }
         // An X64 is a disk with a 64-byte header in front: read past it.
         let base = if data.len() > X64_HEADER && data.starts_with(&X64_MAGIC) {
             X64_HEADER
@@ -155,6 +164,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base,
+            part: None,
             g64,
             raw_format,
             cwd: None,
@@ -169,6 +179,46 @@ impl Disk {
         Ok(disk)
     }
 
+    /// Open partition `number` of a CMD image (D1M, D2M, D4M or DHD): see
+    /// [`crate::partition`]. The disk keeps the whole image, so
+    /// [`Disk::as_bytes`] after an edit is the image with that partition
+    /// changed. [`Error::NoPartition`] when the image has no such
+    /// partition, or it doesn't hold a disk (a print buffer, say).
+    pub fn load_partition(bytes: impl Into<Vec<u8>>, number: u8) -> Result<Disk> {
+        let data = bytes.into();
+        let none = Error::NoPartition(number);
+        let table = crate::partition::table(&data).ok_or(none.clone())?;
+        let p = table.get(number).ok_or(none.clone())?;
+        let geom = crate::partition::geometry(&data, p).ok_or(none)?;
+        Ok(Disk {
+            geom,
+            track_count: geom.tracks(),
+            data_len: geom.total_blocks() as usize * BLOCK_SIZE,
+            dos: DosFormat::Cbm,
+            base: p.offset,
+            part: Some(number),
+            g64: None,
+            raw_format: None,
+            cwd: None,
+            data,
+        })
+    }
+
+    /// Which partition of a CMD image this disk is, if it's one.
+    pub fn partition(&self) -> Option<u8> {
+        self.part
+    }
+
+    /// The partition table of the CMD image this disk is a partition of.
+    pub fn partitions(&self) -> Option<crate::partition::Table> {
+        self.part.and_then(|_| crate::partition::table(&self.data))
+    }
+
+    /// Another partition of the same image, with this disk's changes kept.
+    pub fn open_partition(&self, number: u8) -> Result<Disk> {
+        Disk::load_partition(self.data.clone(), number)
+    }
+
     /// Create a blank, freshly formatted 35-track disk with the given name and
     /// id, ready for [`Disk::write_file`].
     pub fn format(name: &str, id: &str) -> Disk {
@@ -181,6 +231,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            part: None,
             g64: None,
             raw_format: None,
             cwd: None,
@@ -281,20 +332,27 @@ impl Disk {
     /// read error it got (`$02` for error 20 up to `$0B` for 29, `$0F` for
     /// 74). A G64 gets one when a sector didn't decode.
     pub fn error_table(&self) -> Option<&[u8]> {
+        if self.part.is_some() {
+            return None; // what follows a partition is the next one
+        }
         let n = self.geom.total_blocks() as usize;
         let table = self.data.get(self.base + self.data_len..)?;
         (table.len() == n).then_some(table)
     }
 
     /// The disk alone, without an X64 file's header: what a `.d64` (or
-    /// other plain image) of it holds.
+    /// other plain image) of it holds. For a partition of a CMD image, the
+    /// partition alone.
     pub fn image_bytes(&self) -> &[u8] {
-        &self.data[self.base..]
+        match self.part {
+            Some(_) => &self.data[self.base..self.base + self.data_len],
+            None => &self.data[self.base..],
+        }
     }
 
     /// Whether the image came from an X64 file (see [`Disk::as_bytes`]).
     pub fn is_x64(&self) -> bool {
-        self.base != 0
+        self.base != 0 && self.part.is_none()
     }
 
     pub fn track_count(&self) -> u8 {
@@ -355,6 +413,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            part: None,
             g64: None,
             raw_format: None,
             cwd: None,
@@ -434,6 +493,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            part: None,
             g64: None,
             raw_format: None,
             cwd: None,
@@ -497,6 +557,7 @@ impl Disk {
             data_len,
             dos: DosFormat::Cbm,
             base: 0,
+            part: None,
             g64: None,
             raw_format: None,
             cwd: None,

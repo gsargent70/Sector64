@@ -78,6 +78,48 @@ fn is_broken_pipe(e: &io::Error) -> bool {
 #[allow(unused_imports)]
 pub use sector64::anyfile::{load_any, lone_prg, Loaded};
 
+/// The partition `--partition=N` asked for (0: none). One per run, so it's
+/// kept here instead of being handed to every function that loads a disk.
+#[allow(dead_code)]
+static PARTITION: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Take `arg` if it's `--partition=N`: `None` when it's something else,
+/// and an error when N isn't a partition number.
+#[allow(dead_code)]
+pub fn partition_option(arg: &str) -> Option<Result<(), String>> {
+    let n = arg.strip_prefix("--partition=")?;
+    Some(match n.parse::<u8>() {
+        Ok(n @ 1..=254) => {
+            PARTITION.store(n, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        }
+        _ => Err(format!(
+            "--partition takes a number from 1 to 254, not '{n}'"
+        )),
+    })
+}
+
+/// `disk`, or the partition of its image that `--partition=N` asked for.
+#[allow(dead_code)]
+pub fn chosen_partition(disk: sector64::Disk, shown: &str) -> Result<sector64::Disk, String> {
+    match PARTITION.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => Ok(disk),
+        _ if disk.partition().is_none() => Err(format!(
+            "{shown}: --partition is for CMD images with partitions (D1M, D2M, D4M, DHD)"
+        )),
+        n => disk.open_partition(n).map_err(|e| format!("{shown}: {e}")),
+    }
+}
+
+/// [`load_any`], then [`chosen_partition`] for a disk.
+#[allow(dead_code)]
+pub fn load_chosen(path: &std::path::Path) -> Result<Loaded, String> {
+    match load_any(path)? {
+        Loaded::Disk(d) => chosen_partition(d, &path.display().to_string()).map(Loaded::Disk),
+        other => Ok(other),
+    }
+}
+
 /// A JSON value, for the tools' `--json` output. The core library has no
 /// dependencies, so this is a small writer of its own.
 pub enum Json {

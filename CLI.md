@@ -80,8 +80,24 @@ s64conv -d d81s --to d81 old/*.d64   # convert many
 ### `s64ls` — list disks and archives
 
 ```
-s64ls [--json | --petscii] [-r] <disk, archive, zip or folder>...
+s64ls [--json | --petscii] [--partitions | --partition=N] [-r] <disk, archive, zip or folder>...
 ```
+
+A CMD image (D1M, D2M, D4M, or a DHD hard drive) can hold several
+partitions, each a disk in itself. `--partitions` lists them, and
+`--partition=N` lists the files in partition N instead of the first:
+
+```
+$ s64ls --partitions work.d2m
+D2M image, 2 partitions
+  1  1581            3200 blocks  "GASS CPORT"
+  2  1581            3200 blocks  "GASS RAW/REU"
+$ s64ls --partition=2 work.d2m
+```
+
+With `--json`, `--partitions` gives `image` and `partitions` (each with
+`number`, `type`, `name` and `blocks`). `s64extract`, `s64conv` and
+`s64write` take `--partition=N` too.
 
 With `--petscii`, a disk's directory is written to stdout as the bytes a
 C64 prints after `LOAD"$",8` and `LIST`: each line as the drive sends it
@@ -129,9 +145,12 @@ archive: `name`, `format` (e.g. `"Lynx archive"`), and `files`, each with
 ### `s64extract` — extract one file to stdout
 
 ```
-s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] <image> <name>
-s64extract [-r] -d <outdir> <disk, archive or folder>...
+s64extract [--list[=v2|3.5|4.0|7.0|simons] | --text | --asm[=64tass|acme]] [--partition=N] <image> <name>
+s64extract [--partition=N] [-r] -d <outdir> <disk, archive or folder>...
 ```
+
+`--partition=N` reads partition N of a CMD image (see `s64ls
+--partitions`) instead of its first.
 
 With `-d`, it writes every file of each disk or archive given (folders
 expanded) to `<outdir>/<the input's name>/`, each named as the window's
@@ -595,8 +614,8 @@ $ s64cat dups c64.cat
 ### `s64conv` — convert a disk or archive to another format
 
 ```
-s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
-s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
+s64conv [--force] [--partition=N] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
+s64conv [--force] [--partition=N] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
 s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> <input or folder>...
 ```
@@ -605,6 +624,10 @@ The second form converts many at once: each input (folders expanded) to
 `<outdir>/<its name>.<format>`, one `wrote` line each. An output already
 there is left alone unless given `--force`, and two inputs with the same
 name don't overwrite each other.
+
+`--partition=N` converts partition N of a CMD image (D1M, D2M, D4M or
+DHD) instead of its first: `s64conv --partition=3 drive.dhd games.d81`
+pulls a partition out as a disk of its own.
 
 Writes every file of a disk image (D64, D71, D81, D80, D82, X64, G64, NIB, NBZ, D2M, or a
 Zip-Code set) or archive (any Sector64 reads) to a new disk or archive, whose
@@ -753,6 +776,10 @@ them back would lose the raw tracks. Make a D64 of it first with `s64conv`.
 
 Creates and edits a D64, D71, D81, D80 or D82 image in place (CMD-native
 D2M images and X64 files can be edited too; an X64 keeps its header). Edits are written back to the same file.
+
+`--partition=N` before the command edits partition N of a CMD image (D1M,
+D2M, D4M or DHD) instead of its first, and leaves the others as they are:
+`s64write --partition=2 add drive.dhd MENU menu.prg`.
 
 - `format` writes a fresh, empty image (a D64 unless you say `d71`,
   `d81`, `d80` or `d82`). It won't replace an existing file. A 40-track

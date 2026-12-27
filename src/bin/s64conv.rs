@@ -39,9 +39,9 @@ use sector64::device::{self, Device, Outcome};
 
 const ABOUT: &str = "convert a disk or archive to another format";
 
-const USAGE: &str = "usage: s64conv [--force] [--names path|name] <input> \
+const USAGE: &str = "usage: s64conv [--force] [--partition=N] [--names path|name] <input> \
                      <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>\n       \
-                     s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> \
+                     s64conv [--force] [--partition=N] [--names path|name] [-r] -d <outdir> --to <format> \
                      <input or folder>...\n       \
                      s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>\n       \
                      s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> \
@@ -61,6 +61,12 @@ fn main() -> ExitCode {
     while let Some(arg) = args.next() {
         match arg.to_str().filter(|a| a.starts_with('-') && a.len() > 1) {
             Some("--force") => force = true,
+            Some(o) if o.starts_with("--partition=") => {
+                if let Some(Err(e)) = common::partition_option(o) {
+                    eprintln!("s64conv: {e}");
+                    return ExitCode::from(TROUBLE);
+                }
+            }
             Some("-r" | "--recursive") => recursive = true,
             Some(o @ ("-d" | "--to")) => {
                 let Some(v) = args.next() else {
@@ -215,7 +221,7 @@ fn convert(path: &Path, to: Target, names: FlatNames) -> Result<Converted, Strin
     if let Some(file) = common::lone_prg(path)? {
         return Ok(convert_files(&file.name.clone(), &[file], to));
     }
-    match common::load_any(path)? {
+    match common::load_chosen(path)? {
         Loaded::Disk(disk) => {
             convert_disk_with(&disk, to, names).map_err(|e| format!("{}: {e}", path.display()))
         }
@@ -390,7 +396,10 @@ fn batch(
     let mut written: Vec<std::path::PathBuf> = Vec::new();
     let mut partial = false;
     for input in &paths {
-        let stem = input.file_stem().unwrap_or(input.as_os_str()).to_string_lossy();
+        let stem = input
+            .file_stem()
+            .unwrap_or(input.as_os_str())
+            .to_string_lossy();
         let output = outdir.join(format!("{stem}.{fmt}"));
         if written.contains(&output) {
             eprintln!(
@@ -402,7 +411,10 @@ fn batch(
             continue;
         }
         if output.exists() && !force {
-            eprintln!("s64conv: {} already exists (--force replaces it)", output.display());
+            eprintln!(
+                "s64conv: {} already exists (--force replaces it)",
+                output.display()
+            );
             partial = true;
             continue;
         }

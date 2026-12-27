@@ -82,6 +82,7 @@ for itself.
 
 Disk images (read):
     .d64  .d71  .d81  .d80  .d82  .x64  .g64  .d2m
+    .d1m  .d4m  .dhd   (CMD FD floppies and CMD hard drives)
     .nib  .nbz   (what nibtools reads from a 1541 disk)
     Zip-Code sets  (1!NAME … 4!NAME — open any one of the four
                     parts; all four must be in the same folder)
@@ -302,6 +303,18 @@ COLUMNS AND TYPE BADGES
 
 Columns are padded to line up, so sizes and units sit in neat
 columns however long the names are.
+
+A CMD image (D1M, D2M, D4M, or a DHD hard drive) can hold several
+partitions, each a disk in itself: a 1541, 1571 or 1581 disk, or a
+CMD native one. It opens at its first partition. When there's more
+than one, a Partition box above the files shows which one you're
+looking at (its number, name and kind) and switches to another.
+Print buffers, CP/M and foreign partitions are listed but can't be
+opened. What you change in one partition stays in the image while
+you look at another, and Save writes the whole image back. Save As
+with a plain disk's name (.d64, .d71, .d81) saves just the
+partition shown, as a disk of its own. A hard-drive image over
+32 MB opens read-only (the s64write command edits those).
 
 A CMD disk (D2M or DNP) can have subdirectories, listed as DIR
 rows. Enter or a double-click on one opens it in the pane, and the
@@ -1255,7 +1268,7 @@ run on into the next block. After the last block it goes on from
 the first, and says so. Back returns to where you were.
 
 The editor shows the disk in the focused pane. Read-only disks
-(G64, D2M partitions, Zip-Code sets) can be viewed but not
+(G64, large hard-drive images, Zip-Code sets) can be viewed but not
 changed. Esc or Close hides the window.
 
 Take care: the editor changes exactly the bytes you type, with no

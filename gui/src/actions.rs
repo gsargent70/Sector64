@@ -455,8 +455,8 @@ impl App {
                     "Commodore disks & archives",
                     &[
                         "d64", "d71", "d81", "d80", "d82", "x64", "g64", "nib", "nbz", "d2m",
-                        "arc", "sda", "lha", "lzh", "sfx", "lbr", "t64", "lnx", "wr3", "p00",
-                        "sid", "zip", "tap", "crt",
+                        "d1m", "d4m", "dhd", "arc", "sda", "lha", "lzh", "sfx", "lbr", "t64",
+                        "lnx", "wr3", "p00", "sid", "zip", "tap", "crt",
                     ],
                 );
                 self.ask(Pick::File, dlg, |app, p| {
@@ -597,6 +597,7 @@ impl App {
                 self.status = "Cleared the recent-files list".into();
             }
             Act::Sort(key) => self.pane.cycle_sort(key),
+            Act::Partition(n) => self.show_partition(n),
             Act::ExtractSelected => self.extract_selected(),
             Act::ExtractAll => self.extract_all(),
             Act::Create if self.pane.is_dirty() => self.confirm = Some(Confirm::NewDisk),
@@ -856,6 +857,13 @@ impl App {
                 Geometry::Cbm1541 { .. } => "d64",
                 Geometry::Cbm1571 => "d71",
                 Geometry::Cbm1581 => "d81",
+                // VICE starts from an image's first partition, and a
+                // native partition is no disk on its own.
+                Geometry::CmdNative { .. } if disk.partition().is_some() => {
+                    return Err("VICE can't start from a native partition of a CMD image; \
+                                convert it to a D81 first (File > Convert To)"
+                        .into())
+                }
                 Geometry::CmdNative { .. } => "d2m",
                 Geometry::Cbm8050 | Geometry::Cbm8250 => {
                     return Err("an 8050 or 8250 disk is for a PET or CBM-II drive; \
@@ -2388,8 +2396,12 @@ impl App {
             return;
         };
         if save_as || ed.path.is_none() {
-            let dlg = rfd::FileDialog::new()
-                .add_filter("disk image", &["d64", "d71", "d81", "d80", "d82", "d2m"]);
+            let dlg = rfd::FileDialog::new().add_filter(
+                "disk image",
+                &[
+                    "d64", "d71", "d81", "d80", "d82", "d1m", "d2m", "d4m", "dhd",
+                ],
+            );
             let dlg = if let Some(p) = &ed.path {
                 dlg.set_directory(p.parent().unwrap_or(Path::new(".")))
                     .set_file_name(p.file_name().and_then(|n| n.to_str()).unwrap_or("disk.d64"))
@@ -2402,6 +2414,48 @@ impl App {
         }
     }
 
+    /// Show partition `n` of the open CMD image. Changes made to the one
+    /// shown before stay in the image.
+    pub(crate) fn show_partition(&mut self, n: u8) {
+        let Some(disk) = self.pane.map_disk() else {
+            return;
+        };
+        if disk.partition() == Some(n) {
+            return;
+        }
+        let opened = match disk.open_partition(n) {
+            Ok(d) => d,
+            Err(e) => {
+                self.status = format!("Can't show partition {n}: {e}");
+                return;
+            }
+        };
+        let name = opened
+            .partitions()
+            .and_then(|t| t.get(n).map(|p| p.name.clone()))
+            .unwrap_or_default();
+        if let Some(ed) = &mut self.pane.disk {
+            ed.disk = opened;
+            self.pane.refresh();
+        } else {
+            let (title, nodes) = disk_nodes(&opened);
+            let note = self
+                .pane
+                .title
+                .rfind("   (")
+                .map_or(String::new(), |i| self.pane.title[i..].to_string());
+            self.pane.title = format!("{title}{note}");
+            self.pane.nodes = nodes;
+            self.pane.ro_disk = Some(opened);
+            self.pane.forget_derived();
+        }
+        self.pane.marked.clear();
+        self.pane.filter.clear();
+        self.pane.selected = (!self.pane.nodes.is_empty()).then_some(0);
+        self.validation.clear();
+        self.status = format!("Partition {n}, \"{name}\"");
+    }
+
     /// Write the open disk to `path`, which becomes its file.
     pub(crate) fn save_to(&mut self, path: PathBuf) {
         let Some(ed) = &mut self.pane.disk else {
@@ -2411,7 +2465,16 @@ impl App {
         let x64 = path
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("x64"));
-        let bytes = if x64 {
+        // A partition is saved with the rest of its image, unless it's
+        // saved as a disk of its own (a .d81, say).
+        let whole = ed.disk.partition().is_some()
+            && path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                matches!(
+                    e.to_ascii_lowercase().as_str(),
+                    "d1m" | "d2m" | "d4m" | "dhd"
+                )
+            });
+        let bytes = if x64 || whole {
             ed.disk.as_bytes()
         } else {
             ed.disk.image_bytes()

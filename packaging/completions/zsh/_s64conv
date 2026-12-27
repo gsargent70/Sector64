@@ -3,6 +3,7 @@
 
 _arguments -s \
   '--force' \
+  '--partition=:value: ' \
   '--names:value: ' \
   '-r' \
   '-d' \

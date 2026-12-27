@@ -22,16 +22,24 @@ use sector64::Disk;
 
 const ABOUT: &str = "list disks and archives";
 
-const USAGE: &str = "usage: s64ls [--json | --petscii] [-r] <disk, archive, zip or folder>...";
+const USAGE: &str = "usage: s64ls [--json | --petscii] [--partitions | --partition=N] [-r] <disk, archive, zip or folder>...";
 
 fn main() -> ExitCode {
     common::help_and_version("s64ls", ABOUT, USAGE);
     let (mut json, mut recursive, mut petscii) = (false, false, false);
+    let mut partitions = false;
     let mut inputs = Vec::new();
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--json") => json = true,
             Some("--petscii") => petscii = true,
+            Some("--partitions") => partitions = true,
+            Some(a) if a.starts_with("--partition=") => {
+                if let Some(Err(e)) = common::partition_option(a) {
+                    eprintln!("s64ls: {e}");
+                    return ExitCode::from(2);
+                }
+            }
             Some("-r" | "--recursive") => recursive = true,
             Some(a) if a.starts_with('-') && a.len() > 1 => {
                 eprintln!("s64ls: unknown option {a}\n{USAGE}");
@@ -61,8 +69,20 @@ fn main() -> ExitCode {
             }
             outln!("==> {} <==", path.display());
         }
+        if partitions {
+            match partition_list(path, json) {
+                Ok(Some(j)) if many => listings.push(j),
+                Ok(Some(j)) => outln!("{}", j.render()),
+                Ok(None) => {}
+                Err(e) => {
+                    eprintln!("s64ls: {e}");
+                    failed = true;
+                }
+            }
+            continue;
+        }
         if petscii {
-            match common::load_any(path) {
+            match common::load_chosen(path) {
                 Ok(common::Loaded::Disk(d)) => match sector64::dirlisting::c64_listing(&d) {
                     Ok(lines) => common::write_stdout(&sector64::dirlisting::to_petscii(&lines)),
                     Err(e) => {
@@ -109,9 +129,65 @@ fn main() -> ExitCode {
     }
 }
 
+/// List a CMD image's partitions: printed, or (`json`) returned.
+fn partition_list(path: &Path, json: bool) -> Result<Option<Json>, String> {
+    let table = match common::load_any(path) {
+        Ok(common::Loaded::Disk(d)) => d.partitions(),
+        Ok(_) => None,
+        // An image whose partitions hold no disk still has a table.
+        Err(e) => match std::fs::read(path)
+            .ok()
+            .and_then(|b| sector64::partition::table(&b))
+        {
+            Some(t) => Some(t),
+            None => return Err(e),
+        },
+    };
+    let Some(table) = table else {
+        return Err(format!(
+            "{}: not a CMD image with partitions (D1M, D2M, D4M, DHD)",
+            path.display()
+        ));
+    };
+    if json {
+        let parts = table
+            .partitions
+            .iter()
+            .map(|p| {
+                Json::Obj(vec![
+                    ("number", Json::num(p.number)),
+                    ("type", Json::str(p.kind.name())),
+                    ("name", Json::str(p.name.clone())),
+                    ("blocks", Json::num(p.blocks)),
+                ])
+            })
+            .collect();
+        return Ok(Some(Json::Obj(vec![
+            ("image", Json::str(table.kind.name())),
+            ("partitions", Json::Arr(parts)),
+        ])));
+    }
+    let n = table.partitions.len();
+    outln!(
+        "{} image, {n} partition{}",
+        table.kind.name(),
+        if n == 1 { "" } else { "s" }
+    );
+    for p in &table.partitions {
+        outln!(
+            "{:>3}  {:<12}  {:>6} blocks  \"{}\"",
+            p.number,
+            p.kind.name(),
+            p.blocks,
+            p.name
+        );
+    }
+    Ok(None)
+}
+
 /// List one disk or archive: printed, or (`json`) returned.
 fn list(path: &Path, json: bool) -> Result<Option<Json>, String> {
-    let disk = match common::load_any(path)? {
+    let disk = match common::load_chosen(path)? {
         common::Loaded::Disk(d) => d,
         common::Loaded::Archive(name, label, files) => {
             if json {
@@ -132,7 +208,12 @@ fn list(path: &Path, json: bool) -> Result<Option<Json>, String> {
 fn print_listing(disk: &Disk) -> sector64::Result<()> {
     let header = disk.header()?;
     // Reverse-video header line, as `LOAD"$",8` would show it.
-    outln!("0 \"{:<16}\" {} {}", header.name, header.id, header.dos_type);
+    outln!(
+        "0 \"{:<16}\" {} {}",
+        header.name,
+        header.id,
+        header.dos_type
+    );
 
     // A CMD subdirectory's files follow it, by their paths.
     for t in disk.tree()? {
@@ -140,7 +221,14 @@ fn print_listing(disk: &Disk) -> sector64::Result<()> {
         let (splat, lock) = e.flags();
         // blocks, then "name" in quotes, then the type with its flags.
         let quoted = format!("\"{}\"", t.path);
-        outln!("{:<5}{:<18}{}{}{}", e.blocks, quoted, splat, e.file_type.mnemonic(), lock);
+        outln!(
+            "{:<5}{:<18}{}{}{}",
+            e.blocks,
+            quoted,
+            splat,
+            e.file_type.mnemonic(),
+            lock
+        );
     }
 
     match disk.blocks_free() {

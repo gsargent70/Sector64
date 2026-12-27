@@ -441,6 +441,8 @@ enum Act {
     PickOutDir,
     CopiedPath,
     Sort(SortKey),
+    /// Show another partition of the open CMD image.
+    Partition(u8),
     ExtractSelected,
     ExtractAll,
     Create,

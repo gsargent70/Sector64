@@ -342,6 +342,16 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   drive does). Only the slack after a file's last byte is masked: `c1541`
   leaves old bytes there, Sector64 writes zeros. Crossing to the other
   side of the directory, the count restarts at sector 0.
+- CMD partitions (`src/partition.rs`, FMT-25): a partition's `Disk` keeps
+  the whole image in `data` with `base` at the partition, so `as_bytes()`
+  is the image and `image_bytes()` the partition alone. Save a partition
+  with `as_bytes()`, or the rest of the image is lost. `c1541` can't make
+  D1M, D2M, D4M or DHD files and VICE has no CMD ROMs here, so the oracle
+  is `c1541` reading each partition written out as a plain disk
+  (`tests/d2m_samples.rs`, the sample with two 1581 partitions); DHD, D1M
+  and D4M are only tested with `partition::build`'s images. The CLI's
+  `--partition=N` is kept in a static in `src/bin/common/mod.rs`
+  (`chosen_partition`, `load_chosen`).
 - CMD native subdirectories (`src/cmddir.rs`, FMT-14) have no oracle:
   `c1541` can't make CMD images and VICE has no CMD ROM here. Fixtures are
   built from the published layout (`cmddir::tests::nested`, and
