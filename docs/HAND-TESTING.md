@@ -186,7 +186,7 @@ You need: a GEOS boot disk, in VICE or on a C64.
       Partition box should list the partitions with their right names and
       kinds, and each should show its files. By hand because no such file
       was to hand and nothing here makes one: the tests use images built
-      from the published layout. (FMT-25, #PRNUM, unreleased)
+      from the published layout. (FMT-25, #179, unreleased)
 
 You need: CMD disk images with subdirectories, and a CMD drive (or VICE
 with CMD's ROM).
