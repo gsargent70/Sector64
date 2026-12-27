@@ -3,9 +3,7 @@
 use crate::bam::{self, Bam, DosFormat};
 use crate::directory::{Entry, FileType, SLOTS_PER_SECTOR, SLOT_SIZE};
 use crate::error::{Error, Result};
-use crate::geometry::{
-    self, Geometry, BLOCK_SIZE, DIRECTORY_FIRST_SECTOR, DIRECTORY_TRACK,
-};
+use crate::geometry::{self, Geometry, BLOCK_SIZE, DIRECTORY_FIRST_SECTOR, DIRECTORY_TRACK};
 use crate::petscii;
 
 /// A loaded D64 disk image.
@@ -94,9 +92,15 @@ impl Disk {
     pub fn load(bytes: impl Into<Vec<u8>>) -> Result<Disk> {
         let mut data = bytes.into();
         // A CMD image with a partition table opens at its first partition
-        // that holds a disk.
+        // that holds a disk (one whose table entry is too small for its
+        // kind is passed over, so the others can still be reached).
         if let Some(table) = crate::partition::table(&data) {
-            let first = table.first_disk().ok_or(Error::NoPartition(0))?.number;
+            let first = table
+                .partitions
+                .iter()
+                .find(|p| crate::partition::geometry(&data, p).is_some())
+                .ok_or(Error::NoPartition(0))?
+                .number;
             return Disk::load_partition(data, first);
         }
         // An X64 is a disk with a 64-byte header in front: read past it.
@@ -147,7 +151,9 @@ impl Disk {
                     // rest of the image (e.g. the D2M system partition) is not
                     // part of the filesystem.
                     let tracks = data.get(2 * 256 + 8).copied().unwrap_or(25).max(1) as u32;
-                    Geometry::CmdNative { blocks: tracks * 256 }
+                    Geometry::CmdNative {
+                        blocks: tracks * 256,
+                    }
                 } else if data.get(1560 * 256 + 2) == Some(&b'D') {
                     Geometry::Cbm1581 // first 3200 blocks are a 1581 partition
                 } else {
@@ -273,8 +279,8 @@ impl Disk {
             b[0xAA] = petscii::PAD;
         }
         // First directory sector: empty, chain-terminated.
-        let dir_off = geometry::ts_to_offset(DIRECTORY_TRACK, DIRECTORY_FIRST_SECTOR, track_count)
-            .unwrap();
+        let dir_off =
+            geometry::ts_to_offset(DIRECTORY_TRACK, DIRECTORY_FIRST_SECTOR, track_count).unwrap();
         disk.data[dir_off] = 0;
         disk.data[dir_off + 1] = 0xFF;
 
@@ -440,9 +446,10 @@ impl Disk {
         }
 
         // Two BAM sectors: 40/1 covers tracks 1–40, 40/2 covers 41–80.
-        for (sector, next, lo, hi) in
-            [(1u8, (40u8, 2u8), 1u8, 40u8), (2u8, (0u8, 0xFFu8), 41u8, 80u8)]
-        {
+        for (sector, next, lo, hi) in [
+            (1u8, (40u8, 2u8), 1u8, 40u8),
+            (2u8, (0u8, 0xFFu8), 41u8, 80u8),
+        ] {
             let off = geom.ts_to_offset(40, sector).unwrap();
             let b = &mut disk.data[off..off + BLOCK_SIZE];
             b[0] = next.0;
@@ -785,7 +792,9 @@ impl Disk {
                 return Err(Error::FileChainCycle { track, sector });
             }
             if chain.len() >= max_blocks {
-                return Err(Error::FileTooLong { blocks: chain.len() });
+                return Err(Error::FileTooLong {
+                    blocks: chain.len(),
+                });
             }
             let block = self.block(track, sector)?;
             let (next_track, next_sector) = (block[0], block[1]);
@@ -884,7 +893,9 @@ impl Disk {
                 return Err(Error::FileChainCycle { track, sector });
             }
             if chain.len() >= max_blocks {
-                return Err(Error::FileTooLong { blocks: chain.len() });
+                return Err(Error::FileTooLong {
+                    blocks: chain.len(),
+                });
             }
             let block = self.block(track, sector)?;
             let (next_track, next_sector) = (block[0], block[1]);
@@ -924,7 +935,9 @@ impl Disk {
                     break 'outer; // end of the data-block list
                 }
                 if blocks.len() >= max_blocks {
-                    return Err(Error::FileTooLong { blocks: blocks.len() });
+                    return Err(Error::FileTooLong {
+                        blocks: blocks.len(),
+                    });
                 }
                 blocks.push((dt, ds));
                 off += 2;
@@ -957,8 +970,14 @@ impl Disk {
             };
             stream.extend_from_slice(&b[2..end]);
         }
-        let records = stream.chunks(record_len as usize).map(<[u8]>::to_vec).collect();
-        Ok(RelFile { record_len, records })
+        let records = stream
+            .chunks(record_len as usize)
+            .map(<[u8]>::to_vec)
+            .collect();
+        Ok(RelFile {
+            record_len,
+            records,
+        })
     }
 
     // --- writing -------------------------------------------------------------
@@ -1569,7 +1588,10 @@ mod tests {
 
     #[test]
     fn rejects_bad_size() {
-        assert_eq!(Disk::load(vec![0u8; 123]).err(), Some(Error::UnknownImageSize(123)));
+        assert_eq!(
+            Disk::load(vec![0u8; 123]).err(),
+            Some(Error::UnknownImageSize(123))
+        );
     }
 
     #[test]
@@ -1580,7 +1602,10 @@ mod tests {
         img[off] = 18;
         img[off + 1] = 1;
         let disk = Disk::load(img).unwrap();
-        assert!(matches!(disk.directory(), Err(Error::DirectoryCycle { .. })));
+        assert!(matches!(
+            disk.directory(),
+            Err(Error::DirectoryCycle { .. })
+        ));
     }
 
     #[test]
@@ -1593,7 +1618,10 @@ mod tests {
         let disk = Disk::load(img).unwrap();
         assert!(matches!(
             disk.directory(),
-            Err(Error::InvalidTrackSector { track: 99, sector: 9 })
+            Err(Error::InvalidTrackSector {
+                track: 99,
+                sector: 9
+            })
         ));
     }
 
@@ -1647,7 +1675,10 @@ mod tests {
         let disk = Disk::load(img).unwrap();
         assert!(matches!(
             disk.read_file(17, 0),
-            Err(Error::FileChainCycle { track: 17, sector: 0 })
+            Err(Error::FileChainCycle {
+                track: 17,
+                sector: 0
+            })
         ));
     }
 
@@ -1923,7 +1954,8 @@ mod tests {
     fn write_spills_to_second_directory_sector() {
         let mut disk = Disk::format("d", "01");
         for i in 0..12u8 {
-            disk.write_file(&format!("f{i}"), FileType::Prg, &[i; 10]).unwrap();
+            disk.write_file(&format!("f{i}"), FileType::Prg, &[i; 10])
+                .unwrap();
         }
         let disk = Disk::load(disk.as_bytes().to_vec()).unwrap();
         assert_eq!(disk.directory().unwrap().len(), 12); // needs 2 directory sectors
@@ -1997,7 +2029,8 @@ mod tests {
 
         let data: Vec<u8> = (0..2000u32).map(|x| (x * 7) as u8).collect(); // 8 blocks
         disk.write_file("payload", FileType::Prg, &data).unwrap();
-        disk.write_file("second", FileType::Seq, &[0xEE; 50]).unwrap();
+        disk.write_file("second", FileType::Seq, &[0xEE; 50])
+            .unwrap();
 
         let disk = Disk::load(disk.as_bytes().to_vec()).unwrap();
         assert_eq!(disk.geometry(), Geometry::Cbm1581);
@@ -2033,8 +2066,13 @@ mod tests {
         let disk = Disk::load(disk.as_bytes().to_vec()).unwrap();
         assert_eq!(disk.geometry(), Geometry::Cbm1571);
         let e = disk.find_entry("big").unwrap().unwrap();
-        let chain = disk.file_block_chain(e.first_track, e.first_sector).unwrap();
-        assert!(chain.iter().any(|&(t, _)| t > 35), "file should reach side 1");
+        let chain = disk
+            .file_block_chain(e.first_track, e.first_sector)
+            .unwrap();
+        assert!(
+            chain.iter().any(|&(t, _)| t > 35),
+            "file should reach side 1"
+        );
         assert_eq!(disk.read_entry(&e).unwrap(), data);
         assert!(disk.validate().unwrap().is_clean());
         assert_eq!(disk.blocks_free().unwrap(), 1328 - n_blocks as u16);

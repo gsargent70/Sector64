@@ -899,3 +899,55 @@ fn a_large_hard_drive_image_opens_read_only_and_still_switches() {
     );
     assert!(app.pane.read_only_disk);
 }
+
+/// A CMD image under a name that isn't a CMD one (a backup, say) is still
+/// saved whole: only a plain disk's name gets the partition alone.
+#[test]
+fn a_cmd_image_under_another_name_is_saved_whole() {
+    let dir = scratch("cmd-other-name");
+    let image = cmd_image(sector64::partition::ContainerKind::D2m);
+    for name in ["backup.img", "fd.d2m.bak", "noext"] {
+        let path = dir.join(name);
+        std::fs::write(&path, &image).unwrap();
+        let mut app = App::default();
+        app.open(&path);
+        assert!(app.pane.disk.is_some(), "{name}: {}", app.status);
+        app.add("NEW".into(), &[7; 2000]);
+        app.save_to(path.clone());
+        let saved = std::fs::read(&path).unwrap();
+        assert_eq!(saved.len(), image.len(), "{name}: the whole image");
+        for n in [2, 3] {
+            let was = Disk::load_partition(image.clone(), n).unwrap();
+            let now = Disk::load_partition(saved.clone(), n).unwrap();
+            assert!(was.image_bytes() == now.image_bytes(), "{name}: {n}");
+        }
+    }
+}
+
+/// The Sector and Hex Editors' unwritten changes belong to the partition
+/// they were made on: showing another one drops them.
+#[test]
+fn unwritten_block_edits_dont_follow_to_another_partition() {
+    let dir = scratch("cmd-sector");
+    let path = dir.join("fd.d4m");
+    std::fs::write(&path, cmd_image(sector64::partition::ContainerKind::D4m)).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    app.apply(Act::SectorOpen(18, 0));
+    app.sector_sync();
+    app.sector.place(2);
+    app.sector.type_digit(0xF);
+    assert!(app.sector.modified());
+
+    app.apply(Act::Partition(2));
+    let before = app.pane.map_disk().unwrap().block(18, 0).unwrap().to_vec();
+    app.sector_sync();
+    assert!(!app.sector.modified());
+    assert_eq!(app.sector.buf[..], before[..]);
+    app.apply(Act::SectorWrite);
+    let after = app.pane.map_disk().unwrap().block(18, 0).unwrap().to_vec();
+    assert!(
+        after == before,
+        "partition 2's header block was written over"
+    );
+}

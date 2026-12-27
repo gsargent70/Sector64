@@ -122,6 +122,9 @@ fn agent() -> ureq::Agent {
         .user_agent(&format!("Sector64/{}", env!("CARGO_PKG_VERSION")))
         .timeout_connect(Duration::from_secs(5))
         .timeout(Duration::from_secs(60))
+        // The password goes only to the address typed, never on to
+        // wherever an answer points.
+        .redirects(0)
         .build()
 }
 
@@ -464,6 +467,34 @@ pub(crate) mod tests {
         assert!(info(&target("", ""))
             .unwrap_err()
             .starts_with("Enter the Ultimate's address"));
+    }
+
+    /// An answer that points somewhere else isn't followed, so the
+    /// password never reaches another address.
+    #[test]
+    fn the_password_isnt_carried_to_where_an_answer_points() {
+        let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        other.set_nonblocking(true).unwrap();
+        let there = other.local_addr().unwrap();
+        let first = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = first.local_addr().unwrap().to_string();
+        std::thread::spawn(move || {
+            let (mut stream, _) = first.accept().unwrap();
+            let mut line = String::new();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
+                line.clear();
+            }
+            let answer = format!(
+                "HTTP/1.1 302 Found\r\nLocation: http://{there}/v1/info\r\n\
+                 Content-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(answer.as_bytes()).unwrap();
+        });
+        let e = info(&target(&address, "secret")).unwrap_err();
+        assert!(!e.is_empty());
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(other.accept().is_err(), "the redirect was followed");
     }
 
     #[test]

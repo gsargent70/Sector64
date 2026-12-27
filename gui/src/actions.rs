@@ -1307,10 +1307,14 @@ impl App {
 
     /// Which disk the Sector Editor should show: the focused pane's file.
     pub(crate) fn sector_source(&self) -> String {
+        // With the partition shown, so unwritten changes to a block of
+        // one partition are never written to another's.
+        let partition = self.pane.map_disk().and_then(Disk::partition);
         format!(
-            "{}|{}",
+            "{}|{}|{}",
             self.pane.opened_path.as_deref().unwrap_or(""),
-            self.focus_right
+            self.focus_right,
+            partition.unwrap_or(0)
         )
     }
 
@@ -2465,20 +2469,22 @@ impl App {
         let Some(ed) = &mut self.pane.disk else {
             return;
         };
-        // An X64 keeps its header only when it's saved as an X64.
-        let x64 = path
+        let ext = path
             .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("x64"));
+            .and_then(|e| e.to_str())
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_default();
         // A partition is saved with the rest of its image, unless it's
-        // saved as a disk of its own (a .d81, say).
-        let whole = ed.disk.partition().is_some()
-            && path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-                matches!(
-                    e.to_ascii_lowercase().as_str(),
-                    "d1m" | "d2m" | "d4m" | "dhd"
-                )
-            });
-        let bytes = if x64 || whole {
+        // saved as a disk of its own (a .d81, say): under any other name
+        // the file would otherwise lose its other partitions.
+        let bytes = if ed.disk.partition().is_some() {
+            if matches!(ext.as_str(), "d64" | "d71" | "d81" | "dnp" | "x64") {
+                ed.disk.image_bytes()
+            } else {
+                ed.disk.as_bytes()
+            }
+        } else if ext == "x64" {
+            // An X64 keeps its header only when it's saved as an X64.
             ed.disk.as_bytes()
         } else {
             ed.disk.image_bytes()

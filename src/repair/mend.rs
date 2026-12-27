@@ -40,6 +40,10 @@ pub(super) struct GeosMend {
     pub reason: String,
 }
 
+/// Why a mend is refused when it's no longer the one the plan showed.
+const NOT_AS_PLANNED: &str =
+    "a file this repair's earlier fixes changed: look at the disk again and repair what's left";
+
 /// What a REL file's side sectors say, read as far as they can be.
 struct Sides {
     /// The super side sector, where the file has one.
@@ -258,14 +262,21 @@ impl Disk {
     }
 
     /// Mend the REL file in directory slot `at`, as [`Disk::rel_mend`] says.
-    pub(super) fn mend_rel(&mut self, at: Slot) -> Result<()> {
+    ///
+    /// `blocks` and `recovered` are what the plan said it would keep and
+    /// link back in. The disk may have changed since, by the fixes before
+    /// this one: if the mend would now be another one, nothing is done and
+    /// the repair fails.
+    pub(super) fn mend_rel(&mut self, at: Slot, blocks: usize, recovered: usize) -> Result<()> {
         let Some(index) = self.all_slots()?.iter().position(|(s, _)| *s == at) else {
             return Ok(());
         };
         let map = self.block_map();
         let e = map.files[index].clone();
-        let Ok(Some(m)) = self.rel_mend(&map, index, &e) else {
-            return Ok(());
+        let m = match self.rel_mend(&map, index, &e) {
+            Ok(Some(m)) if m.chain.len() == blocks && m.recovered == recovered => m,
+            Ok(None) => return Ok(()),
+            _ => return Err(Error::CannotEdit(NOT_AS_PLANNED)),
         };
         for (k, &(t, s)) in m.chain.iter().enumerate() {
             match (m.chain.get(k + 1), m.end) {
@@ -375,15 +386,17 @@ impl Disk {
     }
 
     /// Mend the GEOS file in directory slot `at`, as [`Disk::geos_mend`]
-    /// says.
-    pub(super) fn mend_geos(&mut self, at: Slot) -> Result<()> {
+    /// says. `cut` and `emptied` are the plan's, as in [`Disk::mend_rel`].
+    pub(super) fn mend_geos(&mut self, at: Slot, cut: usize, emptied: usize) -> Result<()> {
         let Some(index) = self.all_slots()?.iter().position(|(s, _)| *s == at) else {
             return Ok(());
         };
         let before = self.block_map();
         let e = before.files[index].clone();
-        if !matches!(self.geos_mend(&before, &e), Ok(Some(_))) {
-            return Ok(());
+        match self.geos_mend(&before, &e) {
+            Ok(Some(m)) if m.cut == cut && m.emptied == emptied => {}
+            Ok(None) => return Ok(()),
+            _ => return Err(Error::CannotEdit(NOT_AS_PLANNED)),
         }
         // The readable part of the chain from (`t`, `s`).
         let readable = |d: &Disk, t: u8, s: u8| -> Vec<(u8, u8)> {

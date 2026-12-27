@@ -434,8 +434,17 @@ mod tests {
             Disk::load_partition(Disk::format("A", "B").as_bytes().to_vec(), 1).err(),
             Some(Error::NoPartition(1))
         );
-        // A print buffer and a partition that runs off the image.
+        // A first partition too small for the disk it says it holds is
+        // passed over: the image opens at the next one.
         let at = (80 * 80 + 8) * 256;
+        let mut small = image.clone();
+        small[at + 32 + 0x1D..at + 32 + 0x20].copy_from_slice(&[0, 0, 50]);
+        assert_eq!(
+            Disk::load_partition(small.clone(), 1).err(),
+            Some(Error::NoPartition(1))
+        );
+        assert_eq!(Disk::load(small).unwrap().partition(), Some(2));
+        // A print buffer and a partition that runs off the image.
         image[at + 32 + 2] = 6;
         image[at + 64 + 0x15] = 0x7F;
         let t = table(&image).unwrap();

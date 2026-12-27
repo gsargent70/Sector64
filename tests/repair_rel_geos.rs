@@ -633,3 +633,53 @@ fn random_damage_to_rel_and_geos_files() {
         }
     }
 }
+
+/// Two REL files with broken chains on a full disk, the blocks past each
+/// break marked free (as a drive's VALIDATE leaves them): mending the first
+/// mustn't write its new side sectors over blocks the second gets back.
+#[test]
+fn mending_one_rel_file_leaves_the_blocks_another_gets_back() {
+    let mut d = Disk::format("REL", "R1");
+    let one = records(1, 100, 120);
+    let two = records(2, 100, 120);
+    d.write_rel("ONE", 100, &one).unwrap();
+    d.write_rel("TWO", 100, &two).unwrap();
+    let room = d.blocks_free().unwrap() as usize * 254;
+    d.write_file("FILL", FileType::Seq, &vec![3; room]).unwrap();
+    assert_eq!(d.blocks_free().unwrap(), 0);
+    // TWO, on the higher tracks, is listed and so mended first: the blocks
+    // ONE gets back come before TWO's old side sector among the free ones.
+    let dir = d.block_mut(18, 1).unwrap();
+    let (a, b) = dir.split_at_mut(32);
+    a[2..32].swap_with_slice(&mut b[2..32]);
+
+    for name in ["ONE", "TWO"] {
+        let e = d.find_entry(name).unwrap().unwrap();
+        let chain = d.file_block_chain(e.first_track, e.first_sector).unwrap();
+        let k = chain.len() / 3;
+        d.block_mut(chain[k].0, chain[k].1).unwrap()[..2].copy_from_slice(&[230, 1]);
+        // Free in the 1541's BAM: a count and three bitmap bytes a track.
+        for &(t, s) in &chain[k + 1..] {
+            let bam = d.block_mut(18, 0).unwrap();
+            let at = 4 * usize::from(t);
+            bam[at] += 1;
+            bam[at + 1 + usize::from(s / 8)] |= 1 << (s % 8);
+        }
+    }
+
+    let plan = d.repair_plan();
+    let texts: Vec<String> = plan.choices.iter().map(|c| c.fix.to_string()).collect();
+    assert!(
+        texts.iter().filter(|t| t.contains("back in from")).count() == 2,
+        "{texts:?}"
+    );
+    d.repair(&plan).unwrap();
+    for (name, want) in [("ONE", &one), ("TWO", &two)] {
+        let e = d.find_entry(name).unwrap().unwrap();
+        assert!(
+            &d.read_rel(&e).unwrap().records.concat() == want,
+            "{name} reads differently"
+        );
+    }
+    assert!(d.repair_plan().choices.is_empty());
+}

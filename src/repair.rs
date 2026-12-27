@@ -508,14 +508,36 @@ impl Disk {
                 }
             }
         }
+        // The blocks a REL file gets back are in no chain yet, and may be
+        // free in the BAM: taken now, so no other mend writes its new side
+        // sectors on them.
+        for fix in plan.chosen() {
+            if let Fix::RebuildRel {
+                file, recovered, ..
+            } = fix
+            {
+                if !removed.contains(file) {
+                    for &(t, s) in recovered {
+                        disk.bam_set(t, s, true);
+                    }
+                }
+            }
+        }
         for fix in plan.chosen() {
             match fix {
-                Fix::RebuildRel { file, .. } if !removed.contains(file) => {
-                    disk.mend_rel(slot(*file)?.0)?;
+                Fix::RebuildRel {
+                    file,
+                    blocks,
+                    recovered,
+                    ..
+                } if !removed.contains(file) => {
+                    disk.mend_rel(slot(*file)?.0, *blocks, recovered.len())?;
                     applied += 1;
                 }
-                Fix::MendGeos { file, .. } if !removed.contains(file) => {
-                    disk.mend_geos(slot(*file)?.0)?;
+                Fix::MendGeos {
+                    file, cut, emptied, ..
+                } if !removed.contains(file) => {
+                    disk.mend_geos(slot(*file)?.0, *cut, *emptied)?;
                     applied += 1;
                 }
                 _ => {}

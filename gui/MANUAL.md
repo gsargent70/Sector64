@@ -312,8 +312,11 @@ looking at (its number, name and kind) and switches to another.
 Print buffers, CP/M and foreign partitions are listed but can't be
 opened. What you change in one partition stays in the image while
 you look at another, and Save writes the whole image back. Save As
-with a plain disk's name (.d64, .d71, .d81) saves just the
-partition shown, as a disk of its own. A hard-drive image over
+with a plain disk's name (.d64, .d71, .d81, .dnp) saves just the
+partition shown, as a disk of its own; under any other name it
+saves the whole image. Unwritten changes in the Sector Editor or
+Hex Editor are dropped when you show another partition. A
+hard-drive image over
 32 MB opens read-only (the s64write command edits those).
 
 A CMD disk (D2M or DNP) can have subdirectories, listed as DIR
