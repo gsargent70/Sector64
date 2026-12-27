@@ -31,19 +31,6 @@ the core plus one front end.
 | TOOL-12 | Real Drive through a Greaseweazle: read a 1541, 1571 or 1581 floppy in a PC drive as a D64, D71, D81 or (from the flux) a G64, and write those back, by launching Greaseweazle Tools (`gw`) as OpenCBM's tools are launched | follow-up to TOOL-03, asked for 2026-12-26; C64 formats only; `gw` is a separate public-domain program; the code for running it is to be shared with a separate floppy-imaging program, kept dependency-free so it can live here; needs a Greaseweazle and a 5.25-inch drive to test on |
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | VIEW-19 | Packed FLI Graph and Hires Manager pictures, and more paint programs (Vidcom 64, Blazing Paddles, Saracen Paint, Hi-Eddi, Image System, Artist 64, Interpaint) | follow-up to VIEW-15; the two packers work backwards and their published description is marked as unsure, so real files are needed to check against; the rest are plain layouts, planned for set G |
-| DISK-17 | Merge several dumps of one floppy: build one image from the good sectors of two or more reads of the same disk, with a report of which read each sector came from | added 2026-12-26; D64s with error tables, G64s and NIBs as inputs; a sector that differs between two good reads is reported, not guessed |
-| DISK-18 | Recover files from a wrecked directory: find block chains no directory entry points to and offer them back as files | added 2026-12-26; today DISK-04 only frees those blocks; follow-up to DISK-09 (undelete) |
-| DISK-19 | Block-level compare: two images sector by sector (G64s track by track), shown on the Disk Map | added 2026-12-26; Compare Panes (DISK-03) works file by file; CLI `s64cmp` too |
-| VIEW-20 | Recognise crunchers and packers: name the one a program was packed with (Exomizer, ByteBoozer, PuCrunch and others) in the preview | added 2026-12-26; goes with EDIT-21 (unpacking, set F) |
-| FMT-31 | TAP to WAV and WAV to TAP: a sound file to record onto a real cassette, and a recording of a tape back into a TAP | added 2026-12-26; follow-up to FMT-27; the WAV reader and writer stay in the core, no dependency |
-| FMT-32 | VICE snapshots (VSF): show the screen a snapshot holds and save its memory as a PRG | added 2026-12-26; checked against snapshots `x64sc` writes |
-| FMT-33 | Make a Magic Desk cartridge: many PRGs into one CRT with a start menu, for the cheaper cartridge boards | added 2026-12-26; follow-up to FMT-29 and FMT-30 (EasyFlash, set E); checked in `x64sc` and with `cartconv` |
-| EDIT-22 | Sprite and character-set editor: edit what GFX shows pixel by pixel and save it back; export to and import from PNG | added 2026-12-26; follow-up to VIEW-05 |
-| EDIT-23 | PNG to a C64 picture: turn a PC picture into a Koala or hires picture file on the disk | added 2026-12-26; the reverse of VIEW-07 |
-| EDIT-24 | Add a BASIC start line to a machine-code program (`10 SYS2061`), so it runs with `RUN` | added 2026-12-26; the program has to be moved or already load above the line |
-| EDIT-25 | Batch rename and sort: rename many entries by pattern (case, prefix, numbering) and sort the directory by name, type or size | added 2026-12-26; follow-up to EDIT-07; CLI `s64write` too |
-| VIEW-21 | Print a disk sleeve or label: a printable jacket (PDF or PNG) with the directory in the C64 font | added 2026-12-26; follow-up to VIEW-17 |
-| APP-51 | Reopen what was open: start with the same disks and panes (and tabs, after APP-25) as when the program was closed, as a setting | added 2026-12-26 |
 
 ---
 
@@ -84,6 +71,9 @@ ends).
 | FMT-28 | Turbo tape decoders (Turbo Tape 64, Novaload and the other common loaders) | L | Planned | set H; FMT-15 reports turbo parts but can't read them |
 | FMT-29 | Make a cartridge: a PRG into an autostarting 8K/16K generic CRT | M | Done v1.0.24 | File > Make Cartridge… on the selected program, `s64conv [--program NAME] [--start ADDRESS] … out.crt`; `src/cartridge.rs`: BASIC runs from 8K only (16K covers BASIC's ROM), machine code or a `SYS` line up to 16K; `tests/vice_cartridge.rs` starts them on a C64 in VICE and reads them with `cartconv` |
 | FMT-30 | Make an EasyFlash cartridge: many PRGs (picked, or all of a disk's programs) into one EasyFlash CRT (up to 1 MB) with a start menu that lists them and runs the one picked | M | Idea | set E; the user's idea, 2026-12-08; FMT-29's big brother: needs our own clean-room menu and a small file system in the flash banks (no EasyFlash or EasyProg code); the CRT reader already knows the EasyFlash type (32); check with `cartconv` and by running it in `x64sc` (`-cartcrt`) |
+| FMT-31 | TAP to WAV and WAV to TAP: a sound file to record onto a real cassette, and a recording of a tape back into a TAP | M | Planned | added 2026-12-26; follow-up to FMT-27; the WAV reader and writer stay in the core, no dependency; set H |
+| FMT-32 | VICE snapshots (VSF): show the screen a snapshot holds and save its memory as a PRG | M | Planned | added 2026-12-26; checked against snapshots `x64sc` writes; set L |
+| FMT-33 | Make a Magic Desk cartridge: many PRGs into one CRT with a start menu, for the cheaper cartridge boards | S | Planned | added 2026-12-26; follow-up to FMT-29 and FMT-30 (EasyFlash, set E); checked in `x64sc` and with `cartconv`; set L |
 
 ## 2. Browse and preview (VIEW)
 
@@ -109,6 +99,8 @@ Seeing inside files without extracting them.
 | VIEW-16 | Disassembler labels: KERNAL and I/O names, branch targets as labels, export as assembler source (ACME/64tass) that builds back to the same bytes | M | Done v1.0.24 | follow-up to VIEW-06; core `src/names.rs` (KERNAL, vectors, VIC-II, SID, CIA names) and `src/asm.rs`; DIS shows labels and Save as Source; CLI `s64extract --asm[=64tass|acme]`; `tests/asm_rebuild.rs`: every opcode, random files and VICE's BASIC and KERNAL ROMs build back byte for byte with 64tass and with ACME |
 | VIEW-17 | Export the directory as the C64 shows `LOAD"$",8`: a PNG in the C64 font, or PETSCII text, for sharing | S | Done v1.0.20 | core `src/dirlisting.rs`: `c64_listing` (each line as the drive sends it, with reverse flags) and `to_petscii`; `s64ls --petscii`; GUI File > Export Directory ▸ Picture (PNG, drawn with C64 Pro Mono through `ab_glyph`, saved with `png`, both already in eframe's build), PETSCII File, Text; `tests/vice_dirlisting.rs`: after `LOAD"$",8` on a C64 in VICE, the BASIC lines in memory are Sector64's PETSCII lines byte for byte, on a 1541 and a 1581 disk (the DOS's fixed line length included) |
 | VIEW-18 | Estimated load time of each file on a stock 1541, from where its blocks lie | S | Dropped | measured in VICE (x64sc, true drive emulation, stock KERNAL, 36 loads): a block takes about 617,000 cycles (0.62 s PAL) whatever the interleave, since the C64's serial transfer is slower than the drive reading ahead; interleaves 1 to 20 load a 40-block file within about 2% of each other, so a stock estimate is blocks × 0.62 s and says nothing about layout; a fast-loader model can't be checked here (their ROMs aren't free to use). EDIT-18/DISK-11's wording corrected to match |
+| VIEW-20 | Recognise crunchers and packers: name the one a program was packed with (Exomizer, ByteBoozer, PuCrunch and others) in the preview | S | Planned | added 2026-12-26; goes with EDIT-21 (unpacking, set F); set F |
+| VIEW-21 | Print a disk sleeve or label: a printable jacket (PDF or PNG) with the directory in the C64 font | M | Planned | added 2026-12-26; follow-up to VIEW-17; set L |
 
 ## 3. Editing (EDIT)
 
@@ -137,6 +129,10 @@ Changing disks and building archives.
 | EDIT-18 | Write new files with the drive's own interleave (10 on a 1541, as CBM DOS lays them out), not one block after another | S | Done v1.0.19 | core `src/alloc.rs`: first block on the track nearest the directory, then the drive's interleave (10 on a 1541, 6 on a 1571 and 8050, 5 on an 8250, 1 on a 1581 and CMD native), directory blocks 3 apart; every writer uses it (new files, copies, REL, GEOS); `tests/c1541_alloc.rs` writes and scratches the same files as `c1541` on every disk kind and gets the same image byte for byte; also: new D81s get the 1581's I/O byte `$C0` in their BAM blocks, as `c1541` writes it; CMD native corrected in DISK-13 (#110): from track 1 sector 64, block after block |
 | EDIT-20 | Make a disk from a folder: drop a folder in the GUI, or `s64write build` from a manifest (names, types, order, separators) for build pipelines | S | Done v1.0.20 | core `src/build.rs`: `host_file` (Add Files' typing by name, moved from the GUI), `parse_manifest` (`disk`, `file PATH [as NAME] [type] [locked]`, `separator`, `menu`; errors name the line), `folder_manifest`, `build` (all or nothing); `s64write build <image> <folder\|manifest> [--force]`; GUI File > New > Disk from Folder…, a dropped folder makes a D64 (D81 when it doesn't fit) or adds to the open disk; `tests/s64write_build.rs`: `c1541` lists and reads the built disks and its validate changes nothing |
 | EDIT-21 | Unpack crunched programs: run the decruncher in a built-in 6502 emulator until it jumps to the program, and save the unpacked PRG | L | Planned | set F; clean room, no packer code; checked against VICE memory dumps |
+| EDIT-22 | Sprite and character-set editor: edit what GFX shows pixel by pixel and save it back; export to and import from PNG | L | Planned | added 2026-12-26; follow-up to VIEW-05; set L |
+| EDIT-23 | PNG to a C64 picture: turn a PC picture into a Koala or hires picture file on the disk | M | Planned | added 2026-12-26; the reverse of VIEW-07; set G |
+| EDIT-24 | Add a BASIC start line to a machine-code program (`10 SYS2061`), so it runs with `RUN` | S | Planned | added 2026-12-26; the program has to be moved or already load above the line; set F |
+| EDIT-25 | Batch rename and sort: rename many entries by pattern (case, prefix, numbering) and sort the directory by name, type or size | S | Planned | added 2026-12-26; follow-up to EDIT-07; CLI `s64write` too; set I |
 
 ## 4. Disk tools (DISK)
 
@@ -160,6 +156,9 @@ Checking and inspecting a disk's structure.
 | DISK-14 | BAM editor: allocate or free blocks by clicking in the Disk Map, with undo | S | Done v1.0.20 | Edit BAM in the Disk Map; `Disk::set_allocated` |
 | DISK-15 | Collection catalog: index every file in a folder tree of images (names, types, hashes), find duplicates across images and search the whole collection | M | Done v1.0.24 | Tools > Collection… and `s64cat`; `src/catalog.rs`: a text file, SHA-1 of every file, only new or changed images read again (size and date), disks in ZIPs and Zip-Code sets too; a folder that's gone or empty never wipes the catalog; `tests/cli_cat.rs` |
 | DISK-16 | Identify files against a DAT file the user supplies (TOSEC-style, CRC/MD5/SHA-1) | S | Done v1.0.23 | Tools > Identify… and `s64val --dat`; Logiqx XML and ClrMamePro text, one file or a folder of them (remembered); a ZIP by each file in it; nothing fetched from the internet. `src/dat.rs`, checked against Python's `hashlib` (`tests/dat_python.rs`) |
+| DISK-17 | Merge several dumps of one floppy: build one image from the good sectors of two or more reads of the same disk, with a report of which read each sector came from | M | Planned | added 2026-12-26; D64s with error tables, G64s and NIBs as inputs; a sector that differs between two good reads is reported, not guessed; set K |
+| DISK-18 | Recover files from a wrecked directory: find block chains no directory entry points to and offer them back as files | M | Planned | added 2026-12-26; today DISK-04 only frees those blocks; follow-up to DISK-09 (undelete); set K |
+| DISK-19 | Block-level compare: two images sector by sector (G64s track by track), shown on the Disk Map | S | Planned | added 2026-12-26; Compare Panes (DISK-03) works file by file; CLI `s64cmp` too; set K |
 
 ## 5. Working with other tools (TOOL)
 
@@ -248,6 +247,7 @@ Checking and inspecting a disk's structure.
 | APP-48 | Full screen with F11, Alt+Enter and View > Full Screen | S | Done v1.0.24 | set C (the user's choice, 2026-12-19); on every system; Esc leaves it when it has nothing to close; Sector64 always starts in a window, with the size it had before; `gui/src/fullscreen.rs` takes the keys out of the input, so Alt+Enter doesn't also extract. Seen under Wine with `SECTOR64_DEBUG=fullscreen=6` |
 | APP-49 | Fixes found by automating hand checks: the Picture Gallery wraps its thumbnails to its width, Disk Health fits a short screen, Compare's byte view stays quick on large files | S | Done v1.0.24 | found 2026-12-20 writing tests for hand checks 26-32 (the user asked for the list to be automated where it could be). Gallery: each thumbnail took the rest of its row's width and then grew, so four always shared the first row: the window was 730 points wide, couldn't be narrowed and ran off narrow screens; each now asks for its whole size (`allocate_ui`). Disk Health: its list of checks was up to 380 high whatever the screen, so on a 360-high one the window ran off both edges; it takes what's left. Compare's Bytes: the two files were compared and 4096 rows laid out every frame (32 ms on 100 KB, optimised); the diff is kept in egui's frame cache and only rows in sight are laid out (0.2 ms) |
 | APP-50 | Fixes from the independent review of v1.0.24: Enter in a text field no longer also extracts the selected file, `s64conv --for` expands `*` on Windows, Compare's byte view fills its area, BASIC for another machine is refused as a cartridge, a save name typed without its ending never replaces a file, quitting lets a device export finish its file | S | Done v1.0.24 | found 2026-12-24 by one reader of everything since v1.0.23; the user asked for the review. The Enter and save-name faults were in v1.0.23 too (output folder, filter and Settings fields; Convert To) |
+| APP-51 | Reopen what was open: start with the same disks and panes (and tabs, after APP-25) as when the program was closed, as a setting | S | Planned | added 2026-12-26; set J |
 
 ---
 
@@ -257,7 +257,7 @@ Written 2026-12-08, after v1.0.22 was finished (cut Fri 2026-12-11). One set
 a release, one release every Friday. Call a set by its letter ("start set
 A"); each feature in it is its own PR, stacked, merged together. A set that
 runs late ships on the following Friday with whatever is merged, and the
-rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08). Set C was merged early (2026-12-20) to ship with set B in v1.0.24, so the later sets moved up a week. Sets F to K were added 2026-12-20 (the user's choice): every open feature that isn't waiting on hardware, an account or winit has a release.
+rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-12-08). Set C was merged early (2026-12-20) to ship with set B in v1.0.24, so the later sets moved up a week. Sets F to K were added 2026-12-20 (the user's choice): every open feature that isn't waiting on hardware, an account or winit has a release. Thirteen ideas from 2026-12-26 were placed on the same day (the user's choice): the small ones beside the feature they go with in sets F to J, the rest in set K, which had been left open, and a new set L.
 
 | Set | Release | Theme | Features |
 |---|---|---|---|
@@ -266,12 +266,13 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | C | v1.0.24 (Dec 25, with set B) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
 | D | v1.0.25 (Jan 1) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
 | E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
-| F | v1.0.27 (Jan 15) | Unpacking | EDIT-21 |
-| G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts) |
-| H | v1.0.29 (Jan 29) | Turbo tapes | FMT-28 |
-| I | v1.0.30 (Feb 5) | The shell, and the ROM hand checks | CLI-10, automating hand checks 18, 19, 57–59, 61, 62, 64, 65 |
-| J | v1.0.31 (Feb 12) | Try it in a browser | APP-23 |
-| K | v1.0.32 (Feb 19) | Open: new ideas, or whatever has been unblocked by then | — |
+| F | v1.0.27 (Jan 15) | Unpacking | EDIT-21, VIEW-20, EDIT-24 |
+| G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts), EDIT-23 |
+| H | v1.0.29 (Jan 29) | Tapes | FMT-28, FMT-31 |
+| I | v1.0.30 (Feb 5) | The shell, and the ROM hand checks | CLI-10, EDIT-25, automating hand checks 18, 19, 57–59, 61, 62, 64, 65 |
+| J | v1.0.31 (Feb 12) | Try it in a browser | APP-23, APP-51 |
+| K | v1.0.32 (Feb 19) | Rescue | DISK-17, DISK-18, DISK-19 |
+| L | v1.0.33 (Feb 26) | Make and show | EDIT-22, FMT-33, FMT-32, VIEW-21 |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
   while the hardware is on the desk.
@@ -327,29 +328,56 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - EDIT-21: unpack crunched programs by running the decruncher in a
     built-in 6502 emulator, checked against VICE memory dumps. Test files
     are made with exomizer, which is installed.
+  - VIEW-20: name the cruncher a program was packed with, in the
+    preview.
+  - EDIT-24: add a BASIC start line (`10 SYS2061`) to a machine-code
+    program.
 - **Set G: GEOS and more pictures.**
   - VIEW-08: geoPaint pictures in PIC.
   - VIEW-19: the plain layouts only (Vidcom 64, Blazing Paddles, Saracen
     Paint, Hi-Eddi and the others). Packed FLI Graph and Hires Manager
     wait for real files.
+  - EDIT-23: a PC picture (PNG) into a Koala or hires picture on the
+    disk, pixel-checked through the PIC decoder.
   - Needs the user's GEOS boot disk, which also lets hand checks 52–55
     be automated.
-- **Set H: Turbo tapes.**
+- **Set H: Tapes.**
   - FMT-28: Turbo Tape 64, Novaload and the other common loaders, so FMT-15
     can read the turbo parts it now only reports. Needs real turbo tape
     files to test against (downloading them needs the user's OK).
+  - FMT-31: TAP to WAV for recording onto a real cassette, and a WAV
+    recording back into a TAP. Checked by round trip and by loading the
+    result in VICE.
 - **Set I: The shell, and the ROM hand checks.**
   - CLI-10: `s64sh`, an interactive shell and script runner with
     c1541-style commands and history.
+  - EDIT-25: batch rename by pattern and sort the directory, in the GUI
+    and `s64write`.
   - Automate the hand checks that need ROMs: CMD (57–59, 61, 62),
     SpeedDOS or DolphinDOS (18, 19), JiffyDOS or Action Replay (64, 65).
     Needs those ROM files from the user.
 - **Set J: Try it in a browser.**
   - APP-23: a browser (WASM) build for the itch page, with files through
     upload and download.
-- **Set K: open.** Nothing unblocked is left after set J. Fill it with new
-  ideas from the inbox, or with any of the waiting items below that has
-  been unblocked.
+  - APP-51: reopen the disks, panes and tabs that were open, as a
+    setting.
+- **Set K: Rescue.** Getting data back from bad disks and bad dumps.
+  - DISK-17: merge several dumps of one floppy into one image from the
+    good sectors of each.
+  - DISK-18: recover files from a wrecked directory by finding the
+    block chains nothing points to.
+  - DISK-19: compare two images block by block, on the Disk Map and in
+    `s64cmp`.
+- **Set L: Make and show.**
+  - EDIT-22: a sprite and character-set editor, with PNG export and
+    import. The largest of the four; it moves to the next release if
+    the set runs late.
+  - FMT-33: a Magic Desk cartridge from many PRGs, checked in `x64sc`.
+  - FMT-32: VICE snapshots: the screen, and memory saved as a PRG.
+  - VIEW-21: a printable disk sleeve or label with the directory.
+
+Nothing unblocked is left after set L. Later sets take new ideas from
+the inbox, or any of the waiting items below that has been unblocked.
 
 Things that need the user in sets D and E: TOOL-04 is tested on the
 user's C64 Ultimate (ask first); CLI-12 is published to crates.io by the
