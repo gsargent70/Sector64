@@ -15,6 +15,8 @@ use crate::disk::Disk;
 use crate::error::{Error, Result};
 use crate::geometry::Geometry;
 
+mod mend;
+
 /// One thing that can be fixed. Files are named by their index in the
 /// directory (as it is once [`Fix::EndDirectory`] has been applied).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +43,29 @@ pub enum Fix {
         name: String,
         with: String,
         blocks: usize,
+    },
+    /// A REL file's side sectors and its data don't agree: write the side
+    /// sectors again for its `blocks` data blocks. The `recovered` ones of
+    /// those are linked back in from the side sectors' list, past a break
+    /// in the chain; with `cut`, the file ends early, on a whole record.
+    RebuildRel {
+        file: usize,
+        name: String,
+        blocks: usize,
+        recovered: Vec<(u8, u8)>,
+        cut: bool,
+        reason: String,
+    },
+    /// A GEOS file with broken chains. A VLIR file: end `cut` records at
+    /// their last readable block and empty `emptied` records. A sequential
+    /// file: keep its first `cut` blocks.
+    MendGeos {
+        file: usize,
+        name: String,
+        vlir: bool,
+        cut: usize,
+        emptied: usize,
+        reason: String,
     },
     /// Blocks in use but marked free: mark them used.
     MarkUsed { blocks: usize },
@@ -75,6 +100,57 @@ impl std::fmt::Display for Fix {
                 "\"{name}\": copy the {} it shares with \"{with}\"",
                 count(*blocks, "block")
             ),
+            Fix::RebuildRel {
+                name,
+                recovered,
+                reason,
+                ..
+            } if !recovered.is_empty() => write!(
+                f,
+                "\"{name}\": link {} back in from its side sectors, and write those again ({reason})",
+                count(recovered.len(), "block")
+            ),
+            Fix::RebuildRel {
+                name,
+                blocks,
+                cut: true,
+                reason,
+                ..
+            } => write!(
+                f,
+                "\"{name}\": keep the first {}, to its last whole record, and write its side sectors again ({reason})",
+                count(*blocks, "block")
+            ),
+            Fix::RebuildRel { name, reason, .. } => {
+                write!(f, "\"{name}\": write its side sectors again ({reason})")
+            }
+            Fix::MendGeos {
+                name,
+                vlir: false,
+                cut,
+                reason,
+                ..
+            } => write!(
+                f,
+                "\"{name}\": keep the first {} ({reason})",
+                count(*cut, "block")
+            ),
+            Fix::MendGeos {
+                name,
+                cut,
+                emptied,
+                reason,
+                ..
+            } => {
+                let ended = format!("end {} at its last readable block", count(*cut, "record"));
+                let empty = format!("empty {} that can't be read", count(*emptied, "record"));
+                let what = match (*cut, *emptied) {
+                    (_, 0) => ended,
+                    (0, _) => empty,
+                    _ => format!("{ended}, and {empty}"),
+                };
+                write!(f, "\"{name}\": {what} ({reason})")
+            }
             Fix::MarkUsed { blocks } => {
                 write!(
                     f,
@@ -162,6 +238,16 @@ impl Disk {
             broken |= disk.plan_file(&map, i, e, &mut plan);
         }
 
+        // Blocks a REL file gets back aren't lost.
+        let reclaimed: Vec<(u8, u8)> = plan
+            .choices
+            .iter()
+            .filter_map(|c| match &c.fix {
+                Fix::RebuildRel { recovered, .. } => Some(recovered.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
         let (mut used, mut lost) = (0, Vec::new());
         let keep = disk.boot_blocks();
         let mut kept = 0;
@@ -171,6 +257,7 @@ impl Disk {
             }
             match (b.owner, b.bam) {
                 (Owner::None, BamState::Allocated) if keep.contains(&(t, s)) => kept += 1,
+                (Owner::None, BamState::Allocated) if reclaimed.contains(&(t, s)) => {}
                 (Owner::None, BamState::Allocated) => lost.push((t, s)),
                 (Owner::System | Owner::File(_), BamState::Free) => used += 1,
                 _ => {}
@@ -231,9 +318,65 @@ impl Disk {
             name: name.clone(),
             reason: reason.into(),
         };
+        // A REL or GEOS file that owns all its blocks can be mended.
+        // (A REL file's side sectors say which blocks are its own.)
+        let own = self.shared_with(map, i).is_none();
+        let rel = e.file_type == FileType::Rel;
+        if !self.is_placeholder(e) && (rel || (own && self.is_geos_file(e))) {
+            let fix = if e.file_type == FileType::Rel {
+                self.rel_mend(map, i, e).map(|m| {
+                    m.map(|m| {
+                        let cut = m.end.is_some() && m.recovered == 0;
+                        let recovered = m.chain[m.chain.len() - m.recovered..].to_vec();
+                        let fix = Fix::RebuildRel {
+                            file,
+                            name: name.clone(),
+                            blocks: m.chain.len(),
+                            recovered,
+                            cut,
+                            reason: m.reason,
+                        };
+                        (fix, cut)
+                    })
+                })
+            } else {
+                self.geos_mend(map, e).map(|m| {
+                    m.map(|m| {
+                        let fix = Fix::MendGeos {
+                            file,
+                            name: name.clone(),
+                            vlir: m.vlir,
+                            cut: m.cut,
+                            emptied: m.emptied,
+                            reason: m.reason,
+                        };
+                        (fix, true)
+                    })
+                })
+            };
+            return match fix {
+                Ok(None) => {
+                    if !own {
+                        plan.notes.push(format!(
+                            "\"{name}\" shares blocks with another file; its kind can't be split"
+                        ));
+                    }
+                    false
+                }
+                Ok(Some((fix, lossy))) => {
+                    plan.add(fix, true);
+                    lossy
+                }
+                Err(reason) => {
+                    plan.add(remove(&reason), false);
+                    true
+                }
+            };
+        }
         if !self.is_plain(e) {
-            // REL, GEOS, partitions, subdirectories: more structure than a
-            // single chain, so they're only ever removed.
+            // Partitions, subdirectories, and REL and GEOS files that share
+            // blocks with another file: more structure than a single chain,
+            // so they're only ever removed.
             let prefix = format!("\"{}\": ", e.name);
             let faults: Vec<&str> = map
                 .problems
@@ -279,7 +422,15 @@ impl Disk {
                 plan.add(remove("it was never closed"), false);
             }
         } else if end.is_none() {
-            if let Some((at, other)) = self.shared_with(map, i) {
+            // A REL file that strayed into this one is mended, and then
+            // nothing is shared.
+            let strayed = |at: usize, other: usize| {
+                let o = &map.files[other];
+                o.file_type == FileType::Rel
+                    && matches!(self.rel_mend(map, other, o), Ok(Some(m)) if !m.chain.contains(&chain[at]))
+            };
+            let shared = self.shared_with(map, i).filter(|&(at, o)| !strayed(at, o));
+            if let Some((at, other)) = shared {
                 let with = map.files[other].name.clone();
                 let blocks = chain.len() - at;
                 let alias = map.files[other].first_track == e.first_track
@@ -355,6 +506,19 @@ impl Disk {
                         disk.bam_set(t, s, false);
                     }
                 }
+            }
+        }
+        for fix in plan.chosen() {
+            match fix {
+                Fix::RebuildRel { file, .. } if !removed.contains(file) => {
+                    disk.mend_rel(slot(*file)?.0)?;
+                    applied += 1;
+                }
+                Fix::MendGeos { file, .. } if !removed.contains(file) => {
+                    disk.mend_geos(slot(*file)?.0)?;
+                    applied += 1;
+                }
+                _ => {}
             }
         }
         for fix in plan.chosen() {
@@ -572,7 +736,10 @@ fn blocks_free_for_copies(disk: &Disk, map: &BlockMap) -> usize {
 /// Whether the plan already reports this file as cut short or removed.
 fn lost_already(plan: &RepairPlan, i: usize) -> bool {
     plan.choices.iter().any(|c| match &c.fix {
-        Fix::EndFile { file, .. } | Fix::RemoveFile { file, .. } => *file == i,
+        Fix::EndFile { file, .. }
+        | Fix::RemoveFile { file, .. }
+        | Fix::RebuildRel { file, .. }
+        | Fix::MendGeos { file, .. } => *file == i,
         _ => false,
     })
 }

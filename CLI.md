@@ -295,6 +295,12 @@ Repair does:
 - It ends broken chains (a file's or the directory's) at their last
   readable block, and gives cross-linked files their own copies of the
   blocks they share.
+- It mends REL files: side sectors that are damaged, lost or don't match
+  the data are written again, a chain that breaks or runs into another
+  file is linked up again from the side sectors' list, and with both
+  broken the file ends at its last whole record.
+- In a GEOS VLIR file it ends each broken record at its last readable
+  block, or empties it, and leaves the other records alone.
 - It removes entries that can't be read, and rebuilds the BAM: blocks in
   use get marked used, lost blocks are freed, and wrong free counts are
   corrected.

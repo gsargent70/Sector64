@@ -171,6 +171,13 @@ You need: a GEOS boot disk, in VICE or on a C64.
       application and a geoWrite or geoPaint document onto another GEOS disk
       with Sector64. GEOS should show their icons, the application should run,
       and the document should open whole. (EDIT-08, #89, v1.0.18)
+- [ ] **93.** On a copy of a GEOS disk with a geoWrite document of several
+      pages: break one page's chain in the sector editor (change a link to a
+      track that isn't there), run Tools > Validate / Repair, then open the
+      document in GEOS. The other pages should be whole, and GEOS shouldn't
+      complain about the disk. By hand because no test here can run GEOS
+      itself: the tests only check the file's blocks. (DISK-07, #PRNUM,
+      unreleased)
 
 ### CMD disks
 

@@ -36,6 +36,61 @@ impl Disk {
         )
     }
 
+    /// Side sectors a REL file of `data_blocks` blocks needs, and whether a
+    /// super side sector goes in front of them; `None` when that's more
+    /// than this kind of disk allows.
+    pub(crate) fn side_sectors_for(&self, data_blocks: usize) -> Option<(usize, bool)> {
+        let sides = data_blocks.div_ceil(POINTERS);
+        let has_super = self.has_super_side_sector();
+        let fits = if has_super {
+            sides.div_ceil(GROUP) <= MAX_GROUPS
+        } else {
+            sides <= GROUP
+        };
+        fits.then_some((sides, has_super))
+    }
+
+    /// Fill in the side sectors `side` (and the super side sector, where
+    /// there is one) for the data blocks `blocks`, in order.
+    pub(crate) fn write_side_sectors(
+        &mut self,
+        super_block: Option<(u8, u8)>,
+        side: &[(u8, u8)],
+        blocks: &[(u8, u8)],
+        record_len: u8,
+    ) -> Result<()> {
+        for (i, &(t, s)) in side.iter().enumerate() {
+            let pointers = &blocks[i * POINTERS..blocks.len().min((i + 1) * POINTERS)];
+            let group = &side[i / GROUP * GROUP..side.len().min((i / GROUP + 1) * GROUP)];
+            let b = self.block_mut(t, s)?;
+            b.fill(0);
+            (b[0], b[1]) = match side.get(i + 1) {
+                Some(&next) => next,
+                // The last byte used: the end of its last pointer.
+                None => (0, (16 + 2 * pointers.len() - 1) as u8),
+            };
+            b[2] = (i % GROUP) as u8;
+            b[3] = record_len;
+            for (j, &(gt, gs)) in group.iter().enumerate() {
+                (b[4 + 2 * j], b[5 + 2 * j]) = (gt, gs);
+            }
+            for (j, &(dt, ds)) in pointers.iter().enumerate() {
+                (b[16 + 2 * j], b[17 + 2 * j]) = (dt, ds);
+            }
+        }
+        if let Some((t, s)) = super_block {
+            let firsts: Vec<(u8, u8)> = side.iter().step_by(GROUP).copied().collect();
+            let b = self.block_mut(t, s)?;
+            b.fill(0);
+            (b[0], b[1]) = side[0];
+            b[2] = 0xFE;
+            for (g, &(gt, gs)) in firsts.iter().enumerate() {
+                (b[3 + 2 * g], b[4 + 2 * g]) = (gt, gs);
+            }
+        }
+        Ok(())
+    }
+
     /// Write a new REL file. `data` is its records, each `record_len` bytes,
     /// one after another (as [`Disk::read_rel`] reads them, joined). The
     /// file is written closed, with its side sectors (and a super side
@@ -82,35 +137,7 @@ impl Disk {
         }
         self.write_chain(&blocks, data)?;
 
-        for (i, &(t, s)) in side.iter().enumerate() {
-            let pointers = &blocks[i * POINTERS..blocks.len().min((i + 1) * POINTERS)];
-            let group = &side[i / GROUP * GROUP..side.len().min((i / GROUP + 1) * GROUP)];
-            let b = self.block_mut(t, s)?;
-            b.fill(0);
-            (b[0], b[1]) = match side.get(i + 1) {
-                Some(&next) => next,
-                // The last byte used: the end of its last pointer.
-                None => (0, (16 + 2 * pointers.len() - 1) as u8),
-            };
-            b[2] = (i % GROUP) as u8;
-            b[3] = record_len;
-            for (j, &(gt, gs)) in group.iter().enumerate() {
-                (b[4 + 2 * j], b[5 + 2 * j]) = (gt, gs);
-            }
-            for (j, &(dt, ds)) in pointers.iter().enumerate() {
-                (b[16 + 2 * j], b[17 + 2 * j]) = (dt, ds);
-            }
-        }
-        if let Some((t, s)) = super_block {
-            let firsts: Vec<(u8, u8)> = side.iter().step_by(GROUP).copied().collect();
-            let b = self.block_mut(t, s)?;
-            b.fill(0);
-            (b[0], b[1]) = side[0];
-            b[2] = 0xFE;
-            for (g, &(gt, gs)) in firsts.iter().enumerate() {
-                (b[3 + 2 * g], b[4 + 2 * g]) = (gt, gs);
-            }
-        }
+        self.write_side_sectors(super_block, &side, &blocks, record_len)?;
 
         let mut entry = [0u8; SLOT_SIZE - 2];
         entry[0] = 0x80 | FileType::Rel.to_nibble();

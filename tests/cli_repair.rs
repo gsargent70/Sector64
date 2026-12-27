@@ -56,6 +56,33 @@ fn bad_bam() -> Disk {
 }
 
 #[test]
+fn a_rel_file_gets_its_side_sectors_back() {
+    let at = dir("rel");
+    let mut d = good();
+    let records: Vec<u8> = (0..150 * 80).map(|i| (i % 251) as u8).collect();
+    d.write_rel("CARDS", 80, &records).unwrap();
+    let e = d.find_entry("CARDS").unwrap().unwrap();
+    d.block_mut(e.side_track, e.side_sector).unwrap().fill(0);
+    let image = at.join("rel.d64");
+    std::fs::write(&image, d.as_bytes()).unwrap();
+
+    let (code, text) = val(&["--repair"], &image);
+    assert_eq!(
+        text.lines().next(),
+        Some(
+            "  fixed      \"CARDS\": write its side sectors again (its side sectors don't list its \
+             data blocks)"
+        ),
+        "{text}"
+    );
+    assert_eq!(code, Some(0), "{text}");
+    let fixed = Disk::load(std::fs::read(&image).unwrap()).unwrap();
+    let e = fixed.find_entry("CARDS").unwrap().unwrap();
+    assert!(fixed.read_rel(&e).unwrap().records.concat() == records);
+    assert!(fixed.validate().unwrap().is_clean());
+}
+
+#[test]
 fn safe_fixes_are_applied_and_the_image_written_back() {
     let at = dir("bam");
     let p = at.join("bad.d64");

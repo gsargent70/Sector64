@@ -258,6 +258,40 @@ fn validating_offers_repairs_as_one_undo_step() {
 }
 
 #[test]
+fn a_rel_files_side_sectors_are_repaired_as_one_undo_step() {
+    let mut app = app_with_disk();
+    let records: Vec<u8> = (0..200 * 60).map(|i| (i % 249) as u8).collect();
+    let disk = &mut app.pane.disk.as_mut().unwrap().disk;
+    disk.write_rel("CARDS", 60, &records).unwrap();
+    let e = disk.find_entry("CARDS").unwrap().unwrap();
+    disk.block_mut(e.side_track, e.side_sector).unwrap().fill(0);
+    let broken = disk.as_bytes().to_vec();
+    app.apply(Act::Validate);
+    let offered: Vec<String> = app
+        .repair
+        .choices
+        .iter()
+        .map(|c| c.fix.to_string())
+        .collect();
+    assert_eq!(
+        offered,
+        ["\"CARDS\": write its side sectors again (its side sectors don't list its data blocks)"]
+    );
+    assert!(app.repair.choices[0].apply);
+    assert!(fix_tip(&app.repair.choices[0].fix).starts_with("no record is changed"));
+    let undo = app.pane.undo.len();
+    app.apply(Act::Repair);
+    assert_eq!(app.status, "Repaired the disk (1 fix)");
+    assert!(app.repair.choices.is_empty() && !app.validation_bad);
+    let disk = &app.pane.disk.as_ref().unwrap().disk;
+    let e = disk.find_entry("CARDS").unwrap().unwrap();
+    assert!(disk.read_rel(&e).unwrap().records.concat() == records);
+    assert_eq!(app.pane.undo.len(), undo + 1);
+    app.apply(Act::Undo);
+    assert_eq!(app.pane.disk.as_ref().unwrap().disk.as_bytes(), broken);
+}
+
+#[test]
 fn basic_editor_adds_lists_and_replaces() {
     let mut app = app_with_disk();
     app.basic.text = "10 PRINT \"HI\"\n20 GOTO 10\n".into();

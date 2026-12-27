@@ -1082,6 +1082,18 @@ pub(crate) fn fix_tip(fix: &Fix) -> &'static str {
         Fix::SplitFile { .. } => {
             "each file gets its own copy, so deleting one can't damage the other"
         }
+        Fix::RebuildRel { cut: true, .. } => {
+            "records past the break can't be found; the side sectors are made new for what's left"
+        }
+        Fix::RebuildRel { .. } => {
+            "no record is changed: the list a drive finds records by is made new from the file's \
+             own blocks"
+        }
+        Fix::MendGeos { vlir: true, .. } => {
+            "only the records named are cut short or emptied; the others, the icon and the \
+             description stay as they are"
+        }
+        Fix::MendGeos { .. } => "the rest of the file is already cut off and can't be found",
         Fix::MarkUsed { .. } => "otherwise the next file written could overwrite them",
         Fix::FreeLost { .. } => {
             "they may be lost parts of broken files, or data a protected game hides: \

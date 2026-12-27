@@ -324,6 +324,18 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 - `tests/c1541_rel.rs` copies REL files `c1541` writes onto every disk
   kind and checks `c1541` reads them back record for record (`-read
   "name,l"`; a record length of 1 confuses its `-write "name,l,N"`)
+- `tests/repair_rel_geos.rs` mends REL and GEOS files broken on purpose
+  (DISK-07, `src/repair/mend.rs`): `c1541` has to read each mended REL
+  file as it was and its validate has to change nothing.
+  `tests/vice_rel_repair.rs` has a 1541's ROM (`x64sc`, true drive) find
+  records by number in two mended files. A drive finds records through
+  the side sectors alone, so it reads a file with a broken chain as if
+  nothing were wrong; only the file with wiped side sectors shows a
+  repair that didn't work. Where chain and side sectors part, the side
+  sectors win only if the block they name links to the next one they
+  name. The block map gives a shared block to the first file that claims
+  it, so "whose is it" goes by `MapBlock::shared` and the files' chains,
+  never by `owner` alone (a mend once freed the next file's blocks).
 - `tests/c1541_alloc.rs` writes and scratches the same random files
   with `c1541` and with Sector64 on every disk kind and compares the
   images byte for byte (EDIT-18: `src/alloc.rs` lays blocks out as the

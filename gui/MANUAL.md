@@ -997,6 +997,24 @@ The fixes are:
                             that can be read is kept
     Copy shared blocks      a file that runs into another file's
                             blocks gets its own copy of them
+    Write side sectors      a REL file whose side sectors (the
+    again                   list a drive finds records by) are
+                            damaged or lost, or don't match its
+                            data: they're made new, and no
+                            record changes
+    Link blocks back in     a REL file whose chain breaks, ends
+                            early or runs into another file,
+                            where the side sectors still list
+                            the rest: the chain is joined up
+                            again from that list
+    Keep whole records      a REL file with chain and side
+                            sectors both broken: it ends at the
+                            last whole record that can be read
+    End or empty records    a GEOS file (VLIR) with broken
+                            records: each ends at its last
+                            readable block, or is emptied when
+                            none can be read; the other records,
+                            icon and description stay
     Remove an entry         a file that starts off the disk, or
                             was never closed (shown with a *)
     End the directory       when the directory's own chain is
@@ -1007,8 +1025,10 @@ Fixes that could lose something start unticked: removing a file
 that was never closed, separating two names for the same file,
 and freeing blocks when they may be the rest of a damaged file.
 Untick Free unused blocks for copy-protected disks, which can
-hide data there. Broken REL and GEOS files can be removed but not
-repaired. C128 boot sectors and GEOS disks with files on the
+hide data there. A REL or GEOS file is only offered for removal
+when nothing can be made of it: no data, a record length that's
+lost everywhere, a GEOS index off the disk, or no room for new
+side sectors. C128 boot sectors and GEOS disks with files on the
 border never have blocks freed that might still be needed, and
 lines of directory art are left alone. On a CMD disk, the files in
 subdirectories are checked and repaired like the others.

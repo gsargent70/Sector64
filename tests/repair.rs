@@ -395,8 +395,16 @@ fn super_side_sectors_own_every_group() {
     dir[2] = 0x84;
     dir[21..24].copy_from_slice(&[side[0].0, side[0].1, 10]);
     dir[32 + 2] = 0; // SIDE's own entry
+                     // Every block has its owner: nothing is lost and nothing is free that's
+                     // in use. (These made-up side sectors list no data, which is mended.)
     let plan = d.repair_plan();
-    assert!(plan.choices.is_empty(), "{plan:?}");
+    want(
+        &plan,
+        &[(
+            "\"REL\": write its side sectors again (its side sectors don't list its data blocks)",
+            true,
+        )],
+    );
 }
 
 #[test]
