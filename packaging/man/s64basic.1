@@ -4,7 +4,7 @@
 s64basic \- turn BASIC text into a program
 .SH SYNOPSIS
 .nf
-s64basic [\-\-dialect=v2|3.5|4.0|7.0|simons] [\-\-load=HEX] <text> <out.prg>
+s64basic [\-\-dialect=v2|3.5|4.0|7.0|simons] [\-\-load=HEX] [\-\-renumber=START,STEP] [\-\-keep\-code <prg file>] <text> <out.prg>
 .fi
 .SH DESCRIPTION
 .PP
@@ -16,6 +16,19 @@ s64extract \-\-list games.d64 menu > menu.txt
 # edit menu.txt \[u2026]
 s64basic menu.txt menu.prg
 s64write add games.d64 menu2 menu.prg
+.fi
+.RE
+.PP
+\fB\-\-renumber=100,5\fR gives the lines new numbers, from 100 in steps of 5 (\fB\-\-renumber=100\fR is in steps of 10), and changes every line number the program jumps to: after \fBGOTO\fR, \fBGOSUB\fR, \fBTHEN\fR, \fBRUN\fR, \fBON \[u2026] GOTO\fR and \fBGO TO\fR, and in the BASICs that have them \fBELSE\fR, \fBRESUME\fR, \fBTRAP\fR, \fBRESTORE\fR and \fBCOLLISION\fR. A jump to a line that isn't there is left as it is, with a warning. It's refused when a line number would pass 63999.
+.PP
+\fB\-\-keep\-code <prg>\fR is for a program with machine code or data after its BASIC, which \fBs64extract \-\-list\fR leaves out: it puts what follows the BASIC in \fB<prg>\fR after the new program, at the address it had there, so a \fBSYS\fR into it still works. The new BASIC can be shorter than the old one (the gap is filled with zeros) but not longer.
+.PP
+.RS 4
+.nf
+s64extract \-\-list games.d64 loader > loader.txt
+s64extract games.d64 loader \-o loader.prg
+# edit loader.txt \[u2026]
+s64basic \-\-keep\-code loader.prg loader.txt loader2.prg
 .fi
 .RE
 .PP

@@ -4,6 +4,8 @@
 _arguments -s \
   '--dialect=:value:(v2 3.5 4.0 7.0 simons)' \
   '--load=:value: ' \
+  '--renumber=:value: ' \
+  '--keep-code:file:_files' \
   '(- *)'{-h,--help}'[show what it is for and its usage]' \
   '(- *)'{-V,--version}'[show its version]' \
   '*:file:_files'

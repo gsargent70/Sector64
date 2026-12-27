@@ -294,10 +294,10 @@ fn line_sys(body: &[u8]) -> Option<u16> {
 }
 
 /// A program split into lines, not yet expanded.
-struct Program<'a> {
-    load: u16,
-    lines: Vec<(u16, &'a [u8])>,
-    trailing_bytes: usize,
+pub(crate) struct Program<'a> {
+    pub(crate) load: u16,
+    pub(crate) lines: Vec<(u16, &'a [u8])>,
+    pub(crate) trailing_bytes: usize,
     /// Every line's link is the next one's address.
     links_ok: bool,
 }
@@ -356,8 +356,39 @@ impl Program<'_> {
     }
 }
 
+/// What follows a BASIC program in its file (often machine code a `SYS` line
+/// starts): the address those bytes load at, and the bytes. `None` when `prg`
+/// isn't BASIC or nothing follows it.
+pub fn tail(prg: &[u8]) -> Option<(u16, &[u8])> {
+    let p = parse(prg)?;
+    let at = prg.len() - p.trailing_bytes;
+    let address = u16::try_from(usize::from(p.load) + at - 2).ok()?;
+    (p.trailing_bytes > 0).then(|| (address, &prg[at..]))
+}
+
+/// Put `tail` after the BASIC program `basic` (a PRG with nothing after its
+/// end marker) so that it loads at `address` as it did before: whatever
+/// jumps into it still finds it. The gap, if the program is shorter than it
+/// was, is filled with zeros. Fails with the number of bytes the program
+/// would run into the tail by.
+pub fn with_tail(basic: &[u8], address: u16, tail: &[u8]) -> Result<Vec<u8>, usize> {
+    let load = usize::from(u16::from_le_bytes([
+        basic.first().copied().unwrap_or(0),
+        basic.get(1).copied().unwrap_or(0),
+    ]));
+    let end = load + basic.len().saturating_sub(2);
+    let address = usize::from(address);
+    if end > address {
+        return Err(end - address);
+    }
+    let mut out = basic.to_vec();
+    out.resize(basic.len() + address - end, 0);
+    out.extend_from_slice(tail);
+    Ok(out)
+}
+
 /// Split `prg` into its lines, or `None` when it isn't BASIC.
-fn parse(prg: &[u8]) -> Option<Program<'_>> {
+pub(crate) fn parse(prg: &[u8]) -> Option<Program<'_>> {
     let word =
         |i: usize| -> Option<u16> { Some(u16::from_le_bytes([*prg.get(i)?, *prg.get(i + 1)?])) };
     let load = word(0)?;

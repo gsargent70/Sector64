@@ -386,7 +386,7 @@ in place of the size and checksums.
 ### `s64basic` — turn BASIC text into a program
 
 ```
-s64basic [--dialect=v2|3.5|4.0|7.0|simons] [--load=HEX] <text> <out.prg>
+s64basic [--dialect=v2|3.5|4.0|7.0|simons] [--load=HEX] [--renumber=START,STEP] [--keep-code <prg file>] <text> <out.prg>
 ```
 
 Tokenizes a BASIC program, one numbered line per line, into a runnable
@@ -402,6 +402,27 @@ s64extract --list games.d64 menu > menu.txt
 # edit menu.txt …
 s64basic menu.txt menu.prg
 s64write add games.d64 menu2 menu.prg
+```
+
+`--renumber=100,5` gives the lines new numbers, from 100 in steps of 5
+(`--renumber=100` is in steps of 10), and changes every line
+number the program jumps to: after `GOTO`, `GOSUB`, `THEN`, `RUN`, `ON …
+GOTO` and `GO TO`, and in the BASICs that have them `ELSE`, `RESUME`,
+`TRAP`, `RESTORE` and `COLLISION`. A jump to a line that isn't there is
+left as it is, with a warning. It's refused when a line number would pass
+63999.
+
+`--keep-code <prg>` is for a program with machine code or data after its
+BASIC, which `s64extract --list` leaves out: it puts what follows the BASIC
+in `<prg>` after the new program, at the address it had there, so a `SYS`
+into it still works. The new BASIC can be shorter than the old one (the gap
+is filled with zeros) but not longer.
+
+```sh
+s64extract --list games.d64 loader > loader.txt
+s64extract games.d64 loader -o loader.prg
+# edit loader.txt …
+s64basic --keep-code loader.prg loader.txt loader2.prg
 ```
 
 Control codes are written in braces: `{CLR}`, `{5 DOWN}`, `{rvon}`,

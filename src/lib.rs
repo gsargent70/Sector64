@@ -65,6 +65,7 @@ pub mod petscii;
 pub mod picture;
 pub mod relay;
 pub mod relwrite;
+pub mod renumber;
 pub mod repair;
 pub mod rewrite;
 pub mod screendump;

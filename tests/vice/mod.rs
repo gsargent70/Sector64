@@ -49,7 +49,42 @@ fn monitor_port() -> u16 {
 pub struct Vice {
     child: Child,
     mon: TcpStream,
+    machine: Machine,
+    /// Commands sent so far: each is followed by a marker of its own.
+    sent: u16,
 }
+
+/// One of VICE's machines: its program, and where it keeps the screen, the
+/// keyboard buffer and the count of keys waiting in it.
+#[derive(Clone, Copy)]
+pub struct Machine {
+    pub program: &'static str,
+    screen: u16,
+    keys: u16,
+    waiting: u16,
+}
+
+pub const C64: Machine = Machine {
+    program: "x64sc",
+    screen: 0x0400,
+    keys: 0x0277,
+    waiting: 0x00C6,
+};
+
+/// A C128, on its 40-column screen.
+pub const C128: Machine = Machine {
+    program: "x128",
+    screen: 0x0400,
+    keys: 0x034A,
+    waiting: 0x00D0,
+};
+
+pub const PLUS4: Machine = Machine {
+    program: "xplus4",
+    screen: 0x0C00,
+    keys: 0x0527,
+    waiting: 0x00EF,
+};
 
 impl Drop for Vice {
     fn drop(&mut self) {
@@ -61,8 +96,13 @@ impl Drop for Vice {
 impl Vice {
     /// Start it with `args`, its settings in `cfg`.
     pub fn start<S: AsRef<OsStr>>(args: &[S], cfg: &Path) -> Vice {
+        Vice::start_machine(C64, args, cfg)
+    }
+
+    /// Start another of VICE's machines.
+    pub fn start_machine<S: AsRef<OsStr>>(machine: Machine, args: &[S], cfg: &Path) -> Vice {
         let port = monitor_port();
-        let mut child = Command::new("x64sc")
+        let mut child = Command::new(machine.program)
             .args(["-default", "-console", "-sounddev", "dummy", "-warp"])
             .args(["-remotemonitor", "-remotemonitoraddress"])
             .arg(format!("ip4://127.0.0.1:{port}"))
@@ -81,42 +121,74 @@ impl Vice {
             let _ = child.kill();
             panic!("VICE's monitor never answered");
         };
-        mon.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-        let mut vice = Vice { child, mon };
+        let mut vice = Vice {
+            child,
+            mon,
+            machine,
+            sent: 0,
+        };
         // Past the prompt VICE prints as the monitor opens. Otherwise the
-        // first command's reply ends there, before the command has run, and
-        // the next command can reach VICE while it's still busy and be lost.
-        vice.send("print $abcd", "\t43981");
+        // first command's reply ends there, before the command has run.
+        vice.mark(&mut Vec::new());
         vice
     }
 
     /// A monitor command's reply. VICE prints a prompt when the monitor
-    /// opens as well as after each command, so a second command marks where
-    /// the first one's reply ends. It has to be sent on its own: VICE takes
-    /// one command from each packet.
+    /// opens, and when a command stops the machine, as well as after each
+    /// command, so a prompt doesn't say a reply is complete: a second
+    /// command, a `print` of a number of its own, marks where it ends. It
+    /// has to be sent on its own: VICE takes one command from each packet.
+    ///
+    /// Every command sent this way must be safe to send twice.
     pub fn cmd(&mut self, c: &str) -> String {
-        let reply = self.send(c, "");
-        reply + &self.send("print $abcd", "\t43981")
-    }
-
-    /// Send a command and read up to a prompt with `mark` before it.
-    fn send(&mut self, c: &str, mark: &str) -> String {
         self.mon.write_all(format!("{c}\n").as_bytes()).unwrap();
         let mut data = Vec::new();
+        // Give it time to answer: VICE drops a command that arrives while
+        // it's busy with the one before.
+        self.read_until(&mut data, Duration::from_secs(2), |text| {
+            let tail = text.rsplit('\n').next().unwrap_or("");
+            tail.starts_with("(C:$") && tail.ends_with(") ")
+        });
+        let end = self.mark(&mut data);
+        String::from_utf8_lossy(&data[..end]).into_owned()
+    }
+
+    /// Send a `print` of a number not used before and read up to its answer
+    /// and the prompt after it; returns where in `data` the answer starts.
+    /// A dropped one is sent again.
+    fn mark(&mut self, data: &mut Vec<u8>) -> usize {
+        self.sent = self.sent % 10_000 + 1;
+        let id = 20_000 + self.sent;
+        let answer = format!("\t{id}\n");
+        for _ in 0..15 {
+            self.mon.write_all(format!("print ${id:x}\n").as_bytes()).unwrap();
+            let done = self.read_until(data, Duration::from_secs(2), |text| {
+                let tail = text.rsplit('\n').next().unwrap_or("");
+                text.contains(&answer) && tail.starts_with("(C:$") && tail.ends_with(") ")
+            });
+            if done {
+                let text = String::from_utf8_lossy(data);
+                return text.find(&answer).unwrap();
+            }
+        }
+        panic!(
+            "VICE's monitor stopped answering; it had sent {:?}",
+            String::from_utf8_lossy(&data[data.len().saturating_sub(300)..])
+        );
+    }
+
+    /// Read into `data` until `done` says so (true) or nothing has come for
+    /// `quiet` (false).
+    fn read_until(&mut self, data: &mut Vec<u8>, quiet: Duration, done: impl Fn(&str) -> bool) -> bool {
+        self.mon.set_read_timeout(Some(quiet)).unwrap();
         let mut buf = [0u8; 65536];
         loop {
-            let n = self.mon.read(&mut buf).unwrap_or_else(|e| {
-                panic!(
-                    "VICE's monitor: no answer to {c:?} ({e}); it had sent {:?}",
-                    String::from_utf8_lossy(&data)
-                )
-            });
-            data.extend_from_slice(&buf[..n]);
-            let text = String::from_utf8_lossy(&data);
-            let tail = text.rsplit('\n').next().unwrap_or("");
-            let prompt = tail.starts_with("(C:$") && tail.ends_with(") ");
-            if n == 0 || prompt && text.contains(mark) {
-                return text.into_owned();
+            match self.mon.read(&mut buf) {
+                Ok(0) | Err(_) => return false,
+                Ok(n) => data.extend_from_slice(&buf[..n]),
+            }
+            if done(&String::from_utf8_lossy(data)) {
+                return true;
             }
         }
     }
@@ -130,26 +202,34 @@ impl Vice {
     pub fn memory(&mut self, from: u16, to: u16) -> Vec<u8> {
         let want = usize::from(to - from) + 1;
         let mut out = Vec::new();
-        for line in self.cmd(&format!("m {from:04x} {to:04x}")).lines() {
-            // The first line follows the last command's prompt.
-            let Some(at) = line.find(">C:") else { continue };
-            let row = (want - out.len()).min(16);
-            out.extend(
-                line[at + 7..]
-                    .split_whitespace()
-                    .take(row)
-                    .map_while(|b| u8::from_str_radix(b, 16).ok()),
-            );
+        // Again if the command was dropped (see `cmd`).
+        for _ in 0..5 {
+            out.clear();
+            for line in self.cmd(&format!("m {from:04x} {to:04x}")).lines() {
+                // The first line follows the last command's prompt.
+                let Some(at) = line.find(&format!(">C:{:04x}", usize::from(from) + out.len())) else {
+                    continue;
+                };
+                let row = (want - out.len()).min(16);
+                out.extend(
+                    line[at + 7..]
+                        .split_whitespace()
+                        .take(row)
+                        .map_while(|b| u8::from_str_radix(b, 16).ok()),
+                );
+            }
+            if out.len() == want {
+                return out;
+            }
         }
-        assert_eq!(out.len(), want, "memory ${from:04X}-${to:04X}");
-        out
+        panic!("memory ${from:04X}-${to:04X}: {} of {want} bytes", out.len());
     }
 
     /// The screen as 25 lines of text; what isn't a letter, digit or
     /// punctuation is a `.`.
     pub fn screen(&mut self) -> String {
         let text: String = self
-            .memory(0x0400, 0x07E7)
+            .memory(self.machine.screen, self.machine.screen + 999)
             .iter()
             .map(|&c| match c & 0x7F {
                 0 => '@',
@@ -182,8 +262,40 @@ impl Vice {
     /// Type `keys` (at most 9, in PETSCII) and RETURN.
     pub fn type_line(&mut self, keys: &[u8]) {
         assert!(keys.len() < 10);
-        let hex: String = keys.iter().map(|b| format!(" {b:02x}")).collect();
-        self.cmd(&format!("> 0277{hex} 0d"));
-        self.cmd(&format!("> 00c6 {:02x}", keys.len() + 1));
+        let Machine { keys: at, waiting, .. } = self.machine;
+        let line = [keys, &[0x0D]].concat();
+        self.poke(at, &line);
+        self.poke(waiting, &[line.len() as u8]);
+    }
+
+    /// Write `bytes` to memory at `at`, and see that they're there.
+    pub fn poke(&mut self, at: u16, bytes: &[u8]) {
+        let hex: String = bytes.iter().map(|b| format!(" {b:02x}")).collect();
+        for _ in 0..5 {
+            self.cmd(&format!("> {at:04x}{hex}"));
+            if self.memory(at, at + bytes.len() as u16 - 1) == bytes {
+                return;
+            }
+        }
+        panic!("VICE's monitor never wrote ${at:04X}");
+    }
+
+    /// Type a line of any length and RETURN: a buffer's worth at a time,
+    /// running until the machine has taken each. Leaves the machine halted
+    /// with the RETURN waiting.
+    pub fn type_long(&mut self, keys: &[u8]) {
+        let Machine { keys: at, waiting, .. } = self.machine;
+        let (first, last) = keys.split_at(keys.len() / 9 * 9);
+        for chunk in first.chunks(9) {
+            self.poke(at, chunk);
+            self.poke(waiting, &[chunk.len() as u8]);
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while self.memory(waiting, waiting)[0] != 0 {
+                assert!(Instant::now() < deadline, "the keys were never taken");
+                self.run();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        self.type_line(last);
     }
 }
