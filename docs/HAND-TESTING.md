@@ -242,7 +242,7 @@ You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
       try a D81 too, and a wrong address (it should say it couldn't reach
       the Ultimate within a few seconds). By hand because the tests talk to
       a stand-in written from the firmware's published API, not to a real
-      Ultimate. (TOOL-04, #PRNUM, unreleased)
+      Ultimate. (TOOL-04, #180, unreleased)
 
 ### SD card devices
 
