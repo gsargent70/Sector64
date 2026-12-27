@@ -12,6 +12,7 @@ mod opening;
 mod preferences;
 mod previews;
 mod real_drive;
+mod sending;
 mod tool_windows;
 mod updating;
 

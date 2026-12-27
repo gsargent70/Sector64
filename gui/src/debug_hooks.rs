@@ -105,6 +105,7 @@ impl App {
                     "health" => self.apply(Act::Health),
                     "collection" => self.apply(Act::Collection),
                     "export" => self.apply(Act::Export),
+                    "ultimate" => self.apply(Act::Ultimate),
                     "identify" => self.apply(Act::Identify),
                     "undelete" => self.windows.set(Win::Undelete, true),
                     "gallery" => self.windows.set(Win::Gallery, true),

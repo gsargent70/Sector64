@@ -81,7 +81,7 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   version compare, GitHub/itch answers, how this copy was installed,
   minisign check, unpacking the .tar.gz/.zip with the core's inflate and
   ZIP reader, installing with rollback); `update_ui.rs` is the windows and
-  background threads. It's the only networking, in the GUI crate only
+  background threads. With Send to Ultimate (below) it's the only networking, in the GUI crate only
   (ureq with rustls and its own roots, serde_json, minisign-verify; the
   `minisign` dev-dependency signs test releases). `SECTOR64_UPDATE_URL`
   and `SECTOR64_ITCH_URL` point it at a fake server for hand checks; the
@@ -90,6 +90,15 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   commit one). Tests pass `None` storage, so they never ask or check;
   `update::tests` has the fake server, a hand-made tar/gzip/zip writer
   and package helpers.
+- **Send to Ultimate (TOOL-04):** `gui/src/ultimate.rs` is the requests
+  (the Ultimate firmware's REST API: `GET /v1/info`, `POST
+  /v1/runners:run_prg`, `POST /v1/drives/a:mount?type=&mode=`, body =
+  the file, `X-Password` when set, errors as a JSON `errors` list even
+  in a 200); `ultimate_ui.rs` is the window and its one background
+  thread. The password is never saved (a test checks). Tests use
+  `ultimate::tests::ultimate`, a stand-in device; ask the user before
+  sending anything to their real one, and never write its address in
+  the repo.
 - **Real drives (TOOL-03):** `gui/src/drive.rs` is the logic (finding
   OpenCBM's and nibtools' programs, each job's command lines, the console
   that redraws a line on `\r`, progress and failure from the output);

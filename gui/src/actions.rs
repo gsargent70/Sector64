@@ -49,6 +49,9 @@ impl App {
             if let Some(x) = eframe::get_value(s, "export") {
                 app.export.restore(x);
             }
+            if let Some(x) = eframe::get_value(s, "ultimate") {
+                app.ultimate.restore(x);
+            }
             if let Some(u) = eframe::get_value::<u8>(s, "drive_unit") {
                 if drive::UNITS.contains(&u) {
                     app.drive.unit = u;
@@ -759,6 +762,7 @@ impl App {
             Act::ConvertTo(to) => self.convert_to(to),
             Act::MakeCartridge => self.make_cartridge(),
             Act::Export => self.show_export(),
+            Act::Ultimate => self.ultimate.show = true,
             Act::Collection => self.show_collection(),
             Act::RunVice => self.run_vice(),
             Act::CheckForUpdates => {

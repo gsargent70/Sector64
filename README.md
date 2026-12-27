@@ -365,7 +365,7 @@ Panes** lists which files match byte for byte, which differ (and where),
 and which are on only one side, and can copy the missing ones across. The **BASIC editor** writes a program, or
 lists one from a disk to change, and puts it on the disk as a PRG. **Run in VICE** starts the open disk, or the selected program, in the
 VICE emulator (on a copy, unsaved edits included), and plays a selected SID tune in
-VICE's `vsid` player. **Real Drive** writes the open disk to a real 1541, 1571 or 1581, reads
+VICE's `vsid` player. **Send to Ultimate** runs the selected program, or mounts the open disk, on a 1541 Ultimate, Ultimate 64 or C64 Ultimate over your network. **Real Drive** writes the open disk to a real 1541, 1571 or 1581, reads
 a floppy into an image and opens it, and sends drive commands, by running
 [OpenCBM](https://github.com/OpenCBM/OpenCBM)'s tools (and nibtools for G64s) through a ZoomFloppy or XUM1541
 (installed separately). Members that need a

@@ -1506,6 +1506,36 @@ VICE types the LOAD command for you; characters in a name that
 can't be typed are sent as the ? wildcard, so a disk with two
 names that differ only there may load the wrong one.
 
+SENDING TO AN ULTIMATE
+
+  Choose Tools > Send to Ultimate... to use a 1541 Ultimate-II+,
+  an Ultimate 64 or a C64 Ultimate on your network, without
+  carrying a USB stick to it. The Ultimate needs its network on
+  and, in its Network Settings, the web remote control enabled.
+
+  - ADDRESS is the Ultimate's name or IP number; its own menu
+    shows the number. NETWORK PASSWORD is only for an Ultimate
+    that has one set. The address is remembered; the password is
+    kept until you close Sector64 and never saved.
+  - TEST asks the Ultimate what it is, to see the address is
+    right.
+  - RUN loads the selected program into the C64's memory and
+    runs it. What the C64 was doing is lost.
+  - MOUNT puts the open disk in the Ultimate's drive A or B, as
+    it is now, unsaved changes included. The disk that was in
+    the drive comes out. Read-only stops programs on the C64
+    writing to it; Writable lets them, but the changes are gone
+    when the disk comes out: nothing the C64 writes comes back
+    to your file. To keep a C64's changes, save the disk from
+    the Ultimate's own menu.
+
+  An Ultimate's drives take 1541, 1571 and 1581 disks (a
+  partition of a CMD image goes as the disk it is); CMD native,
+  8050 and 8250 disks are refused. Nothing is sent over the
+  internet: Sector64 talks only to the address you give, and
+  without encryption, as the Ultimate offers nothing else, so
+  use it on a network you trust.
+
 
 ----------------------------------------------------------------
  15. REAL DRIVES
@@ -1857,6 +1887,8 @@ Between runs Sector64 remembers:
     - the VICE folder, if you had to choose it (see 14), and
     - the drive number and OpenCBM folder of the Real Drive
       window (see 15), and
+    - the address, drive and mode of the Send to Ultimate
+      window, but never its password (see 14), and
     - whether the window was split into two panes (see 13), and
     - the program in the BASIC editor (see 16), and
     - how often to check for updates, when it last did, and a

@@ -235,6 +235,14 @@ You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
       one-file game that begins with a SYS line: each CRT starts its program
       when the C64 is switched on, and again after a reset. VICE starts them;
       this is for a real C64. (FMT-29, #163, v1.0.24)
+- [ ] **95.** Tools > Send to Ultimate…: type your C64 Ultimate's address
+      and click Test (it should name the machine and its firmware). Select a
+      program and click Run: it should start on the C64. Open a D64 and click
+      Mount, then `LOAD"$",8` on the C64 should list that disk. If you can,
+      try a D81 too, and a wrong address (it should say it couldn't reach
+      the Ultimate within a few seconds). By hand because the tests talk to
+      a stand-in written from the firmware's published API, not to a real
+      Ultimate. (TOOL-04, #PRNUM, unreleased)
 
 ### SD card devices
 

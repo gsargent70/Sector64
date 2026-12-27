@@ -27,11 +27,12 @@ pub(crate) enum Win {
     Undelete,
     Basic,
     Find,
+    Ultimate,
 }
 
 impl Win {
     /// Front first: each Esc press closes the first of these that's open.
-    pub(crate) const ESC_ORDER: [Win; 17] = [
+    pub(crate) const ESC_ORDER: [Win; 18] = [
         Win::Help,
         Win::Settings,
         Win::Updates,
@@ -45,6 +46,7 @@ impl Win {
         Win::Identify,
         Win::Export,
         Win::Collection,
+        Win::Ultimate,
         Win::Gallery,
         Win::Undelete,
         Win::Basic,
@@ -57,7 +59,7 @@ impl Win {
 }
 
 /// Which of the windows that are simply open or closed are open. (Health,
-/// Identify, Export, Collection, Real Drive and Updates keep their own state; `App::is_open` asks them.)
+/// Identify, Export, Collection, Send to Ultimate, Real Drive and Updates keep their own state; `App::is_open` asks them.)
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Windows(u32);
 
@@ -85,6 +87,7 @@ impl App {
             Win::Identify => self.identify.is_some(),
             Win::Export => self.export.show,
             Win::Collection => self.collection.show,
+            Win::Ultimate => self.ultimate.show,
             Win::Help
             | Win::Settings
             | Win::Hex
@@ -111,6 +114,7 @@ impl App {
             Win::Identify => self.identify = None,
             Win::Export => self.export.show = false,
             Win::Collection => self.collection.show = false,
+            Win::Ultimate => self.ultimate.show = false,
             Win::Gallery => {
                 self.windows.set(w, false);
                 self.gallery = None;

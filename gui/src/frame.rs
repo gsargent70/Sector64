@@ -823,6 +823,16 @@ impl App {
                     if menu_entry(
                         ui,
                         true,
+                        entry(&ic.blank, "Send to Ultimate…", "").selected(self.ultimate.show),
+                        "run the selected program, or mount the open disk, on a 1541 \
+                         Ultimate, Ultimate 64 or C64 Ultimate over your network",
+                        "",
+                    ) {
+                        acts.push(Act::Ultimate);
+                    }
+                    if menu_entry(
+                        ui,
+                        true,
                         entry(&ic.blank, "Real Drive…", "").selected(self.drive.show),
                         "write the open disk to a real 1541, 1571 or 1581, read a disk in, \
                          or send the drive commands, through OpenCBM and a ZoomFloppy",
@@ -1264,6 +1274,7 @@ impl App {
         self.health_window(ctx);
         self.identify_window(ctx);
         self.export_window(ctx);
+        self.ultimate_window(ctx);
         self.collection_window(ctx, &mut acts);
         self.poll_vice(ctx);
         self.gallery_window(ctx, &mut acts);
