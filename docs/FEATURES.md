@@ -28,6 +28,7 @@ the core plus one front end.
 
 | ID | Idea | Notes |
 |---|---|---|
+| TOOL-12 | Real Drive through a Greaseweazle: read a 1541, 1571 or 1581 floppy in a PC drive as a D64, D71, D81 or (from the flux) a G64, and write those back, by launching Greaseweazle Tools (`gw`) as OpenCBM's tools are launched | follow-up to TOOL-03, asked for 2026-12-26; C64 formats only; `gw` is a separate public-domain program; the code for running it is to be shared with a separate floppy-imaging program, kept dependency-free so it can live here; needs a Greaseweazle and a 5.25-inch drive to test on |
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | VIEW-19 | Packed FLI Graph and Hires Manager pictures, and more paint programs (Vidcom 64, Blazing Paddles, Saracen Paint, Hi-Eddi, Image System, Artist 64, Interpaint) | follow-up to VIEW-15; the two packers work backwards and their published description is marked as unsure, so real files are needed to check against; the rest are plain layouts, planned for set G |
 
@@ -343,6 +344,8 @@ user's own login; APP-24's AUR part waits for the AUR account.
 
 **Not in a set** (waiting on something outside the code):
 - TOOL-07: needs an IEEE-488 drive.
+- TOOL-12: waits for the shared Greaseweazle code to exist, and needs the
+  user's Greaseweazle to test on.
 - APP-11: needs an Apple Developer account.
 - VIEW-19's two packed formats: need real files, since their published
   description is marked as unsure.
