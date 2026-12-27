@@ -31,6 +31,19 @@ the core plus one front end.
 | TOOL-12 | Real Drive through a Greaseweazle: read a 1541, 1571 or 1581 floppy in a PC drive as a D64, D71, D81 or (from the flux) a G64, and write those back, by launching Greaseweazle Tools (`gw`) as OpenCBM's tools are launched | follow-up to TOOL-03, asked for 2026-12-26; C64 formats only; `gw` is a separate public-domain program; the code for running it is to be shared with a separate floppy-imaging program, kept dependency-free so it can live here; needs a Greaseweazle and a 5.25-inch drive to test on |
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | VIEW-19 | Packed FLI Graph and Hires Manager pictures, and more paint programs (Vidcom 64, Blazing Paddles, Saracen Paint, Hi-Eddi, Image System, Artist 64, Interpaint) | follow-up to VIEW-15; the two packers work backwards and their published description is marked as unsure, so real files are needed to check against; the rest are plain layouts, planned for set G |
+| DISK-17 | Merge several dumps of one floppy: build one image from the good sectors of two or more reads of the same disk, with a report of which read each sector came from | added 2026-12-26; D64s with error tables, G64s and NIBs as inputs; a sector that differs between two good reads is reported, not guessed |
+| DISK-18 | Recover files from a wrecked directory: find block chains no directory entry points to and offer them back as files | added 2026-12-26; today DISK-04 only frees those blocks; follow-up to DISK-09 (undelete) |
+| DISK-19 | Block-level compare: two images sector by sector (G64s track by track), shown on the Disk Map | added 2026-12-26; Compare Panes (DISK-03) works file by file; CLI `s64cmp` too |
+| VIEW-20 | Recognise crunchers and packers: name the one a program was packed with (Exomizer, ByteBoozer, PuCrunch and others) in the preview | added 2026-12-26; goes with EDIT-21 (unpacking, set F) |
+| FMT-31 | TAP to WAV and WAV to TAP: a sound file to record onto a real cassette, and a recording of a tape back into a TAP | added 2026-12-26; follow-up to FMT-27; the WAV reader and writer stay in the core, no dependency |
+| FMT-32 | VICE snapshots (VSF): show the screen a snapshot holds and save its memory as a PRG | added 2026-12-26; checked against snapshots `x64sc` writes |
+| FMT-33 | Make a Magic Desk cartridge: many PRGs into one CRT with a start menu, for the cheaper cartridge boards | added 2026-12-26; follow-up to FMT-29 and FMT-30 (EasyFlash, set E); checked in `x64sc` and with `cartconv` |
+| EDIT-22 | Sprite and character-set editor: edit what GFX shows pixel by pixel and save it back; export to and import from PNG | added 2026-12-26; follow-up to VIEW-05 |
+| EDIT-23 | PNG to a C64 picture: turn a PC picture into a Koala or hires picture file on the disk | added 2026-12-26; the reverse of VIEW-07 |
+| EDIT-24 | Add a BASIC start line to a machine-code program (`10 SYS2061`), so it runs with `RUN` | added 2026-12-26; the program has to be moved or already load above the line |
+| EDIT-25 | Batch rename and sort: rename many entries by pattern (case, prefix, numbering) and sort the directory by name, type or size | added 2026-12-26; follow-up to EDIT-07; CLI `s64write` too |
+| VIEW-21 | Print a disk sleeve or label: a printable jacket (PDF or PNG) with the directory in the C64 font | added 2026-12-26; follow-up to VIEW-17 |
+| APP-51 | Reopen what was open: start with the same disks and panes (and tabs, after APP-25) as when the program was closed, as a setting | added 2026-12-26 |
 
 ---
 
