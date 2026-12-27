@@ -476,4 +476,41 @@ pub(crate) mod tests {
             "An Ultimate's drives don't take an 8050 or 8250 disk"
         );
     }
+
+    /// A real Ultimate at `$S64_ULTIMATE` (password `$S64_ULTIMATE_PASSWORD`,
+    /// if it has one), run by hand: it says what it is, runs a one-line
+    /// program and gets a test disk in drive A, read-only. The disk that
+    /// was in that drive comes out.
+    /// `cargo test -p sector64-gui on_a_real_ultimate -- --ignored --nocapture`
+    #[test]
+    #[ignore = "needs an Ultimate on the network"]
+    fn on_a_real_ultimate_a_program_runs_and_a_disk_goes_in() {
+        let address = std::env::var("S64_ULTIMATE").expect("set S64_ULTIMATE");
+        let password = std::env::var("S64_ULTIMATE_PASSWORD").unwrap_or_default();
+        let t = target(&address, &password);
+        println!("{}", info(&t).unwrap().sentence());
+
+        // 10 PRINT "SECTOR64 SAYS HELLO"
+        let mut line = vec![10, 0, 0x99, b'"'];
+        line.extend_from_slice(b"SECTOR64 SAYS HELLO");
+        line.extend_from_slice(&[b'"', 0]);
+        let next = 0x0801 + 2 + line.len() as u16;
+        let mut prg = vec![0x01, 0x08];
+        prg.extend_from_slice(&next.to_le_bytes());
+        prg.extend_from_slice(&line);
+        prg.extend_from_slice(&[0, 0]);
+        run_prg(&t, &prg).unwrap();
+
+        let mut disk = Disk::format("SECTOR64 TEST", "64");
+        disk.write_file("HELLO", sector64::FileType::Prg, &prg)
+            .unwrap();
+        mount(
+            &t,
+            'a',
+            disk_type(&disk).unwrap(),
+            Mode::ReadOnly,
+            disk.as_bytes(),
+        )
+        .unwrap();
+    }
 }

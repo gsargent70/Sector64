@@ -98,7 +98,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   thread. The password is never saved (a test checks). Tests use
   `ultimate::tests::ultimate`, a stand-in device; ask the user before
   sending anything to their real one, and never write its address in
-  the repo.
+  the repo. The `#[ignore]`d `on_a_real_ultimate_…` test takes the
+  address from `$S64_ULTIMATE` (it runs a one-line program and puts a
+  test disk in drive A; passed on a C64 Ultimate, firmware 1.1.0,
+  2026-12-27).
 - **Real drives (TOOL-03):** `gui/src/drive.rs` is the logic (finding
   OpenCBM's and nibtools' programs, each job's command lines, the console
   that redraws a line on `\r`, progress and failure from the output);

@@ -241,8 +241,10 @@ You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
       Mount, then `LOAD"$",8` on the C64 should list that disk. If you can,
       try a D81 too, and a wrong address (it should say it couldn't reach
       the Ultimate within a few seconds). By hand because the tests talk to
-      a stand-in written from the firmware's published API, not to a real
-      Ultimate. (TOOL-04, #180, unreleased)
+      a stand-in written from the firmware's published API. The requests
+      themselves have run on a real C64 Ultimate (firmware 1.1.0: it named
+      itself, ran a program and took a D64 in drive A); the window, a D81
+      and loading from the mounted disk haven't. (TOOL-04, #180, unreleased)
 
 ### SD card devices
 
