@@ -803,6 +803,7 @@ impl eframe::App for App {
             "basic_editor",
             &(&b.text, &b.name, dialect, b.load, b.modified),
         );
+        eframe::set_value(storage, "basic_tail", &saved_tail(&b.tail));
     }
 
     /// Remove the temporary folders of emulators that have already closed;

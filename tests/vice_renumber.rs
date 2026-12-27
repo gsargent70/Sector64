@@ -70,7 +70,11 @@ fn check(machine: vice::Machine, text: &str, dialect: BasicDialect, load: u16, n
     let image = dir.join("p.d64");
     std::fs::write(&image, d.as_bytes()).unwrap();
 
-    let mut m = vice::Vice::start_machine(machine, &["-8".as_ref(), image.as_os_str()], &dir.join("cfg"));
+    let mut m = vice::Vice::start_machine(
+        machine,
+        &["-8".as_ref(), image.as_os_str()],
+        &dir.join("cfg"),
+    );
     m.wait_for("READY.").unwrap();
     m.type_line(b"\x93DLOAD\"P\"");
     m.run();

@@ -1354,9 +1354,19 @@ impl App {
                 self.windows
                     .set(Win::Sector, !self.windows.is_open(Win::Sector));
             }
+            // In the BASIC editor, Ctrl+F is its own Find, and F3 the next
+            // match.
+            let in_basic = self.windows.is_open(Win::Basic) && self.basic.typing;
             if i.modifiers.command && i.key_pressed(egui::Key::F) {
-                self.windows
-                    .set(Win::Find, !self.windows.is_open(Win::Find));
+                if in_basic {
+                    self.basic.focus_find = true;
+                } else {
+                    self.windows
+                        .set(Win::Find, !self.windows.is_open(Win::Find));
+                }
+            }
+            if in_basic && i.key_pressed(egui::Key::F3) {
+                self.basic.find_next();
             }
             if i.modifiers.command && i.key_pressed(egui::Key::H) {
                 if self.windows.is_open(Win::Hex) {

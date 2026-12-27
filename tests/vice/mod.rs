@@ -161,7 +161,9 @@ impl Vice {
         let id = 20_000 + self.sent;
         let answer = format!("\t{id}\n");
         for _ in 0..15 {
-            self.mon.write_all(format!("print ${id:x}\n").as_bytes()).unwrap();
+            self.mon
+                .write_all(format!("print ${id:x}\n").as_bytes())
+                .unwrap();
             let done = self.read_until(data, Duration::from_secs(2), |text| {
                 let tail = text.rsplit('\n').next().unwrap_or("");
                 text.contains(&answer) && tail.starts_with("(C:$") && tail.ends_with(") ")
@@ -179,7 +181,12 @@ impl Vice {
 
     /// Read into `data` until `done` says so (true) or nothing has come for
     /// `quiet` (false).
-    fn read_until(&mut self, data: &mut Vec<u8>, quiet: Duration, done: impl Fn(&str) -> bool) -> bool {
+    fn read_until(
+        &mut self,
+        data: &mut Vec<u8>,
+        quiet: Duration,
+        done: impl Fn(&str) -> bool,
+    ) -> bool {
         self.mon.set_read_timeout(Some(quiet)).unwrap();
         let mut buf = [0u8; 65536];
         loop {
@@ -207,7 +214,8 @@ impl Vice {
             out.clear();
             for line in self.cmd(&format!("m {from:04x} {to:04x}")).lines() {
                 // The first line follows the last command's prompt.
-                let Some(at) = line.find(&format!(">C:{:04x}", usize::from(from) + out.len())) else {
+                let Some(at) = line.find(&format!(">C:{:04x}", usize::from(from) + out.len()))
+                else {
                     continue;
                 };
                 let row = (want - out.len()).min(16);
@@ -222,7 +230,10 @@ impl Vice {
                 return out;
             }
         }
-        panic!("memory ${from:04X}-${to:04X}: {} of {want} bytes", out.len());
+        panic!(
+            "memory ${from:04X}-${to:04X}: {} of {want} bytes",
+            out.len()
+        );
     }
 
     /// The screen as 25 lines of text; what isn't a letter, digit or
@@ -262,7 +273,9 @@ impl Vice {
     /// Type `keys` (at most 9, in PETSCII) and RETURN.
     pub fn type_line(&mut self, keys: &[u8]) {
         assert!(keys.len() < 10);
-        let Machine { keys: at, waiting, .. } = self.machine;
+        let Machine {
+            keys: at, waiting, ..
+        } = self.machine;
         let line = [keys, &[0x0D]].concat();
         self.poke(at, &line);
         self.poke(waiting, &[line.len() as u8]);
@@ -284,7 +297,9 @@ impl Vice {
     /// running until the machine has taken each. Leaves the machine halted
     /// with the RETURN waiting.
     pub fn type_long(&mut self, keys: &[u8]) {
-        let Machine { keys: at, waiting, .. } = self.machine;
+        let Machine {
+            keys: at, waiting, ..
+        } = self.machine;
         let (first, last) = keys.split_at(keys.len() / 9 * 9);
         for chunk in first.chunks(9) {
             self.poke(at, chunk);

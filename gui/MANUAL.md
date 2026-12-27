@@ -1628,16 +1628,65 @@ archive) and selected, ready for Ctrl+R to run it in VICE.
     Open Text...       loads the text from a file. Listings from
                        s64extract --list and petcat work.
     List Selected      loads the program selected in the list
+    Renumber           gives the lines new numbers (see below)
+    Find / Replace     looks for text in the program (see below)
     Add to Disk        puts the program on the disk. If it has a
                        BASIC program of that name, the button
                        says Replace on Disk and replaces it.
     Save Text...       saves the text to a file
 
 Adding or replacing is one Undo step, and nothing is saved until
-you save the disk. Replace won't touch a locked file, a program
-with machine code after its BASIC, or anything that isn't BASIC.
+you save the disk. Replace won't touch a locked file or anything
+that isn't BASIC.
 If loading would lose changes to the text, the button asks first.
 The text is kept when you close the window or quit.
+
+RENUMBER
+
+Type the first line's new number and the step between lines (10
+and 10 to start with) and click Renumber. Every line number the
+program jumps to is changed to match: after GOTO, GOSUB, THEN,
+RUN, ON ... GOTO and GO TO, and in the BASICs that have them
+ELSE, RESUME, TRAP, RESTORE and COLLISION. Numbers in quotes,
+REM and DATA are left alone, and so is a LIST or DELETE range.
+
+A jump to a line the program hasn't got is left as it is, and the
+line under the buttons says which. Renumber is refused when the
+last line would pass 63999, BASIC's highest.
+
+The program comes back listed as the BASIC preview lists it, with
+any comment lines (starting with ;) moved to the top. Undo, next
+to the message, puts the text back as it was.
+
+FIND AND REPLACE
+
+Type in the Find box and press Enter or click Next: the next
+match after the cursor is selected in the text, going round to
+the top after the last. With the cursor in the text, Ctrl+F goes
+to the Find box and F3 finds the next match.
+
+    Next          select the next match
+    Replace       put the Replace box's text in place of the
+                  selected match, and go on to the next
+    All           replace every match at once (Undo takes it back)
+    Match case    off, a finds A as well
+
+MACHINE CODE AFTER THE BASIC
+
+Many programs are a line or two of BASIC, such as 10 SYS2064,
+with machine code after it in the same file. List Selected lists
+the BASIC and keeps the rest, and the line under the text says so:
+
+    then the 4731 bytes of code or data that followed it,
+    still at $080D
+
+Add to Disk (or Replace on Disk) puts those bytes after the new
+BASIC at the address they had, so a SYS into them still works.
+The BASIC can get shorter (the gap is filled) but not longer:
+then the line says by how many bytes it's too long, and the
+program can't be added until it fits. Leave It Out drops the kept
+bytes and makes the BASIC program alone. Loading other text into
+the editor drops them too.
 
 Keywords don't need spaces around them, and abbreviations work:
 ? is PRINT, and a shifted letter cuts a keyword short (see below).
@@ -1705,6 +1754,8 @@ On a Mac, use Cmd for Ctrl (see "On a Mac" in section 20).
     Ctrl+F      Find text or bytes inside the listed files
     Ctrl+K      Turn Dual Panes on or off
     Ctrl+B      Show or hide the BASIC editor
+    Ctrl+F      In the BASIC editor's text: go to its Find box
+    F3          In the BASIC editor's text: find the next match
     Ctrl+D      Compare the two panes' files
     Ctrl+,      Settings (folders, update checks, the look)
     Ctrl++ / Ctrl+-

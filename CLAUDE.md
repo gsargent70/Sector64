@@ -66,8 +66,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   (Edit > Settings…, the text size, Reset Appearance) and `toolbar`
   hold the rest.
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
-  `tests/`, one module per area (`asking`, `layout`, `previews`, `opening`,
-  `editing`, `tool_windows`, `updating`, `real_drive`, `preferences`);
+  `tests/`, one module per area (`asking`, `basic_editor`, `layout`,
+  `previews`, `opening`, `editing`, `tool_windows`, `updating`,
+  `real_drive`, `preferences`);
   helpers more than one area uses are in `tests/mod.rs`. Test modules mustn't share a name
   with a crate module (`update`, `drive`, `preview`…): the test module
   would shadow it in every sibling's `use super::*`. Floating windows are
@@ -246,6 +247,24 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   first command lost the next one, one run in six under load) and gives
   each test process its own block of monitor ports (with random free ports
   two tests could share a C64). Skipped without `x64sc`.
+- `tests/vice_renumber.rs` checks `src/renumber.rs` against the machines'
+  own `RENUMBER`: a C128 (`x128`) and a Plus/4 (`xplus4`) load a program
+  from a disk, renumber it, and memory is compared byte for byte. The
+  harness (`Vice::start_machine` with `vice::C128` or `vice::PLUS4`) knows
+  each machine's screen and keyboard buffer; `type_long` types more than a
+  buffer's worth. Two ROM quirks are left out of the test programs, with
+  the reason beside each: after a `COLLISION` with no line the C128 leaves
+  the next line number it meets unchanged, and the Plus/4 writes a longer
+  number over the space after it and the digit before ("7 ," becomes
+  "1 25,").
+- VICE's monitor drops a command that arrives while it's answering the one
+  before, more often on a busy machine. `Vice::cmd` ends each reply with a
+  `print` of a number of its own and sends that again until it's answered
+  (the number is hex to VICE: `print $4e21` answers 20001), `memory` asks
+  again when rows are missing, and `poke` reads back what it wrote. Every
+  command sent through `cmd` has to be safe to send twice.
+  `vice_dirlisting` and `vice_screendump` still have their own older
+  monitor code (APP-52) and can time out under load.
 - `tests/asm_rebuild.rs` builds `src/asm.rs`'s source with 64tass and
   ACME (each skipped when missing; both are installed here) and
   compares the PRG byte for byte: every opcode, random files, VICE's ROMs.

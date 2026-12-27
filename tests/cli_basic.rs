@@ -97,7 +97,12 @@ fn renumber_and_keep_the_code_after_the_basic() {
     assert_eq!(listed().text, "100 GOSUB 105:GOTO 99\n105 RETURN\n");
     run(&["--renumber=7"]);
     assert_eq!(listed().text, "7 GOSUB 17:GOTO 99\n17 RETURN\n");
-    for bad in ["--renumber", "--renumber=x", "--renumber=1,", "--renumber=70000"] {
+    for bad in [
+        "--renumber",
+        "--renumber=x",
+        "--renumber=1,",
+        "--renumber=70000",
+    ] {
         assert_eq!(run(&[bad]).0, Some(2), "{bad}");
     }
     let (code, _, err) = run(&["--renumber=63999,1"]);
@@ -106,7 +111,9 @@ fn renumber_and_keep_the_code_after_the_basic() {
     assert!(!prg.exists());
 
     // A SYS line with machine code after it: the code stays where it was.
-    let stub = [0x01, 0x08, 0x0B, 0x08, 0x0A, 0x00, 0x9E, b'2', b'0', b'6', b'4', 0, 0, 0];
+    let stub = [
+        0x01, 0x08, 0x0B, 0x08, 0x0A, 0x00, 0x9E, b'2', b'0', b'6', b'4', 0, 0, 0,
+    ];
     let code_at = 0x0801 + stub.len() - 2 + 3;
     assert_eq!(code_at, 2064);
     let whole = [&stub[..], &[0xEA; 3], &[0xA9, 0x07, 0x60]].concat();
@@ -132,7 +139,7 @@ fn renumber_and_keep_the_code_after_the_basic() {
     assert!(err.contains("the BASIC is 4 bytes too long"), "{err}");
     assert!(err.contains("$080D"), "{err}");
     // Nothing to keep.
-    std::fs::write(&old, &stub).unwrap();
+    std::fs::write(&old, stub).unwrap();
     let (code, _, err) = run(&["--keep-code", keep]);
     assert_eq!(code, Some(1));
     assert!(err.contains("has nothing after its BASIC to keep"), "{err}");

@@ -131,7 +131,9 @@ fn main() -> ExitCode {
             }
         };
         let Some((address, code)) = sector64::basic::tail(&other) else {
-            eprintln!("s64basic: {from} has nothing after its BASIC to keep (or isn't a BASIC program)");
+            eprintln!(
+                "s64basic: {from} has nothing after its BASIC to keep (or isn't a BASIC program)"
+            );
             return ExitCode::FAILURE;
         };
         match sector64::basic::with_tail(&prg, address, code) {

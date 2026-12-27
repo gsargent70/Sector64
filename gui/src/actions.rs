@@ -33,6 +33,7 @@ impl App {
                     dialect: restored_dialect(dialect),
                     load,
                     modified,
+                    tail: restored_tail(eframe::get_value(s, "basic_tail").flatten()),
                     ..Default::default()
                 };
             }
@@ -1823,16 +1824,20 @@ impl App {
             return;
         };
         let name = node.name.clone();
-        self.status = match l.trailing_bytes {
-            0 => format!("Listed \"{name}\" in the BASIC editor"),
-            n => {
-                format!("Listed \"{name}\" without the {n} bytes of machine code or data after it")
-            }
+        let tail = node.data.as_deref().ok().and_then(sector64::basic::tail);
+        let tail = tail.map(|(address, code)| (address, code.to_vec()));
+        self.status = match &tail {
+            None => format!("Listed \"{name}\" in the BASIC editor"),
+            Some((address, code)) => format!(
+                "Listed \"{name}\" in the BASIC editor; the {} bytes after its BASIC are kept, to go back at ${address:04X}",
+                code.len()
+            ),
         };
         self.basic.name = name;
         self.basic.dialect = l.dialect;
         let load = (l.load_address != l.dialect.load_address()).then_some(l.load_address);
         self.basic.set_text(l.text, load);
+        self.basic.tail = tail;
     }
 
     /// BASIC editor: save the text to a file.
@@ -1860,16 +1865,17 @@ impl App {
             self.status = "Enter a name for the program".into();
             return;
         }
-        let prg = match self.basic.check() {
-            Ok(t) => t.prg.clone(),
-            Err(problems) => {
-                self.status = format!("Error in {}", problems[0]);
+        let prg = match self.basic.program() {
+            Ok(prg) => prg,
+            Err(why) => {
+                self.status = why;
                 return;
             }
         };
+        let keeps_code = self.basic.tail.is_some();
         let before = self.pane.snapshot();
         let replaced = if let Some(ed) = &mut self.pane.disk {
-            match put_basic(&mut ed.disk, &name, &prg) {
+            match put_basic(&mut ed.disk, &name, &prg, keeps_code) {
                 Ok(replaced) => {
                     ed.dirty = true;
                     replaced

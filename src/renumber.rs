@@ -154,15 +154,22 @@ pub fn renumber(
     for (i, &(was, body)) in program.lines.iter().enumerate() {
         let line = new_number(i);
         let mut missing = Vec::new();
-        let body = rewrite(body, dialect, program.load, &map, &mut references, &mut missing);
+        let body = rewrite(
+            body,
+            dialect,
+            program.load,
+            &map,
+            &mut references,
+            &mut missing,
+        );
         if body.len() > MAX_LINE_BYTES {
             return Err(RenumberError::LineTooLong(was));
         }
-        unresolved.extend(missing.into_iter().map(|target| Unresolved {
-            line,
-            was,
-            target,
-        }));
+        unresolved.extend(
+            missing
+                .into_iter()
+                .map(|target| Unresolved { line, was, target }),
+        );
         at += body.len() + 5;
         let link = u16::try_from(at).map_err(|_| RenumberError::TooBig)?;
         out.extend_from_slice(&link.to_le_bytes());
@@ -347,7 +354,8 @@ mod tests {
         let new = "10 TRAP 40:RESTORE 30\n20 IF A THEN 10:ELSE 30\n30 DATA 1\n40 RESUME 20\n";
         assert_eq!(renumbered(text, Dialect::V35, 10, 10), new);
         assert_eq!(renumbered(text, Dialect::V7, 10, 10), new);
-        let collide = "1 COLLISION 1,2:COLLISION 2:COLLISION 1 , 1:GOTO1\n2 SLEEP 1:BANK 15:RETURN\n";
+        let collide =
+            "1 COLLISION 1,2:COLLISION 2:COLLISION 1 , 1:GOTO1\n2 SLEEP 1:BANK 15:RETURN\n";
         assert_eq!(
             renumbered(collide, Dialect::V7, 10, 10),
             "10 COLLISION 1,20:COLLISION 2:COLLISION 1 , 10:GOTO10\n20 SLEEP 1:BANK 15:RETURN\n"
@@ -359,25 +367,40 @@ mod tests {
 
     #[test]
     fn a_jump_to_a_missing_line_is_left_and_reported() {
-        let t = tokenize("10 GOTO 20\n30 GOSUB 10:GOTO 99999999999\n", Dialect::V2, None).unwrap();
+        let t = tokenize(
+            "10 GOTO 20\n30 GOSUB 10:GOTO 99999999999\n",
+            Dialect::V2,
+            None,
+        )
+        .unwrap();
         let r = renumber(&t.prg, Dialect::V2, 1, 1).unwrap();
         let text = detokenize_as(&r.prg, Dialect::V2).unwrap().text;
         assert_eq!(text, "1 GOTO 20\n2 GOSUB 1:GOTO 99999999999\n");
         assert_eq!(r.references, 1);
-        let found: Vec<_> = r.unresolved.iter().map(|u| (u.line, u.was, u.target)).collect();
+        let found: Vec<_> = r
+            .unresolved
+            .iter()
+            .map(|u| (u.line, u.was, u.target))
+            .collect();
         assert_eq!(found, [(1, 10, 20), (2, 30, u32::MAX)]);
     }
 
     #[test]
     fn it_refuses_what_basic_couldn_t_hold() {
         let two = prg(0x0801, &[(1, b"\x80"), (2, b"\x80")]);
-        assert_eq!(renumber(&two, Dialect::V2, 10, 0), Err(RenumberError::NoStep));
+        assert_eq!(
+            renumber(&two, Dialect::V2, 10, 0),
+            Err(RenumberError::NoStep)
+        );
         assert_eq!(
             renumber(&two, Dialect::V2, 63999, 1),
             Err(RenumberError::TooHigh(64000))
         );
         assert!(renumber(&two, Dialect::V2, 63998, 1).is_ok());
-        assert_eq!(renumber(b"\x01", Dialect::V2, 1, 1), Err(RenumberError::NotBasic));
+        assert_eq!(
+            renumber(b"\x01", Dialect::V2, 1, 1),
+            Err(RenumberError::NotBasic)
+        );
         // A line filled with one-digit jumps: a digit more each won't fit.
         let mut body = vec![0x91, GOTO];
         body.extend(b"1,".repeat(126));

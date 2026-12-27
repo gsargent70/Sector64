@@ -42,6 +42,11 @@ You need: nothing but Sector64 and a few disks of your own.
 - [ ] **29.** Check the title line, Backspace and View > Up a Directory look
       and feel right, and that a long path fits in a narrow window. (FMT-21,
       #108, v1.0.20)
+- [ ] **91.** In the BASIC editor, try Renumber, Find, Replace and All on a
+      program, at your usual window size: is the row of boxes and buttons
+      easy to read, are the messages under it clear, and do Enter, F3 and
+      Ctrl+F do what you'd expect? Only you can say how it reads and feels;
+      what the buttons do is tested. (EDIT-09, #177, unreleased)
 
 ### At this PC: your desktop and shell
 
@@ -101,6 +106,13 @@ can't have.
       and names should read sensibly. Try the ACME choice too (`acme -f cbm`),
       though both assemblers already pass the automatic test.
       (VIEW-16, #171, v1.0.24)
+- [ ] **92.** List one of your own programs that has machine code after its
+      BASIC (a game with a `SYS` line), change the BASIC without making it
+      longer, Replace on Disk, and run it: it should start as before. Then
+      renumber a long BASIC program of your own and run that. The renumbering
+      matches a C128's and a Plus/4's own RENUMBER in the automatic test, and
+      the kept code is checked byte for byte, but only made-up programs have
+      been tried. (EDIT-09, #177, unreleased)
 - [ ] **44.** Open an X64 from an old collection, change it, save it, and
       check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
 - [ ] **45.** Open the CRT files in your collection. The hardware names and

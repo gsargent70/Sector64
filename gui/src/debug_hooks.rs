@@ -5,7 +5,7 @@
 //! `SECTOR64_DEBUG` is a `;`-separated list, applied once the file given on
 //! the command line has loaded:
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
-//! · `show=open|drive|help|map|sector|find|basic|compare|validate|health|identify|export|collection|`
+//! · `show=open|drive|help|map|sector|find|basic|basiclist|compare|validate|health|identify|export|collection|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size)
 //! · `fullscreen=N` (back to a window after N seconds).
 
@@ -94,6 +94,12 @@ impl App {
                     "sector" => self.windows.set(Win::Sector, true),
                     "find" => self.windows.set(Win::Find, true),
                     "basic" => self.windows.set(Win::Basic, true),
+                    // The selected program listed in it, renumbered.
+                    "basiclist" => {
+                        self.windows.set(Win::Basic, true);
+                        self.apply(Act::BasicFromSelected);
+                        self.basic.renumber_now();
+                    }
                     "compare" => self.windows.set(Win::Compare, true),
                     "validate" => self.apply(Act::Validate),
                     "health" => self.apply(Act::Health),

@@ -4,6 +4,7 @@ use super::*;
 use sector64::FileType;
 
 mod asking;
+mod basic_editor;
 mod editing;
 mod filling_the_screen;
 mod layout;
