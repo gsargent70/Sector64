@@ -176,7 +176,7 @@ You need: a GEOS boot disk, in VICE or on a C64.
       track that isn't there), run Tools > Validate / Repair, then open the
       document in GEOS. The other pages should be whole, and GEOS shouldn't
       complain about the disk. By hand because no test here can run GEOS
-      itself: the tests only check the file's blocks. (DISK-07, #PRNUM,
+      itself: the tests only check the file's blocks. (DISK-07, #178,
       unreleased)
 
 ### CMD disks
