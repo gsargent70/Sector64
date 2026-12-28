@@ -29,26 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-12 | Real Drive through a Greaseweazle: read a 1541, 1571 or 1581 floppy in a PC drive as a D64, D71, D81 or (from the flux) a G64, and write those back, by launching Greaseweazle Tools (`gw`) as OpenCBM's tools are launched | follow-up to TOOL-03, asked for 2026-12-26; C64 formats only; `gw` is a separate public-domain program; the code for running it is to be shared with a separate floppy-imaging program, kept dependency-free so it can live here; needs a Greaseweazle and a 5.25-inch drive to test on |
-| FMT-37 | More files to open: DFI (DreamLoad) images, M2I listings, `.hdd` hard-drive images, and ARK and SPY archives | from the 2026-12-28 audit against other Commodore disk editors; read only is enough for M2I and `.hdd`; M |
-| FMT-38 | CMD native disks on their own: open a bare `.dnp`, and New Disk makes one of a chosen size | from the 2026-12-28 audit against other Commodore disk editors; a native partition can already be saved as a `.dnp`; goes with FMT-35; S |
-| FMT-39 | 40-track D64s as PrologicDOS keeps them (its BAM place, and its disk name and ID), and Add Tracks: turn a 35-track D64 into a 40-track one | from the 2026-12-28 audit against other Commodore disk editors; follow-up to FMT-26 (SpeedDOS and Dolphin); S |
-| FMT-40 | 1581 partitions (the CBM entries of a D81): open one and work in it, as a CMD subdirectory is opened | from the 2026-12-28 audit against other Commodore disk editors; today they are listed and refused; M |
-| EDIT-27 | Directory entry details: switch the "closed" flag (the `*` of a splat file), set the block count shown (to any number, or back to what the chain has), add an empty entry, show scratched entries in the listing, and remove an entry without freeing its blocks | from the 2026-12-28 audit against other Commodore disk editors; for directory art and for looking at damaged disks; undelete (DISK-09) already brings scratched files back; M |
-| EDIT-28 | Line names up: pad the selected names to 16 characters at the left, centre or right | from the 2026-12-28 audit against other Commodore disk editors; goes with EDIT-25 (batch rename and case); S |
-| EDIT-29 | Separator set: a list of separator lines the user keeps and edits, to pick from in Add Separator (today it adds one fixed line to rename) | from the 2026-12-28 audit against other Commodore disk editors; kept in the settings; S |
-| EDIT-30 | Clipboard: cut, copy and paste files between panes and windows, and in the Sector and Hex Editors copy bytes as hex, decimal or text, paste them, and fill a block or a selection with one byte | from the 2026-12-28 audit against other Commodore disk editors; M |
-| DISK-21 | Edit a D64's error table: set or clear a sector's error code (20 to 29) from the Disk Map, adding the table when the image has none | from the 2026-12-28 audit against other Commodore disk editors; the table is read and shown today (DISK-10) and written to a G64 (FMT-24); S |
-| DISK-22 | Fill the free blocks with a chosen byte (wipes what scratched files left), and a setting for the byte new disks are filled with | from the 2026-12-28 audit against other Commodore disk editors; makes undelete impossible, so it has to say so; S |
-| DISK-23 | GEOS: a command that makes the open disk a GEOS disk, and a window for a GEOS file's info (date, description, class) with the date and description editable | from the 2026-12-28 audit against other Commodore disk editors; `Disk::make_geos` is in the core already (FMT-20 uses it); needs the GEOS boot disk to check, with set G; M |
-| DISK-24 | A setting for the interleave new files are written with (the drive's own stays the default) | from the 2026-12-28 audit against other Commodore disk editors; follow-up to EDIT-18; S |
-| VIEW-22 | More ways out of a preview: a BASIC listing, text or disassembly as HTML or RTF or a PNG of the C64 screen; a picture, sprite sheet or character set saved as PNG or copied to the clipboard; the directory as CSV or HTML | from the 2026-12-28 audit against other Commodore disk editors; today: text, assembler source, and the directory as PNG, PETSCII or text; check first what each preview can already save; M |
-| VIEW-23 | GEOS documents: Photo Album and photo scrap pictures, and a geoWrite document as readable text | from the 2026-12-28 audit against other Commodore disk editors; geoPaint is VIEW-08; with set G; M |
-| VIEW-24 | Still more paint programs in PIC: Centauri, GigaPaint, MonoMagic, Paint Magic, Picasso 64, Rainbow Painter, Run Paint, Micro Illustrator, CDU Paint, Face Painter, Cheese, Dolphin Ed and Garfield | from the 2026-12-28 audit against other Commodore disk editors; follow-up to VIEW-15 and VIEW-19; each layout from its published description, checked against VICE as VIEW-15 was; M |
-| VIEW-25 | Preview options: character sets shown as 2x2 fonts, and the text preview in 40 or 80 columns with or without word wrap | from the 2026-12-28 audit against other Commodore disk editors; check first what GFX and TEXT do today; S |
-| TOOL-15 | Run in other emulators: launchers the user sets up (a name, the program, and its arguments with places for the disk, the file's name and its number), for CCS64, Hoxs64, Emu64 and the like, beside Run in VICE | from the 2026-12-28 audit against other Commodore disk editors; M |
-| APP-54 | File manager extras: an "Extract here" entry in Windows Explorer's right-click menu, and a preview or thumbnail of a disk's directory in Explorer and in Linux file managers | from the 2026-12-28 audit against other Commodore disk editors; follow-up to APP-20 (file associations); M |
-| APP-55 | One running copy: a file opened from the file manager goes to the Sector64 that's already open, as a setting | from the 2026-12-28 audit against other Commodore disk editors; goes with tabs (APP-25); S |
-| APP-56 | Use a VICE palette file (`.vpl`) for the colours pictures and the C64 screen are drawn in | from the 2026-12-28 audit against other Commodore disk editors; goes with APP-22 (colour themes); S |
 | EDIT-26 | BASIC renumber: Simons' BASIC `RESET <line>` keeps its old line number, and a jump to a number of more than nine digits is reported as "jumps to 4294967295" | found 2026-12-27 by the review of set D; S |
 | FMT-36 | CMD images: say so when two partitions of a table overlap, or one covers the system area, instead of opening both for editing (a change to one would change the other) | found 2026-12-27 by the review of set D; only a damaged or hand-made table has this; S |
 | DISK-20 | Repair: when a REL file needs new side sectors and the disk is full, reuse its old side-sector blocks (today they only count as room when the file can still reach them, so removal is all that's offered; and old side sectors on the directory track count as room in the plan but are never handed out, so on a full disk the repair can be offered and then refused with nothing changed) | found 2026-12-27 while building DISK-07; a full disk whose directory lost the pointer is rare; S |
@@ -103,6 +83,10 @@ ends).
 | FMT-31 | TAP to WAV and WAV to TAP: a sound file to record onto a real cassette, and a recording of a tape back into a TAP | M | Planned | added 2026-12-26; follow-up to FMT-27; the WAV reader and writer stay in the core, no dependency; set H |
 | FMT-32 | VICE snapshots (VSF): show the screen a snapshot holds and save its memory as a PRG | M | Planned | added 2026-12-26; checked against snapshots `x64sc` writes; set L |
 | FMT-33 | Make a Magic Desk cartridge: many PRGs into one CRT with a start menu, for the cheaper cartridge boards | S | Planned | added 2026-12-26; follow-up to FMT-29 and FMT-30 (EasyFlash, set E); checked in `x64sc` and with `cartconv`; set L |
+| FMT-37 | More files to open: DFI (DreamLoad) images, M2I listings, `.hdd` hard-drive images, and ARK and SPY archives | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; read only is enough for M2I and `.hdd`; set M |
+| FMT-38 | CMD native disks on their own: open a bare `.dnp`, and New Disk makes one of a chosen size | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; a native partition can already be saved as a `.dnp`; goes with FMT-35; set M |
+| FMT-39 | 40-track D64s as PrologicDOS keeps them (its BAM place, and its disk name and ID), and Add Tracks: turn a 35-track D64 into a 40-track one | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to FMT-26 (SpeedDOS and Dolphin); set M |
+| FMT-40 | 1581 partitions (the CBM entries of a D81): open one and work in it, as a CMD subdirectory is opened | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; today they are listed and refused; set M |
 
 ## 2. Browse and preview (VIEW)
 
@@ -130,6 +114,10 @@ Seeing inside files without extracting them.
 | VIEW-18 | Estimated load time of each file on a stock 1541, from where its blocks lie | S | Dropped | measured in VICE (x64sc, true drive emulation, stock KERNAL, 36 loads): a block takes about 617,000 cycles (0.62 s PAL) whatever the interleave, since the C64's serial transfer is slower than the drive reading ahead; interleaves 1 to 20 load a 40-block file within about 2% of each other, so a stock estimate is blocks × 0.62 s and says nothing about layout; a fast-loader model can't be checked here (their ROMs aren't free to use). EDIT-18/DISK-11's wording corrected to match |
 | VIEW-20 | Recognise crunchers and packers: name the one a program was packed with (Exomizer, ByteBoozer, PuCrunch and others) in the preview | S | Planned | added 2026-12-26; goes with EDIT-21 (unpacking, set F); set F |
 | VIEW-21 | Print a disk sleeve or label: a printable jacket (PDF or PNG) with the directory in the C64 font | M | Planned | two disks on one sleeve too (2026-12-28 audit); added 2026-12-26; follow-up to VIEW-17; set L |
+| VIEW-22 | More ways out of a preview: a BASIC listing, text or disassembly as HTML or RTF or a PNG of the C64 screen; a picture, sprite sheet or character set saved as PNG or copied to the clipboard; the directory as CSV or HTML | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; today: text, assembler source, and the directory as PNG, PETSCII or text; check first what each preview can already save; set O |
+| VIEW-23 | GEOS documents: Photo Album and photo scrap pictures, and a geoWrite document as readable text | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; geoPaint is VIEW-08; with set G; set G |
+| VIEW-24 | Still more paint programs in PIC: Centauri, GigaPaint, MonoMagic, Paint Magic, Picasso 64, Rainbow Painter, Run Paint, Micro Illustrator, CDU Paint, Face Painter, Cheese, Dolphin Ed and Garfield | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to VIEW-15 and VIEW-19; each layout from its published description, checked against VICE as VIEW-15 was; set O |
+| VIEW-25 | Preview options: character sets shown as 2x2 fonts, and the text preview in 40 or 80 columns with or without word wrap | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; check first what GFX and TEXT do today; set O |
 
 ## 3. Editing (EDIT)
 
@@ -162,6 +150,10 @@ Changing disks and building archives.
 | EDIT-23 | PNG to a C64 picture: turn a PC picture into a Koala or hires picture file on the disk | M | Planned | added 2026-12-26; the reverse of VIEW-07; set G |
 | EDIT-24 | Add a BASIC start line to a machine-code program (`10 SYS2061`), so it runs with `RUN` | S | Planned | added 2026-12-26; the program has to be moved or already load above the line; set F |
 | EDIT-25 | Batch rename and sort: rename many entries by pattern (case, prefix, numbering) and sort the directory by name, type or size | S | Planned | added 2026-12-26; follow-up to EDIT-07; CLI `s64write` too; set I |
+| EDIT-27 | Directory entry details: switch the "closed" flag (the `*` of a splat file), set the block count shown (to any number, or back to what the chain has), add an empty entry, show scratched entries in the listing, and remove an entry without freeing its blocks | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; for directory art and for looking at damaged disks; undelete (DISK-09) already brings scratched files back; set N |
+| EDIT-28 | Line names up: pad the selected names to 16 characters at the left, centre or right | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; goes with EDIT-25 (batch rename and case); set I |
+| EDIT-29 | Separator set: a list of separator lines the user keeps and edits, to pick from in Add Separator (today it adds one fixed line to rename) | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; kept in the settings; set I |
+| EDIT-30 | Clipboard: cut, copy and paste files between panes and windows, and in the Sector and Hex Editors copy bytes as hex, decimal or text, paste them, and fill a block or a selection with one byte | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; set N |
 
 ## 4. Disk tools (DISK)
 
@@ -188,6 +180,10 @@ Checking and inspecting a disk's structure.
 | DISK-17 | Merge several dumps of one floppy: build one image from the good sectors of two or more reads of the same disk, with a report of which read each sector came from | M | Planned | added 2026-12-26; D64s with error tables, G64s and NIBs as inputs; a sector that differs between two good reads is reported, not guessed; set K |
 | DISK-18 | Recover files from a wrecked directory: find block chains no directory entry points to and offer them back as files | M | Planned | added 2026-12-26; today DISK-04 only frees those blocks; follow-up to DISK-09 (undelete); set K |
 | DISK-19 | Block-level compare: two images sector by sector (G64s track by track), shown on the Disk Map | S | Planned | added 2026-12-26; Compare Panes (DISK-03) works file by file; CLI `s64cmp` too; set K |
+| DISK-21 | Edit a D64's error table: set or clear a sector's error code (20 to 29) from the Disk Map, adding the table when the image has none | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; the table is read and shown today (DISK-10) and written to a G64 (FMT-24); set K |
+| DISK-22 | Fill the free blocks with a chosen byte (wipes what scratched files left), and a setting for the byte new disks are filled with | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; makes undelete impossible, so it has to say so; set N |
+| DISK-23 | GEOS: a command that makes the open disk a GEOS disk, and a window for a GEOS file's info (date, description, class) with the date and description editable | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; `Disk::make_geos` is in the core already (FMT-20 uses it); needs the GEOS boot disk to check, with set G; set G |
+| DISK-24 | A setting for the interleave new files are written with (the drive's own stays the default) | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to EDIT-18; set N |
 
 ## 5. Working with other tools (TOOL)
 
@@ -203,6 +199,7 @@ Checking and inspecting a disk's structure.
 | TOOL-09 | Real Drive: show or hide the tools' output while a job runs, leaving the progress bar; the choice is remembered | S | Done v1.0.23 | shown at first; hidden, a job leaves its name, spinner, progress bar and Cancel, then how it went, with the reason if it failed; what Detect, Status, Directory and DOS commands answer shows either way |
 | TOOL-11 | Fix: Read from Drive as a D64 hung for good on a track the drive can't find (an unformatted or badly damaged one, or a 35-track floppy read as 40 tracks), and stopping it could leave the ZoomFloppy stuck until it was unplugged | S | Done v1.0.23 | in `d64copy`'s warp mode the drive waits for a missing track forever, so D64s are read with `--no-warp` (97 s rather than 73 for a healthy disk, the same bytes). First the drive's job queue is asked, through `cbmctrl`, whether tracks 18, 1, 35 and any past 35 are there (a third of a second each): a 35-track floppy is read as 35 tracks, and a blank one says so. A missing track among the rest takes about a minute and a half and goes in the error table. A cancelled read no longer says the floppy may be half written. On the real 1541 (2026-12-16): the floppy that hung reads in 100 s, and with track 30 wiped in 170 s, only that track in the error table; a 40-track floppy reads whole. The job is a seek (`$B0`): a read job never ends on a track past 35 that's there, as the ROM has no sector count for it |
 | TOOL-10 | Real Drive: Format Disk, and an offer to format when Write to Drive finds the floppy isn't | S-M | Done v1.0.23 | 1541 (`UJ`, then the drive's `N0:`), 1541 with 40 tracks (`cbmformat -x`), 1571 both sides (`U0>M1` first) and 1581; asks for a name and ID, warns, and reads the disk back. A write first checks the floppy: a D64 through TOOL-11's track check (a 40-track image needs 40 tracks), a D71 or D81 by the drive's answer to `I0`; a G64 needs no format. Format and Write writes the image that was confirmed, even if another disk has been opened since. Also fixed: `UJ` typed as a DOS command hung, as the drive was asked for its status while still resetting. On the real 1541 (2026-12-16): a floppy wiped to blank, for a 35-track image and again for a 40-track one, was offered a format, formatted, written and read back identical |
+| TOOL-15 | Run in other emulators: launchers the user sets up (a name, the program, and its arguments with places for the disk, the file's name and its number), for CCS64, Hoxs64, Emu64 and the like, beside Run in VICE | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; set P |
 
 ## 6. Command-line tools (CLI)
 
@@ -277,6 +274,9 @@ Checking and inspecting a disk's structure.
 | APP-49 | Fixes found by automating hand checks: the Picture Gallery wraps its thumbnails to its width, Disk Health fits a short screen, Compare's byte view stays quick on large files | S | Done v1.0.24 | found 2026-12-20 writing tests for hand checks 26-32 (the user asked for the list to be automated where it could be). Gallery: each thumbnail took the rest of its row's width and then grew, so four always shared the first row: the window was 730 points wide, couldn't be narrowed and ran off narrow screens; each now asks for its whole size (`allocate_ui`). Disk Health: its list of checks was up to 380 high whatever the screen, so on a 360-high one the window ran off both edges; it takes what's left. Compare's Bytes: the two files were compared and 4096 rows laid out every frame (32 ms on 100 KB, optimised); the diff is kept in egui's frame cache and only rows in sight are laid out (0.2 ms) |
 | APP-50 | Fixes from the independent review of v1.0.24: Enter in a text field no longer also extracts the selected file, `s64conv --for` expands `*` on Windows, Compare's byte view fills its area, BASIC for another machine is refused as a cartridge, a save name typed without its ending never replaces a file, quitting lets a device export finish its file | S | Done v1.0.24 | found 2026-12-24 by one reader of everything since v1.0.23; the user asked for the review. The Enter and save-name faults were in v1.0.23 too (output folder, filter and Settings fields; Convert To) |
 | APP-51 | Reopen what was open: start with the same disks and panes (and tabs, after APP-25) as when the program was closed, as a setting | S | Planned | added 2026-12-26; set J |
+| APP-54 | File manager extras: an "Extract here" entry in Windows Explorer's right-click menu, and a preview or thumbnail of a disk's directory in Explorer and in Linux file managers | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to APP-20 (file associations); set P |
+| APP-55 | One running copy: a file opened from the file manager goes to the Sector64 that's already open, as a setting | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; goes with tabs (APP-25); set E |
+| APP-56 | Use a VICE palette file (`.vpl`) for the colours pictures and the C64 screen are drawn in | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; goes with APP-22 (colour themes); set E |
 
 ---
 
@@ -294,14 +294,18 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29, APP-47 |
 | C | v1.0.24 (Dec 25, with set B) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
 | D | v1.0.25 (Jan 1) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
-| E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30 |
+| E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30, APP-55, APP-56 |
 | F | v1.0.27 (Jan 15) | Unpacking | EDIT-21, VIEW-20, EDIT-24 |
-| G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts), EDIT-23 |
+| G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts), EDIT-23, DISK-23, VIEW-23 |
 | H | v1.0.29 (Jan 29) | Tapes | FMT-28, FMT-31 |
-| I | v1.0.30 (Feb 5) | The shell, and the ROM hand checks | CLI-10, EDIT-25, automating hand checks 18, 19, 57–59, 61, 62, 64, 65 |
+| I | v1.0.30 (Feb 5) | The shell, and the ROM hand checks | CLI-10, EDIT-25, EDIT-28, EDIT-29, automating hand checks 18, 19, 57–59, 61, 62, 64, 65 |
 | J | v1.0.31 (Feb 12) | Try it in a browser | APP-23, APP-51 |
-| K | v1.0.32 (Feb 19) | Rescue | DISK-17, DISK-18, DISK-19 |
+| K | v1.0.32 (Feb 19) | Rescue | DISK-17, DISK-18, DISK-19, DISK-21 |
 | L | v1.0.33 (Feb 26) | Make and show | EDIT-22, FMT-33, FMT-32, VIEW-21 |
+| M | v1.0.34 (Mar 5) | More disks to open | FMT-37, FMT-38, FMT-39, FMT-40 |
+| N | v1.0.35 (Mar 12) | Entries and blocks | EDIT-27, EDIT-30, DISK-22, DISK-24 |
+| O | v1.0.36 (Mar 19) | More to see and to save | VIEW-22, VIEW-24, VIEW-25 |
+| P | v1.0.37 (Mar 26) | Other programs | TOOL-15, APP-54 |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
   while the hardware is on the desk.
@@ -352,6 +356,9 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - CLI-12: the core crate on crates.io.
   - FMT-30: an EasyFlash cartridge holding many PRGs, with a start
     menu (follows FMT-29 in set B).
+  - APP-55: a file opened from the file manager goes to the copy
+    that's already running (with the tabs, APP-25).
+  - APP-56: a VICE palette file for the colours (with APP-22).
 
 - **Set F: Unpacking.**
   - EDIT-21: unpack crunched programs by running the decruncher in a
@@ -368,6 +375,10 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
     wait for real files.
   - EDIT-23: a PC picture (PNG) into a Koala or hires picture on the
     disk, pixel-checked through the PIC decoder.
+  - DISK-23: make the open disk a GEOS disk, and a GEOS file's info
+    with its date and description editable.
+  - VIEW-23: Photo Album and photo scrap pictures, and geoWrite
+    documents as text.
   - Needs the user's GEOS boot disk, which also lets hand checks 52–55
     be automated.
 - **Set H: Tapes.**
@@ -382,6 +393,8 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
     c1541-style commands and history.
   - EDIT-25: batch rename by pattern and sort the directory, in the GUI
     and `s64write`.
+  - EDIT-28: pad names to the left, centre or right (with EDIT-25).
+  - EDIT-29: a kept set of separator lines to pick from.
   - Automate the hand checks that need ROMs: CMD (57–59, 61, 62),
     SpeedDOS or DolphinDOS (18, 19), JiffyDOS or Action Replay (64, 65).
     Needs those ROM files from the user.
@@ -397,6 +410,7 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
     block chains nothing points to.
   - DISK-19: compare two images block by block, on the Disk Map and in
     `s64cmp`.
+  - DISK-21: set or clear a sector's error code in a D64's error table.
 - **Set L: Make and show.**
   - EDIT-22: a sprite and character-set editor, with PNG export and
     import. The largest of the four; it moves to the next release if
@@ -404,9 +418,37 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - FMT-33: a Magic Desk cartridge from many PRGs, checked in `x64sc`.
   - FMT-32: VICE snapshots: the screen, and memory saved as a PRG.
   - VIEW-21: a printable disk sleeve or label with the directory.
+- **Set M: More disks to open.**
+  - FMT-37: DFI, M2I and `.hdd` images, and ARK and SPY archives.
+  - FMT-38: a bare `.dnp` opens, and New Disk makes one.
+  - FMT-39: PrologicDOS 40-track D64s, and Add Tracks (35 to 40).
+  - FMT-40: 1581 partitions open as CMD subdirectories do.
+  - Fixtures come from the published layouts; real files of each kind
+    would help (downloading them needs the user's OK).
+- **Set N: Entries and blocks.**
+  - EDIT-27: the closed flag, the block count shown, empty entries,
+    scratched entries in the listing, and removing an entry without
+    freeing its blocks.
+  - EDIT-30: cut, copy and paste files; copy, paste and fill bytes in
+    the Sector and Hex Editors.
+  - DISK-22: fill the free blocks with a chosen byte, and a fill byte
+    for new disks.
+  - DISK-24: a setting for the interleave new files get.
+- **Set O: More to see and to save.**
+  - VIEW-22: listings and text as HTML, RTF or PNG, pictures as PNG or
+    to the clipboard, the directory as CSV or HTML.
+  - VIEW-24: thirteen more paint programs in PIC.
+  - VIEW-25: 2x2 fonts, and 40 or 80 columns with word wrap in the text
+    preview.
+- **Set P: Other programs.**
+  - TOOL-15: launchers for other emulators, beside Run in VICE.
+  - APP-54: "Extract here" in Windows Explorer, and directory previews
+    in file managers. The Explorer part needs a hand check on Windows.
 
-Nothing unblocked is left after set L. Later sets take new ideas from
-the inbox, or any of the waiting items below that has been unblocked.
+Sets M to P hold the twenty ideas of the 2026-12-28 audit, placed the
+same day (the user's choice). The other inbox ideas aren't in a set
+yet; later sets take them, or any of the waiting items below that has
+been unblocked.
 
 Things that need the user in sets D and E: TOOL-04 is tested on the
 user's C64 Ultimate (ask first); CLI-12 is published to crates.io by the
