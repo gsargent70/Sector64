@@ -29,15 +29,6 @@ the core plus one front end.
 | ID | Idea | Notes |
 |---|---|---|
 | TOOL-12 | Real Drive through a Greaseweazle: read a 1541, 1571 or 1581 floppy in a PC drive as a D64, D71, D81 or (from the flux) a G64, and write those back, by launching Greaseweazle Tools (`gw`) as OpenCBM's tools are launched | follow-up to TOOL-03, asked for 2026-12-26; C64 formats only; `gw` is a separate public-domain program; the code for running it is to be shared with a separate floppy-imaging program, kept dependency-free so it can live here; needs a Greaseweazle and a 5.25-inch drive to test on |
-| EDIT-26 | BASIC renumber: Simons' BASIC `RESET <line>` keeps its old line number, and a jump to a number of more than nine digits is reported as "jumps to 4294967295" | found 2026-12-27 by the review of set D; S |
-| FMT-36 | CMD images: say so when two partitions of a table overlap, or one covers the system area, instead of opening both for editing (a change to one would change the other) | found 2026-12-27 by the review of set D; only a damaged or hand-made table has this; S |
-| DISK-20 | Repair: when a REL file needs new side sectors and the disk is full, reuse its old side-sector blocks (today they only count as room when the file can still reach them, so removal is all that's offered; and old side sectors on the directory track count as room in the plan but are never handed out, so on a full disk the repair can be offered and then refused with nothing changed) | found 2026-12-27 while building DISK-07; a full disk whose directory lost the pointer is rare; S |
-| FMT-34 | `--partition=N` on the other tools that read a disk (`s64val`, `s64find`, `s64cmp`, `s64cat`), so a partition past the first can be validated and repaired from the command line | found 2026-12-27 while building FMT-25, which gave it to `s64ls`, `s64extract`, `s64conv` and `s64write`; S |
-| FMT-35 | Make and change CMD images: a new D1M, D2M, D4M or DHD from disks (`partition::build` is in the core already), add or delete a partition, and format a native partition | found 2026-12-27 while building FMT-25, which only reads and edits the partitions that are there; M |
-| TOOL-13 | Send to Ultimate: find the Ultimates on the network (they answer a UDP ident call) and offer them in a list, so no address has to be typed | found 2026-12-27 while building TOOL-04; S |
-| TOOL-14 | Send to Ultimate: "Run Disk" (mount the open disk, then load and run its first or selected program, as Run in VICE does), and saving a disk the C64 changed back into Sector64 | found 2026-12-27 while building TOOL-04; needs a way to type on the C64 (the firmware has a keyboard-buffer call) and to read a drive's image back; M |
-| APP-53 | Register `.d1m`, `.d4m` and `.dhd` with Windows and macOS too (FMT-25 added them to the Linux file types and the Open dialog only) | found 2026-12-27; S |
-| APP-52 | Tests: `vice_dirlisting` and `vice_screendump` have their own copy of the VICE monitor code and now and then time out on a busy machine (VICE drops a command sent while it's answering the one before). Move them to `tests/vice/mod.rs`, which sends a dropped command again | found 2026-12-27 while building EDIT-09's VICE test, which hit the same thing and fixed it in the shared harness; S |
 | TOOL-07 | Real Drive for 8050/8250 (and SFD-1001) disks through `imgcopy` and the ZoomFloppy's IEEE-488 port: write and read D80/D82 | follow-up to TOOL-03; needs an IEEE drive to test on |
 | VIEW-19 | Packed FLI Graph and Hires Manager pictures, and more paint programs (Vidcom 64, Blazing Paddles, Saracen Paint, Hi-Eddi, Image System, Artist 64, Interpaint) | follow-up to VIEW-15; the two packers work backwards and their published description is marked as unsure, so real files are needed to check against; the rest are plain layouts, planned for set G |
 
@@ -87,6 +78,9 @@ ends).
 | FMT-38 | CMD native disks on their own: open a bare `.dnp`, and New Disk makes one of a chosen size | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; a native partition can already be saved as a `.dnp`; goes with FMT-35; set M |
 | FMT-39 | 40-track D64s as PrologicDOS keeps them (its BAM place, and its disk name and ID), and Add Tracks: turn a 35-track D64 into a 40-track one | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to FMT-26 (SpeedDOS and Dolphin); set M |
 | FMT-40 | 1581 partitions (the CBM entries of a D81): open one and work in it, as a CMD subdirectory is opened | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; today they are listed and refused; set M |
+| FMT-36 | CMD images: say so when two partitions of a table overlap, or one covers the system area, instead of opening both for editing (a change to one would change the other) | S | Planned | found 2026-12-27 by the review of set D; only a damaged or hand-made table has this; set Q |
+| FMT-34 | `--partition=N` on the other tools that read a disk (`s64val`, `s64find`, `s64cmp`, `s64cat`), so a partition past the first can be validated and repaired from the command line | S | Planned | found 2026-12-27 while building FMT-25, which gave it to `s64ls`, `s64extract`, `s64conv` and `s64write`; set Q |
+| FMT-35 | Make and change CMD images: a new D1M, D2M, D4M or DHD from disks (`partition::build` is in the core already), add or delete a partition, and format a native partition | M | Planned | found 2026-12-27 while building FMT-25, which only reads and edits the partitions that are there; set Q |
 
 ## 2. Browse and preview (VIEW)
 
@@ -154,6 +148,7 @@ Changing disks and building archives.
 | EDIT-28 | Line names up: pad the selected names to 16 characters at the left, centre or right | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; goes with EDIT-25 (batch rename and case); set I |
 | EDIT-29 | Separator set: a list of separator lines the user keeps and edits, to pick from in Add Separator (today it adds one fixed line to rename) | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; kept in the settings; set I |
 | EDIT-30 | Clipboard: cut, copy and paste files between panes and windows, and in the Sector and Hex Editors copy bytes as hex, decimal or text, paste them, and fill a block or a selection with one byte | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; set N |
+| EDIT-26 | BASIC renumber: Simons' BASIC `RESET <line>` keeps its old line number, and a jump to a number of more than nine digits is reported as "jumps to 4294967295" | S | Planned | found 2026-12-27 by the review of set D; set F |
 
 ## 4. Disk tools (DISK)
 
@@ -184,6 +179,7 @@ Checking and inspecting a disk's structure.
 | DISK-22 | Fill the free blocks with a chosen byte (wipes what scratched files left), and a setting for the byte new disks are filled with | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; makes undelete impossible, so it has to say so; set N |
 | DISK-23 | GEOS: a command that makes the open disk a GEOS disk, and a window for a GEOS file's info (date, description, class) with the date and description editable | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; `Disk::make_geos` is in the core already (FMT-20 uses it); needs the GEOS boot disk to check, with set G; set G |
 | DISK-24 | A setting for the interleave new files are written with (the drive's own stays the default) | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to EDIT-18; set N |
+| DISK-20 | Repair: when a REL file needs new side sectors and the disk is full, reuse its old side-sector blocks (today they only count as room when the file can still reach them, so removal is all that's offered; and old side sectors on the directory track count as room in the plan but are never handed out, so on a full disk the repair can be offered and then refused with nothing changed) | S | Planned | found 2026-12-27 while building DISK-07; a full disk whose directory lost the pointer is rare; set K |
 
 ## 5. Working with other tools (TOOL)
 
@@ -200,6 +196,8 @@ Checking and inspecting a disk's structure.
 | TOOL-11 | Fix: Read from Drive as a D64 hung for good on a track the drive can't find (an unformatted or badly damaged one, or a 35-track floppy read as 40 tracks), and stopping it could leave the ZoomFloppy stuck until it was unplugged | S | Done v1.0.23 | in `d64copy`'s warp mode the drive waits for a missing track forever, so D64s are read with `--no-warp` (97 s rather than 73 for a healthy disk, the same bytes). First the drive's job queue is asked, through `cbmctrl`, whether tracks 18, 1, 35 and any past 35 are there (a third of a second each): a 35-track floppy is read as 35 tracks, and a blank one says so. A missing track among the rest takes about a minute and a half and goes in the error table. A cancelled read no longer says the floppy may be half written. On the real 1541 (2026-12-16): the floppy that hung reads in 100 s, and with track 30 wiped in 170 s, only that track in the error table; a 40-track floppy reads whole. The job is a seek (`$B0`): a read job never ends on a track past 35 that's there, as the ROM has no sector count for it |
 | TOOL-10 | Real Drive: Format Disk, and an offer to format when Write to Drive finds the floppy isn't | S-M | Done v1.0.23 | 1541 (`UJ`, then the drive's `N0:`), 1541 with 40 tracks (`cbmformat -x`), 1571 both sides (`U0>M1` first) and 1581; asks for a name and ID, warns, and reads the disk back. A write first checks the floppy: a D64 through TOOL-11's track check (a 40-track image needs 40 tracks), a D71 or D81 by the drive's answer to `I0`; a G64 needs no format. Format and Write writes the image that was confirmed, even if another disk has been opened since. Also fixed: `UJ` typed as a DOS command hung, as the drive was asked for its status while still resetting. On the real 1541 (2026-12-16): a floppy wiped to blank, for a 35-track image and again for a 40-track one, was offered a format, formatted, written and read back identical |
 | TOOL-15 | Run in other emulators: launchers the user sets up (a name, the program, and its arguments with places for the disk, the file's name and its number), for CCS64, Hoxs64, Emu64 and the like, beside Run in VICE | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; set P |
+| TOOL-13 | Send to Ultimate: find the Ultimates on the network (they answer a UDP ident call) and offer them in a list, so no address has to be typed | S | Planned | found 2026-12-27 while building TOOL-04; set P |
+| TOOL-14 | Send to Ultimate: "Run Disk" (mount the open disk, then load and run its first or selected program, as Run in VICE does), and saving a disk the C64 changed back into Sector64 | M | Planned | found 2026-12-27 while building TOOL-04; needs a way to type on the C64 (the firmware has a keyboard-buffer call) and to read a drive's image back; set P |
 
 ## 6. Command-line tools (CLI)
 
@@ -277,6 +275,8 @@ Checking and inspecting a disk's structure.
 | APP-54 | File manager extras: an "Extract here" entry in Windows Explorer's right-click menu, and a preview or thumbnail of a disk's directory in Explorer and in Linux file managers | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to APP-20 (file associations); set P |
 | APP-55 | One running copy: a file opened from the file manager goes to the Sector64 that's already open, as a setting | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; goes with tabs (APP-25); set E |
 | APP-56 | Use a VICE palette file (`.vpl`) for the colours pictures and the C64 screen are drawn in | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; goes with APP-22 (colour themes); set E |
+| APP-53 | Register `.d1m`, `.d4m` and `.dhd` with Windows and macOS too (FMT-25 added them to the Linux file types and the Open dialog only) | S | Planned | found 2026-12-27; set Q |
+| APP-52 | Tests: `vice_dirlisting` and `vice_screendump` have their own copy of the VICE monitor code and now and then time out on a busy machine (VICE drops a command sent while it's answering the one before). Move them to `tests/vice/mod.rs`, which sends a dropped command again | S | Planned | found 2026-12-27 while building EDIT-09's VICE test, which hit the same thing and fixed it in the shared harness; set F |
 
 ---
 
@@ -295,17 +295,18 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | C | v1.0.24 (Dec 25, with set B) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
 | D | v1.0.25 (Jan 1) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
 | E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30, APP-55, APP-56 |
-| F | v1.0.27 (Jan 15) | Unpacking | EDIT-21, VIEW-20, EDIT-24 |
+| F | v1.0.27 (Jan 15) | Unpacking | EDIT-21, VIEW-20, EDIT-24, EDIT-26, APP-52 |
 | G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts), EDIT-23, DISK-23, VIEW-23 |
 | H | v1.0.29 (Jan 29) | Tapes | FMT-28, FMT-31 |
 | I | v1.0.30 (Feb 5) | The shell, and the ROM hand checks | CLI-10, EDIT-25, EDIT-28, EDIT-29, automating hand checks 18, 19, 57–59, 61, 62, 64, 65 |
 | J | v1.0.31 (Feb 12) | Try it in a browser | APP-23, APP-51 |
-| K | v1.0.32 (Feb 19) | Rescue | DISK-17, DISK-18, DISK-19, DISK-21 |
+| K | v1.0.32 (Feb 19) | Rescue | DISK-17, DISK-18, DISK-19, DISK-21, DISK-20 |
 | L | v1.0.33 (Feb 26) | Make and show | EDIT-22, FMT-33, FMT-32, VIEW-21 |
 | M | v1.0.34 (Mar 5) | More disks to open | FMT-37, FMT-38, FMT-39, FMT-40 |
 | N | v1.0.35 (Mar 12) | Entries and blocks | EDIT-27, EDIT-30, DISK-22, DISK-24 |
 | O | v1.0.36 (Mar 19) | More to see and to save | VIEW-22, VIEW-24, VIEW-25 |
-| P | v1.0.37 (Mar 26) | Other programs | TOOL-15, APP-54 |
+| P | v1.0.37 (Mar 26) | Other programs | TOOL-15, APP-54, TOOL-13, TOOL-14 |
+| Q | v1.0.38 (Apr 2) | CMD images, the rest | FMT-34, FMT-35, FMT-36, APP-53 |
 
 - **Set A: Preservation, with the real drives.** Builds on TOOL-03
   while the hardware is on the desk.
@@ -368,6 +369,10 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
     preview.
   - EDIT-24: add a BASIC start line (`10 SYS2061`) to a machine-code
     program.
+  - EDIT-26: renumber follows Simons' BASIC `RESET`, and says a jump
+    to an overlong number as it is.
+  - APP-52: the two older VICE tests move to the shared harness, so
+    they stop timing out on a busy machine.
 - **Set G: GEOS and more pictures.**
   - VIEW-08: geoPaint pictures in PIC.
   - VIEW-19: the plain layouts only (Vidcom 64, Blazing Paddles, Saracen
@@ -411,6 +416,8 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - DISK-19: compare two images block by block, on the Disk Map and in
     `s64cmp`.
   - DISK-21: set or clear a sector's error code in a D64's error table.
+  - DISK-20: repair reuses a REL file's old side-sector blocks when
+    the disk is full.
 - **Set L: Make and show.**
   - EDIT-22: a sprite and character-set editor, with PNG export and
     import. The largest of the four; it moves to the next release if
@@ -444,11 +451,22 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
   - TOOL-15: launchers for other emulators, beside Run in VICE.
   - APP-54: "Extract here" in Windows Explorer, and directory previews
     in file managers. The Explorer part needs a hand check on Windows.
+  - TOOL-13: find the Ultimates on the network, so no address is typed.
+  - TOOL-14: Send to Ultimate runs a disk, and saves back a disk the
+    C64 changed. Both are tried on the user's C64 Ultimate (ask first).
+- **Set Q: CMD images, the rest.** What FMT-25 left.
+  - FMT-34: `--partition=N` on `s64val`, `s64find`, `s64cmp` and
+    `s64cat`.
+  - FMT-35: make a new D1M, D2M, D4M or DHD, add or delete a
+    partition, format a native one.
+  - FMT-36: say so when a table's partitions overlap.
+  - APP-53: `.d1m`, `.d4m` and `.dhd` registered on Windows and macOS.
 
-Sets M to P hold the twenty ideas of the 2026-12-28 audit, placed the
-same day (the user's choice). The other inbox ideas aren't in a set
-yet; later sets take them, or any of the waiting items below that has
-been unblocked.
+Sets M to P hold the twenty ideas of the 2026-12-28 audit, and the nine
+found while building set D went into sets F, K, P and Q, all placed the
+same day (the user's choice). Nothing unblocked is left after set Q:
+what stays in the inbox is waiting, as listed below. Later sets take
+new ideas, or any waiting item that has been unblocked.
 
 Things that need the user in sets D and E: TOOL-04 is tested on the
 user's C64 Ultimate (ask first); CLI-12 is published to crates.io by the
