@@ -114,7 +114,7 @@ pub(crate) fn temp_dir() -> PathBuf {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 

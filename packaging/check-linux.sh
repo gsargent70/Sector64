@@ -51,7 +51,7 @@ esac
 
 # Make a disk with one tool and list it with another.
 printf '\001\010hello' >"$work/hello.prg"
-(cd "$work" && tool s64write create new.d64 "CLEAN SYSTEM" 01 && tool s64write add new.d64 hello.prg)
+(cd "$work" && tool s64write format new.d64 "CLEAN SYSTEM" 01 && tool s64write add new.d64 HELLO hello.prg)
 tool s64ls "$work/new.d64" | grep -q HELLO || fail "s64ls doesn't list the disk"
 
 mkdir -p "$work/home"

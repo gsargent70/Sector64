@@ -16,7 +16,7 @@ flatpak run --command=sh "$APP" -c '
     set -e
     if ldd /app/bin/sector64-gui | grep "not found"; then exit 1; fi
     cd "$XDG_CACHE_HOME"
-    s64write create new.d64 "IN A BOX" 01
+    s64write format new.d64 "IN A BOX" 01
     s64ls new.d64 | grep -q "IN A BOX"
 '
 mkdir -p "$HOME/.local/bin"
