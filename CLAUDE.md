@@ -34,7 +34,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   - `wgpu`, Windows only (`[target.'cfg(windows)']`): the GUI renders with
     wgpu there (`Renderer::Wgpu` in `main()`), because glow aborts on
     machines without an RGBA8 GL pixel format (seen under Wine). Linux
-    keeps glow.
+    keeps glow. eframe leaves wgpu's own features off, so
+    `gui/Cargo.toml` names `wgpu` too, for `dx12` (APP-57): without it
+    only Vulkan is built in, and a PC without a Vulkan driver gets no
+    window. Wine has Vulkan, so it can't show this.
 - **vsync is off on Linux (APP-44).** With it, NVIDIA's Wayland driver
   blocks `swap_buffers` on the UI thread while the window is hidden on
   another workspace, and Hyprland says the program isn't responding.

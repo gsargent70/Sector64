@@ -325,24 +325,11 @@ You need: a real one: Wine and CI do the rest.
 - [ ] **66.** Use the Windows zip on a real PC for a session: open, edit and
       save, drag and drop, Run in VICE, the Disk Health and Gallery windows.
       CI only builds it. (every Windows build)
-- [ ] **68.** On a real Windows PC: run `register-file-types.cmd`, then
-      double-click a `.d64`. "Open with" offers Sector64, and
-      `unregister-file-types.cmd` undoes it. (Only tested under Wine.)
-      (APP-20, #87, v1.0.17)
 - [ ] **69.** On Windows (a real one, not Wine), unpack the first signed
       release after this one ships, wait for the next, and use Help > Check
       for Updates > Download and Install, then Restart Now: the new version
       should start, and the folder should have no `.sector64-update-*` folders
       left a start later. (APP-26, #122, v1.0.21)
-- [ ] **70.** After the first signed release, download one package and its
-      `.minisig` on another machine (or Windows/macOS with minisign installed)
-      and check it as the README says: it should verify, with the comment
-      naming that version and file. (APP-27, #121, v1.0.21)
-- [ ] **88.** F11 and Alt+Enter each fill the whole screen, taskbar included,
-      and go back to the window's old size and place. Quit while full screen:
-      the next start is in a window of the old size. Under Wine the window did
-      as it was told, but Wine's window handling isn't Windows'. (APP-48, #168,
-      v1.0.24; then every Windows build)
 
 ### Mac
 
@@ -362,6 +349,33 @@ You need: a real one: CI only builds it and takes a screenshot.
 Next free number: 91.
 
 ## Done
+
+### Tried on Windows 11, 2026-12-29 (#183)
+
+On a new Windows 11 with nothing installed. Starting Sector64 there found
+APP-57 (no window without a Vulkan driver); these used the fixed build.
+
+- [x] **68.** On a real Windows PC: run `register-file-types.cmd`, then
+      double-click a `.d64`. "Open with" offers Sector64, and
+      `unregister-file-types.cmd` undoes it. (Only tested under Wine.)
+      (APP-20, #87, v1.0.17)
+      ✓ 2026-12-29: the script registers every type, opening a `.d64` by
+      its type starts Sector64 with the disk in it (Explorer's own "Open
+      with" list wasn't looked at), and
+      `unregister-file-types.cmd` takes it all out again.
+- [x] **70.** After the first signed release, download one package and its
+      `.minisig` on another machine (or Windows/macOS with minisign installed)
+      and check it as the README says: it should verify, with the comment
+      naming that version and file. (APP-27, #121, v1.0.21)
+      ✓ 2026-12-29 (on Linux): the v1.0.24 Windows zip verifies as the README says,
+      and the comment names that version and file.
+- [x] **88.** F11 and Alt+Enter each fill the whole screen, taskbar included,
+      and go back to the window's old size and place. Quit while full screen:
+      the next start is in a window of the old size. Under Wine the window did
+      as it was told, but Wine's window handling isn't Windows'. (APP-48, #168,
+      v1.0.24; then every Windows build)
+      ✓ 2026-12-29: all of it works. Ask again only if the window code
+      changes.
 
 ### Automated 2026-12-20 (#173)
 

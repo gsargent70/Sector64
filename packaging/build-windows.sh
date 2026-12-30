@@ -32,6 +32,11 @@ RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static -C strip=symbols" \
     cargo build --release --target "$TARGET" -p sector64 -p sector64-gui
 
 REL="${CARGO_TARGET_DIR:-target}/$TARGET/release"
+# Without Direct3D the window needs a Vulkan driver, which many PCs lack.
+if ! grep -aq D3D12CreateDevice "$REL/sector64-gui.exe"; then
+    echo "error: sector64-gui.exe was built without Direct3D 12 (see gui/Cargo.toml)" >&2
+    exit 1
+fi
 rm -rf "$OUT" "dist/$NAME.zip"
 mkdir -p "$OUT"
 cp "$REL/sector64-gui.exe" "$OUT/Sector64.exe"
