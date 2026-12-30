@@ -255,3 +255,52 @@ fn a_cartridge_is_made_of_one_program() {
         assert_eq!(conv(&bad).0, Some(2), "{bad:?}");
     }
 }
+
+#[test]
+fn an_easyflash_is_made_of_many_programs() {
+    let at = dir("easyflash");
+    let src = source(&at);
+    let opt = Path::new;
+    let folder = at.join("more");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("tool.prg"), [0x00, 0xC0, 0xEA, 0x60]).unwrap();
+    std::fs::write(folder.join("rom.prg"), [0x00, 0xE0, 0x60]).unwrap();
+    let out = at.join("all.crt");
+    let flag = opt("--easyflash");
+    let (code, stdout, err) = conv(&[flag, &src, &folder, &out]);
+    assert_eq!(code, Some(1), "{stdout}{err}");
+    assert!(err.contains("left out \"ROM\": it loads at $E000"), "{err}");
+    // 54,600 bytes of programs: four banks, and the menu's.
+    let said = "13 programs in an EasyFlash cartridge, 5 of its 64 banks, 1 left out";
+    assert!(stdout.contains(said), "{stdout}");
+    let crt = sector64::crt::parse_crt(&std::fs::read(&out).unwrap()).unwrap();
+    assert_eq!((crt.hardware, crt.name.as_str()), (32, "ALL"));
+
+    // Named ones only; an existing output is left alone without --force.
+    let one = [opt("--program"), opt("tool"), flag, &folder, &out];
+    let (code, _, err) = conv(&one);
+    assert_eq!(code, Some(2));
+    assert!(err.contains("--force replaces it"), "{err}");
+    let (code, stdout, err) = conv(&[&[opt("--force")][..], &one].concat());
+    assert_eq!(code, Some(0), "{err}");
+    assert!(stdout.contains(": 1 program in an EasyFlash"), "{stdout}");
+
+    let x = at.join("x.crt");
+    for bad in [
+        vec![flag, &x],
+        vec![flag, &folder, opt("x.d64")],
+        vec![flag, opt("--program"), opt("NOPE"), &folder, &x],
+        vec![flag, opt("--start"), opt("$C000"), &folder, &x],
+        vec![
+            opt("--program"),
+            opt("A"),
+            opt("--program"),
+            opt("B"),
+            &src,
+            &x,
+        ],
+    ] {
+        assert_eq!(conv(&bad).0, Some(2), "{bad:?}");
+    }
+    assert!(!x.exists());
+}

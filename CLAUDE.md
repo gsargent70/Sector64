@@ -363,6 +363,15 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   memory, and reads them with `cartconv -f`. A 16K cartridge hides BASIC's
   ROM and a generic one can't switch itself off, so BASIC programs are 8K
   only.
+- `tests/vice_easyflash.rs` works the EasyFlash menu (`src/easyflash.rs`,
+  `src/easyflash/menu.asm`) in `x64sc` by keyboard buffer and by VICE's
+  simulated joystick (device 37, moved through the binary monitor), and
+  compares memory after big programs start. After changing `menu.asm`, run
+  `cd src/easyflash && 64tass -b -o menu.bin menu.asm` and commit both; the
+  test assembles it again and compares. The menu's text goes in capitals.
+  VICE saves an EasyFlash back into the CRT on quitting without
+  `+easyflashcrtwrite`. Holding RUN/STOP or C= at switch-on isn't tested:
+  no monitor command holds a key.
 - `tests/c1541_rel.rs` copies REL files `c1541` writes onto every disk
   kind and checks `c1541` reads them back record for record (`-read
   "name,l"`; a record length of 1 confuses its `-write "name,l,N"`)

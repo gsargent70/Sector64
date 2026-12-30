@@ -16,9 +16,9 @@ use crate::basic;
 use crate::petscii::encode_char;
 
 /// Where a C64 keeps BASIC programs.
-const BASIC_START: u16 = 0x0801;
+pub(crate) const BASIC_START: u16 = 0x0801;
 /// What marks a cartridge at $8004, so the C64 starts it.
-const CBM80: [u8; 5] = [0xC3, 0xC2, 0xCD, 0x38, 0x30];
+pub(crate) const CBM80: [u8; 5] = [0xC3, 0xC2, 0xCD, 0x38, 0x30];
 /// Where a cartridge's ROM begins.
 const ROM: u16 = 0x8000;
 
@@ -85,11 +85,8 @@ pub fn make(name: &str, prg: &[u8], start: Option<u16>) -> Result<Cartridge, Str
             end - 1
         ));
     }
-    if start.is_none() && load != BASIC_START && basic::linked_at(prg).is_some() {
-        return Err(format!(
-            "it's a BASIC program that loads at ${load:04X}, and a C64's load at \
-             ${BASIC_START:04X}: it was written for another machine or memory layout"
-        ));
+    if start.is_none() {
+        not_foreign(load, prg)?;
     }
     let is_basic = load == BASIC_START && basic::detokenize(prg).is_some();
     // With BASIC's ROM there (8K) and then without it (16K).
@@ -129,6 +126,17 @@ pub fn make(name: &str, prg: &[u8], start: Option<u16>) -> Result<Cartridge, Str
         kib: 16,
         start: big,
     })
+}
+
+/// Refuse a BASIC program that loads where a C64's don't.
+pub(crate) fn not_foreign(load: u16, prg: &[u8]) -> Result<(), String> {
+    if load != BASIC_START && basic::linked_at(prg).is_some() {
+        return Err(format!(
+            "it's a BASIC program that loads at ${load:04X}, and a C64's load at \
+             ${BASIC_START:04X}: it was written for another machine or memory layout"
+        ));
+    }
+    Ok(())
 }
 
 /// The cartridge size, in KiB, that holds this many bytes.

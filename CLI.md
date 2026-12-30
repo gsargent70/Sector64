@@ -617,6 +617,7 @@ $ s64cat dups c64.cat
 s64conv [--force] [--partition=N] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [--force] [--partition=N] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
+s64conv [--force] [--program NAME]... --easyflash <input or folder>... <output.crt>
 s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> <input or folder>...
 ```
 
@@ -695,7 +696,32 @@ $ s64conv --program HELLO games.d64 hello.crt
 wrote hello.crt: "HELLO" in an 8K cartridge, started with RUN
 ```
 
-The fourth form copies a collection to a folder or SD card for a device
+The fourth form, `--easyflash`, puts many programs in one EasyFlash
+cartridge, up to 1 MB, with a menu to start them from.
+
+- The inputs are disks, archives, `.prg` files and folders of them (`-r`:
+  folders within folders too). All their programs go in, in order; with
+  `--program`, once for each, only those named.
+- At the menu, the cursor keys or a joystick in port 2 pick a program
+  (left and right turn the page), RETURN or fire starts it, and a letter
+  goes to the next name that begins with it. RUN/STOP leaves for BASIC, and
+  so does holding it, or C=, as the C64 is switched on.
+- The menu copies a program to where it loads and takes the cartridge out
+  of memory, so it has all the memory it would have from a disk, and it can
+  be bigger than in a plain cartridge. A program that loads more files
+  looks for them on drive 8.
+- It starts BASIC with `RUN` and machine code where it loads. Programs that
+  load below `$0400` or start under the C64's ROMs, and a cartridge's own
+  code, are left out, with the reason on stderr.
+- The menu lists 255 programs at most. The cartridge's title is the
+  output's name.
+
+```
+$ s64conv --easyflash games.d64 tool.prg games.crt
+wrote games.crt: 13 programs in an EasyFlash cartridge, 3 of its 64 banks
+```
+
+The fifth form copies a collection to a folder or SD card for a device
 that plays it on a C64. `<device>` is `sd2iec`, `pi1541` or `kungfuflash`.
 
 - Images the device takes are copied as they are. Anything else is made into

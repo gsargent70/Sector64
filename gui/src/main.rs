@@ -567,6 +567,9 @@ enum Act {
     ConvertTo(sector64::convert::Target),
     /// Make a cartridge (a CRT) of the selected program.
     MakeCartridge,
+    /// Make an EasyFlash cartridge, with a menu, of the marked programs or
+    /// all of them.
+    MakeEasyFlash,
     /// Open the Collection window.
     Collection,
     /// Open the Export for a Device window.

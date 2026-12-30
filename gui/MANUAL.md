@@ -1025,6 +1025,24 @@ MAKING A CARTRIDGE
   If the code doesn't start where it loads, s64conv --start says
   where (see CLI.md).
 
+  File > Make EasyFlash… puts many programs in one EasyFlash
+  cartridge, up to 1 MB: the marked ones, or all of them when none
+  are marked. It starts with a menu:
+    - The cursor keys or a joystick in port 2 pick a program;
+      left and right turn the page.
+    - RETURN or the fire button starts it.
+    - A letter goes to the next name that begins with it.
+    - RUN/STOP leaves for BASIC. So does holding it, or the
+      Commodore key, as you switch the C64 on.
+  The cartridge steps aside when a program starts, so the program
+  has all its usual memory and can be bigger than in a plain
+  cartridge. One that loads more files looks for them on drive 8.
+  Programs that load below $0400 or start under the C64's ROMs
+  can't go in; the status line names them. The menu lists 255 at
+  most. s64conv --easyflash makes one from several disks.
+  It's for an emulator or a real EasyFlash, which you write with
+  EasyProg, or a cartridge that takes EasyFlash CRTs.
+
 
 ----------------------------------------------------------------
  10. VALIDATING AND REPAIRING A DISK

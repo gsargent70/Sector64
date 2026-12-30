@@ -270,6 +270,47 @@ fn make_cartridge_saves_a_crt_of_the_selected_program() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// File > Make EasyFlash takes the marked programs, or all of them, and
+/// names what it leaves out.
+#[test]
+fn make_easyflash_saves_a_cartridge_of_many() {
+    let dir = scratch("easyflash");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut app = app_with_disk();
+    let mut d = Disk::format("GAMES", "G1");
+    for (name, high) in [("ONE", 0xC0), ("TWO", 0x20), ("HIGH", 0xA0)] {
+        d.write_file(name, FileType::Prg, &[0x00, high, 0x60])
+            .unwrap();
+    }
+    d.write_file("NOTES", FileType::Seq, b"text").unwrap();
+    app.pane.disk.as_mut().unwrap().disk = d;
+    app.pane.refresh();
+    app.apply(Act::MakeEasyFlash);
+    app.answer(vec![dir.join("all")]);
+    assert!(
+        app.status.starts_with(
+            "Wrote all.crt: 2 programs in an EasyFlash cartridge; 1 left out: \"HIGH\""
+        ),
+        "{}",
+        app.status
+    );
+    let crt = sector64::crt::parse_crt(&std::fs::read(dir.join("all.crt")).unwrap()).unwrap();
+    assert_eq!((crt.hardware, crt.chips.len()), (32, 4));
+
+    app.pane.marked = [1, 3].into();
+    app.apply(Act::MakeEasyFlash);
+    app.answer(vec![dir.join("two.crt")]);
+    assert_eq!(
+        app.status,
+        "Wrote two.crt: 1 program in an EasyFlash cartridge"
+    );
+    app.pane.marked = [3].into();
+    app.apply(Act::MakeEasyFlash);
+    assert!(app.asking.is_none() && app.status.contains("None of the marked"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A name typed without its ending isn't the file the save window asked
 /// about, so one already there under the full name is left alone.
 #[test]

@@ -256,6 +256,18 @@ pub fn expand_disk_inputs(
     )
 }
 
+/// As [`expand_inputs`], but a folder's `.prg` files count too.
+#[allow(dead_code)]
+pub fn expand_program_inputs(
+    args: &[std::ffi::OsString],
+    recursive: bool,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    let keep = |name: &str| {
+        name.to_ascii_lowercase().ends_with(".prg") || sector64::listing::opens(name)
+    };
+    expand(args, recursive, keep, "programs, disk images or archives")
+}
+
 /// As [`expand_inputs`], but a folder stands for every file in it (hidden
 /// ones aside): a DAT can list anything.
 #[allow(dead_code)]

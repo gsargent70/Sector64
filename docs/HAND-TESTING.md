@@ -253,6 +253,12 @@ datasette and a way to record one.
 
 ### Flash cartridge
 
+- [ ] **100.** Make an EasyFlash cartridge of a disk's programs (File > Make
+      EasyFlash…) and start it from your flash cartridge or the C64
+      Ultimate: pick programs with the keys and a joystick in port 2. Hold
+      RUN/STOP, then C=, while switching on: each should go straight to
+      BASIC. It has only been tried in VICE, which can't be told to hold a
+      key. (FMT-30, #190, unreleased)
 You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
 
 - [ ] **85.** File > Make Cartridge… on a small BASIC program and on a

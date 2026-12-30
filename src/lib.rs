@@ -43,6 +43,7 @@ pub mod dirlisting;
 pub mod disasm;
 pub mod asm;
 pub mod names;
+pub mod easyflash;
 pub mod error;
 pub mod g64;
 pub mod nib;

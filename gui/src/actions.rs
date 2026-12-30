@@ -782,6 +782,7 @@ impl App {
             Act::SaveArchiveAs => self.save_archive(),
             Act::ConvertTo(to) => self.convert_to(to),
             Act::MakeCartridge => self.make_cartridge(),
+            Act::MakeEasyFlash => self.make_easyflash(),
             Act::Export => self.show_export(),
             Act::Ultimate => self.ultimate.show = true,
             Act::Collection => self.show_collection(),
@@ -2059,6 +2060,61 @@ impl App {
                     made.kib,
                     made.start
                 ),
+                Err(e) => format!("Save failed: {e}"),
+            };
+        });
+    }
+
+    /// File > Make EasyFlash: the marked programs, or all of them when none
+    /// are marked, in one cartridge with a start menu.
+    pub(crate) fn make_easyflash(&mut self) {
+        let marked = &self.pane.marked;
+        let programs: Vec<(String, Vec<u8>)> = (self.pane.nodes.iter().enumerate())
+            .filter(|(i, n)| n.is_program() && (marked.is_empty() || marked.contains(i)))
+            .filter_map(|(_, n)| Some((n.name.clone(), n.data.as_ref().ok()?.clone())))
+            .collect();
+        if programs.is_empty() {
+            self.status = "None of the marked files is a program".into();
+            return;
+        }
+        let stem = self
+            .pane
+            .opened_path
+            .as_deref()
+            .and_then(|p| Path::new(p).file_stem()?.to_str().map(str::to_string))
+            .unwrap_or_else(|| "easyflash".into());
+        let made = match sector64::easyflash::make(&stem.to_uppercase(), &programs) {
+            Ok(c) => c,
+            Err(e) => {
+                self.status = format!("Can't make an EasyFlash cartridge: {e}");
+                return;
+            }
+        };
+        let dlg = rfd::FileDialog::new()
+            .add_filter("CRT", &["crt"])
+            .set_file_name(format!("{stem}.crt"));
+        self.ask(Pick::Save, dlg, move |app, path| {
+            let Some(path) = app.with_ending(path, "crt") else {
+                return;
+            };
+            app.status = match std::fs::write(&path, &made.crt) {
+                Ok(()) => {
+                    let n = made.programs.len();
+                    let mut s = format!(
+                        "Wrote {}: {n} program{} in an EasyFlash cartridge",
+                        path.file_name().unwrap_or_default().to_string_lossy(),
+                        if n == 1 { "" } else { "s" },
+                    );
+                    if !made.skipped.is_empty() {
+                        let left: Vec<String> = made
+                            .skipped
+                            .iter()
+                            .map(|(name, why)| format!("\"{name}\" ({why})"))
+                            .collect();
+                        s += &format!("; {} left out: {}", left.len(), left.join(", "));
+                    }
+                    s
+                }
                 Err(e) => format!("Save failed: {e}"),
             };
         });

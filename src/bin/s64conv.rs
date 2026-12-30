@@ -4,12 +4,14 @@
 //! s64conv [--force] [--names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 //! s64conv [--force] [--names path|name] [-r] -d <outdir> --to <format> <input or folder>...
 //! s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>
+//! s64conv [--force] [--program NAME]... --easyflash <input or folder>... <output.crt>
 //! s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> <input or folder>...
 //! ```
 //!
 //! The second form converts many at once, each to `<outdir>/<its name>.<format>`.
-//! The third makes a cartridge of one program. The fourth copies a collection
-//! for an SD2IEC, a Pi1541 or a Kung Fu Flash (`sector64::device`).
+//! The third makes a cartridge of one program. The fourth makes an EasyFlash
+//! cartridge of many, with a menu (`sector64::easyflash`). The fifth copies a
+//! collection for an SD2IEC, a Pi1541 or a Kung Fu Flash (`sector64::device`).
 //!
 //! The input is any disk image (D64, D71, D81, G64, D2M, a Zip-Code set) or
 //! archive Sector64 reads. The output's extension picks its format. Disk to
@@ -44,6 +46,7 @@ const USAGE: &str = "usage: s64conv [--force] [--partition=N] [--names path|name
                      s64conv [--force] [--partition=N] [--names path|name] [-r] -d <outdir> --to <format> \
                      <input or folder>...\n       \
                      s64conv [--force] [--program NAME] [--start ADDRESS] <input> <output.crt>\n       \
+                     s64conv [--force] [--program NAME]... --easyflash <input or folder>... <output.crt>\n       \
                      s64conv [--force] [-r] [--browser PRG] -d <outdir> --for <device> \
                      <input or folder>...";
 
@@ -54,13 +57,15 @@ fn main() -> ExitCode {
     let mut force = false;
     let mut names = FlatNames::Path;
     let (mut outdir, mut to_fmt, mut recursive) = (None, None, false);
-    let (mut program, mut start) = (None, None);
+    let (mut programs, mut start) = (Vec::new(), None);
+    let mut easyflash = false;
     let (mut device, mut browser) = (None, None);
     let mut positional = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str().filter(|a| a.starts_with('-') && a.len() > 1) {
             Some("--force") => force = true,
+            Some("--easyflash") => easyflash = true,
             Some(o) if o.starts_with("--partition=") => {
                 if let Some(Err(e)) = common::partition_option(o) {
                     eprintln!("s64conv: {e}");
@@ -98,7 +103,7 @@ fn main() -> ExitCode {
                 }
             }
             Some("--program") => match args.next().and_then(|a| a.into_string().ok()) {
-                Some(name) => program = Some(name),
+                Some(name) => programs.push(name),
                 None => {
                     eprintln!("s64conv: --program needs a program's name\n{USAGE}");
                     return ExitCode::from(TROUBLE);
@@ -132,6 +137,23 @@ fn main() -> ExitCode {
             None => positional.push(arg),
         }
     }
+    if easyflash {
+        if start.is_some()
+            || device.is_some()
+            || browser.is_some()
+            || to_fmt.is_some()
+            || outdir.is_some()
+        {
+            eprintln!("s64conv: --easyflash takes --program, inputs and a .crt output\n{USAGE}");
+            return ExitCode::from(TROUBLE);
+        }
+        return easyflash_of(&positional, &programs, recursive, force);
+    }
+    if programs.len() > 1 {
+        eprintln!("s64conv: a cartridge holds one program; --easyflash makes one of several");
+        return ExitCode::from(TROUBLE);
+    }
+    let program = programs.pop();
     let for_crt = program.is_some() || start.is_some();
     if device.is_some() || browser.is_some() {
         let (Some(device), Some(out), false, None) = (device, &outdir, for_crt, &to_fmt) else {
@@ -321,17 +343,106 @@ fn cartridge(
     }
 }
 
-/// The program called `wanted` in `input`, or its only one: name and bytes.
-fn one_program(input: &Path, wanted: Option<&str>) -> Result<(String, Vec<u8>), String> {
+/// `--easyflash`: a cartridge with a menu of the inputs' programs, or of the
+/// ones named, in the order given. The last argument is the output.
+fn easyflash_of(
+    args: &[std::ffi::OsString],
+    wanted: &[String],
+    recursive: bool,
+    force: bool,
+) -> ExitCode {
+    let Some((output, inputs)) = args.split_last().filter(|(_, i)| !i.is_empty()) else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(TROUBLE);
+    };
+    let output = Path::new(output);
+    let made = (|| {
+        let is_crt = output
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("crt"));
+        if !is_crt {
+            return Err(format!("{}: the output must end in .crt", output.display()));
+        }
+        if output.exists() && !force {
+            return Err(format!(
+                "{} already exists (--force replaces it)",
+                output.display()
+            ));
+        }
+        let mut programs = Vec::new();
+        let mut skipped = Vec::new();
+        for input in common::expand_program_inputs(inputs, recursive)? {
+            for f in program_files(&input)? {
+                match f.data {
+                    Ok(data) => programs.push((f.name, data)),
+                    Err(e) => skipped.push((f.name, e.to_string())),
+                }
+            }
+        }
+        if !wanted.is_empty() {
+            let mut picked = Vec::new();
+            for w in wanted {
+                let found = programs.iter().find(|(n, _)| n.eq_ignore_ascii_case(w));
+                picked.push(found.cloned().ok_or(format!("no program called \"{w}\""))?);
+            }
+            programs = picked;
+            skipped.clear();
+        }
+        let title = output
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().to_uppercase());
+        let mut c = sector64::easyflash::make(&title, &programs)?;
+        skipped.append(&mut c.skipped);
+        c.skipped = skipped;
+        std::fs::write(output, &c.crt)
+            .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
+        Ok(c)
+    })();
+    let c = match made {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("s64conv: {e}");
+            return ExitCode::from(TROUBLE);
+        }
+    };
+    for (name, why) in &c.skipped {
+        eprintln!("s64conv: left out \"{name}\": {why}");
+    }
+    let (n, left) = (c.programs.len(), c.skipped.len());
+    outln!(
+        "wrote {}: {n} program{} in an EasyFlash cartridge, {} of its 64 banks{}",
+        output.display(),
+        if n == 1 { "" } else { "s" },
+        c.banks,
+        if left == 0 {
+            String::new()
+        } else {
+            format!(", {left} left out")
+        }
+    );
+    if left == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// The programs in a `.prg`, a disk or an archive. Archives that record no
+/// types hold programs, as everywhere here.
+fn program_files(input: &Path) -> Result<Vec<sector64::listing::ListedFile>, String> {
     let files = match common::lone_prg(input)? {
         Some(file) => vec![file],
         None => common::load_any(input)?.files()?,
     };
-    // Archives that record no types hold programs, as everywhere here.
-    let programs: Vec<_> = files
+    Ok(files
         .into_iter()
         .filter(|f| matches!(f.kind, "prg" | ""))
-        .collect();
+        .collect())
+}
+
+/// The program called `wanted` in `input`, or its only one: name and bytes.
+fn one_program(input: &Path, wanted: Option<&str>) -> Result<(String, Vec<u8>), String> {
+    let programs = program_files(input)?;
     let shown = input.display();
     let at = match wanted {
         Some(w) => programs
@@ -342,7 +453,8 @@ fn one_program(input: &Path, wanted: Option<&str>) -> Result<(String, Vec<u8>), 
         None if programs.is_empty() => return Err(format!("{shown}: no programs in it")),
         None => {
             return Err(format!(
-                "{shown}: {} programs in it, and a cartridge holds one: name it with --program",
+                "{shown}: {} programs in it, and a cartridge holds one: name it with --program, or \
+                 make an --easyflash of them all",
                 programs.len()
             ))
         }
@@ -370,7 +482,7 @@ fn batch(
     };
     let fmt = fmt.trim_start_matches('.').to_ascii_lowercase();
     if fmt == "crt" {
-        eprintln!("s64conv: a cartridge holds one program: make each with its own command");
+        eprintln!("s64conv: a cartridge holds one program: make each with its own command, or an --easyflash of them all");
         return ExitCode::from(TROUBLE);
     }
     let Some(to) = Target::from_ext(&fmt) else {

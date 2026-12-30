@@ -368,6 +368,16 @@ impl App {
                     }
                     if menu_entry(
                         ui,
+                        self.pane.nodes.iter().any(Node::is_program),
+                        entry(&ic.blank, "Make EasyFlash…", ""),
+                        "put all the programs here, or the marked ones, in one \
+                         EasyFlash cartridge (a CRT) with a menu to start them from",
+                        "open a disk or archive with programs in it",
+                    ) {
+                        acts.push(Act::MakeEasyFlash);
+                    }
+                    if menu_entry(
+                        ui,
                         true,
                         entry(&ic.blank, "Export for a Device…", ""),
                         "copy a folder of disk images for an SD2IEC, Pi1541 or \

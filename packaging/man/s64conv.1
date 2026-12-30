@@ -7,6 +7,7 @@ s64conv \- convert a disk or archive to another format
 s64conv [\-\-force] [\-\-partition=N] [\-\-names path|name] <input> <output.d64|.g64|.d71|.d81|.d80|.d82|.t64|.lnx|.lbr|.tap>
 s64conv [\-\-force] [\-\-partition=N] [\-\-names path|name] [\-r] \-d <outdir> \-\-to <format> <input or folder>...
 s64conv [\-\-force] [\-\-program NAME] [\-\-start ADDRESS] <input> <output.crt>
+s64conv [\-\-force] [\-\-program NAME]... \-\-easyflash <input or folder>... <output.crt>
 s64conv [\-\-force] [\-r] [\-\-browser PRG] \-d <outdir> \-\-for <device> <input or folder>...
 .fi
 .SH DESCRIPTION
@@ -56,7 +57,26 @@ wrote hello.crt: "HELLO" in an 8K cartridge, started with RUN
 .fi
 .RE
 .PP
-The fourth form copies a collection to a folder or SD card for a device that plays it on a C64. \fB<device>\fR is \fBsd2iec\fR, \fBpi1541\fR or \fBkungfuflash\fR.
+The fourth form, \fB\-\-easyflash\fR, puts many programs in one EasyFlash cartridge, up to 1 MB, with a menu to start them from.
+.IP \(bu 2
+The inputs are disks, archives, \fB.prg\fR files and folders of them (\fB\-r\fR: folders within folders too). All their programs go in, in order; with \fB\-\-program\fR, once for each, only those named.
+.IP \(bu 2
+At the menu, the cursor keys or a joystick in port 2 pick a program (left and right turn the page), RETURN or fire starts it, and a letter goes to the next name that begins with it. RUN/STOP leaves for BASIC, and so does holding it, or C=, as the C64 is switched on.
+.IP \(bu 2
+The menu copies a program to where it loads and takes the cartridge out of memory, so it has all the memory it would have from a disk, and it can be bigger than in a plain cartridge. A program that loads more files looks for them on drive 8.
+.IP \(bu 2
+It starts BASIC with \fBRUN\fR and machine code where it loads. Programs that load below \fB$0400\fR or start under the C64's ROMs, and a cartridge's own code, are left out, with the reason on stderr.
+.IP \(bu 2
+The menu lists 255 programs at most. The cartridge's title is the output's name.
+.PP
+.RS 4
+.nf
+$ s64conv \-\-easyflash games.d64 tool.prg games.crt
+wrote games.crt: 13 programs in an EasyFlash cartridge, 3 of its 64 banks
+.fi
+.RE
+.PP
+The fifth form copies a collection to a folder or SD card for a device that plays it on a C64. \fB<device>\fR is \fBsd2iec\fR, \fBpi1541\fR or \fBkungfuflash\fR.
 .IP \(bu 2
 Images the device takes are copied as they are. Anything else is made into a D64, or a D81 when its files don't fit one:
 .PP
