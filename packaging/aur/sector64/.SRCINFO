@@ -1,0 +1,27 @@
+pkgbase = sector64
+	pkgdesc = Browse, edit and convert Commodore disk images and archives
+	pkgver = 1.0.25
+	pkgrel = 1
+	url = https://github.com/gsargent70/Sector64
+	arch = x86_64
+	license = MIT OR Apache-2.0
+	makedepends = cargo
+	depends = gcc-libs
+	depends = glibc
+	depends = libegl
+	depends = libgl
+	depends = libx11
+	depends = libxcb
+	depends = libxcursor
+	depends = libxi
+	depends = libxkbcommon
+	depends = libxkbcommon-x11
+	depends = wayland
+	optdepends = vice: Run in VICE
+	optdepends = opencbm: read and write real floppies
+	optdepends = xdg-desktop-portal: the Open and Save windows
+	options = !lto
+	source = sector64-1.0.25.tar.gz::https://github.com/gsargent70/Sector64/archive/refs/tags/v1.0.25.tar.gz
+	sha256sums = 8428279ac170aedec58c41e86c4b7be2c521156c5faae9481c2efb01b0f3bd55
+
+pkgname = sector64

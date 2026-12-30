@@ -501,9 +501,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
 
 - `packaging/build-linux.sh` builds `dist/sector64-<ver>-x86_64-linux.tar.gz`
   (`bin/`, `share/` launcher + icon, `doc/`, `INSTALL.txt`).
-- `.github/workflows/release.yml` builds all three packages. On a pushed `v*` tag
+- `.github/workflows/release.yml` builds every package. On a pushed `v*` tag
   it checks that the tag matches the crate version, builds Linux on Ubuntu
-  22.04 (glibc 2.35), Windows with MinGW and macOS, and attaches them plus
+  22.04 (glibc 2.35; tarball, AppImage and Flatpak), Windows with MinGW and macOS, and attaches them plus
   `SHA256SUMS` to the release (creating it with generated notes). PRs that
   touch packaging or build files run the build without publishing.
 - **Signed releases (APP-27):** the publish job runs
@@ -537,6 +537,31 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
      the page. `PAGE.md` also lists the theme colours and how the banner,
      cover (`make_art.py`) and screenshots (`make-screenshots.sh`, made-up
      disks from `make_demo.py`) are made.
+
+- **AppImage, Flatpak and AUR (APP-24):** `build-appimage.sh` and
+  `build-flatpak.sh` pack the folder `build-linux.sh` makes; CI starts the
+  tarball and AppImage in four distributions' containers
+  (`check-linux.sh`) and installs the Flatpak (`check-flatpak.sh`). Neither
+  goes to itch.io.
+  - The Flatpak is made with flatpak's own commands (`build-finish`,
+    `build-bundle`), not flatpak-builder. Built here it wants this
+    machine's newer glibc, so it only runs on a new runtime
+    (`flatpak run --runtime=org.gnome.Platform --runtime-version=51 …`);
+    the 25.08 runtime needs CI's build.
+  - **`outside.rs` is the only way to find or start one of the user's
+    programs** (VICE, OpenCBM, nibtools, `stdbuf`): in the Flatpak it goes
+    through `flatpak-spawn --host`, which passes on Ctrl+C and gives a crash
+    as exit code 128 + the signal. Files such a program reads go in
+    `outside::temp_dir()`, as the sandbox has a `/tmp` of its own.
+  - To run the GUI tests inside the sandbox, install the bundle with a
+    throwaway `FLATPAK_USER_DIR`, then `flatpak run --command=<the test
+    binary> --env=TMPDIR=<a folder outside /tmp> …` on the invisible
+    desktop. All pass there; it caught a bug the ordinary run can't.
+  - The updater takes `$APPIMAGE` as its own file only when it runs from
+    inside `$APPDIR`: a program started by another AppImage inherits both.
+  - `packaging/aur/`: two PKGBUILDs, for when the user has an AUR account.
+    After a release, `sh packaging/aur/update.sh X.Y.Z` and commit. The
+    source one needs `!lto` (ring).
 
 - **crates.io (CLI-12):** the core crate is `sector64`; the GUI has
   `publish = false`. `docs/CRATE.md` is its front page there and on docs.rs

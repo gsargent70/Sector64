@@ -34,6 +34,9 @@ pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 const NEW_DIR: &str = ".sector64-update-new";
 const OLD_DIR: &str = ".sector64-update-old";
 
+/// What [`unpack`] calls an AppImage, the one file in its package.
+const APPIMAGE: &str = "Sector64.AppImage";
+
 /// The most a download may be (the packages are around 20 MB).
 const DOWNLOAD_LIMIT: u64 = 256 * 1024 * 1024;
 
@@ -182,10 +185,12 @@ pub(crate) fn is_newer(latest: &str, current: &str) -> bool {
     }
 }
 
-/// The three kinds of package a release has.
+/// The kinds of package a release has that can replace themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Platform {
     Linux,
+    /// The Linux package as one file.
+    AppImage,
     Windows,
     Mac,
 }
@@ -209,6 +214,7 @@ impl Platform {
         let v = version.trim_start_matches('v');
         match self {
             Platform::Linux => format!("sector64-{v}-x86_64-linux"),
+            Platform::AppImage => format!("sector64-{v}-x86_64"),
             Platform::Windows => format!("sector64-{v}-x86_64-windows"),
             Platform::Mac => format!("sector64-{v}-universal-macos"),
         }
@@ -216,10 +222,10 @@ impl Platform {
 
     /// The package's file name on the release.
     pub(crate) fn asset(self, version: &str) -> String {
-        let ext = if self == Platform::Linux {
-            "tar.gz"
-        } else {
-            "zip"
+        let ext = match self {
+            Platform::Linux => "tar.gz",
+            Platform::AppImage => "AppImage",
+            Platform::Windows | Platform::Mac => "zip",
         };
         format!("{}.{ext}", self.stem(version))
     }
@@ -227,7 +233,7 @@ impl Platform {
     /// The itch.io channel it's pushed to.
     pub(crate) fn channel(self) -> &'static str {
         match self {
-            Platform::Linux => "linux",
+            Platform::Linux | Platform::AppImage => "linux",
             Platform::Windows => "windows",
             Platform::Mac => "mac",
         }
@@ -307,7 +313,8 @@ pub(crate) fn parse_itch(json: &str) -> Result<String, String> {
 pub(crate) enum InstallKind {
     /// Unpacked from a release package into a folder it can write to: it
     /// can replace itself. `root` is the package folder (or, for a Mac app
-    /// moved out of it, the folder holding the app, with `app` its name).
+    /// moved out of it, or an AppImage, the folder holding it, with `app`
+    /// its name).
     Package {
         platform: Platform,
         root: PathBuf,
@@ -318,6 +325,47 @@ pub(crate) enum InstallKind {
     /// Anything else: built from source, installed by a package manager, or
     /// a folder it can't write to. The reason says which.
     Elsewhere(String),
+}
+
+/// How the copy that's running was installed: what [`detect`] says, but for
+/// an AppImage or a Flatpak, which the environment tells. `var` is
+/// `std::env::var_os`.
+pub(crate) fn running_copy(
+    exe: &Path,
+    var: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+    writable: &dyn Fn(&Path) -> bool,
+) -> InstallKind {
+    if var("FLATPAK_ID").is_some() {
+        return InstallKind::Elsewhere(
+            "it's a Flatpak, so download the new .flatpak and install it over this one".into(),
+        );
+    }
+    // Every program an AppImage starts inherits these, so another program's
+    // AppImage may have started this copy: only one that `exe` is in counts.
+    let inside = var("APPDIR").is_some_and(|d| !d.is_empty() && exe.starts_with(d));
+    let file = var("APPIMAGE").map(PathBuf::from).filter(|_| inside);
+    if let Some((root, name)) = file
+        .as_deref()
+        .and_then(|f| Some((f.parent()?, f.file_name()?.to_str()?)))
+    {
+        if !writable(root) {
+            return InstallKind::Elsewhere(format!(
+                "Sector64 can't write to its folder ({}), so it can't replace itself",
+                root.display()
+            ));
+        }
+        return InstallKind::Package {
+            platform: Platform::AppImage,
+            root: root.to_path_buf(),
+            app: Some(name.to_string()),
+        };
+    }
+    if cfg!(target_os = "linux") && exe.starts_with("/usr/bin") {
+        return InstallKind::Elsewhere(
+            "it was installed for the whole system, so update it with your package manager".into(),
+        );
+    }
+    detect(exe, Platform::current(), writable)
 }
 
 /// Work out how the copy at `exe` was installed. `writable` says whether a
@@ -339,6 +387,8 @@ pub(crate) fn detect(
             .and_then(|bin| parent(&bin))
             .filter(|root| root.join("INSTALL.txt").is_file())
             .map(|root| (root, None)),
+        // The file itself is found in `running_copy`.
+        Platform::AppImage => None,
         // Sector64.exe beside README-WINDOWS.txt.
         Platform::Windows => parent(exe)
             .filter(|root| root.join("README-WINDOWS.txt").is_file())
@@ -374,7 +424,8 @@ pub(crate) fn detect(
     // Every folder an update writes to.
     let mut dirs = vec![root.clone()];
     match (&app, platform) {
-        (Some(name), _) => dirs.push(root.join(name).join("Contents/MacOS")),
+        (Some(name), Platform::Mac) => dirs.push(root.join(name).join("Contents/MacOS")),
+        (Some(_), _) | (None, Platform::AppImage) => {}
         (None, Platform::Linux) => dirs.push(root.join("bin")),
         (None, Platform::Mac) => dirs.push(root.join("Sector64.app/Contents/MacOS")),
         (None, Platform::Windows) => {}
@@ -473,12 +524,24 @@ pub(crate) fn unpack(
 ) -> Result<Vec<PackageFile>, String> {
     let stem = platform.stem(version);
     let files = match platform {
+        Platform::AppImage => {
+            // One file: a Linux program that says it's an AppImage (type 2).
+            if !data.starts_with(b"\x7fELF") || data.get(8..11) != Some(b"AI\x02") {
+                return Err("the download isn't an AppImage".into());
+            }
+            vec![PackageFile {
+                path: APPIMAGE.into(),
+                data: data.to_vec(),
+                exec: true,
+            }]
+        }
         Platform::Linux => untar(&gunzip(data)?, &stem)?,
         Platform::Windows | Platform::Mac => unzip(data, &stem, platform)?,
     };
     // The program itself has to be there, or this isn't a package of ours.
     let main = match platform {
         Platform::Linux => "bin/sector64-gui",
+        Platform::AppImage => APPIMAGE,
         Platform::Windows => "Sector64.exe",
         Platform::Mac => "Sector64.app/Contents/MacOS/Sector64",
     };
@@ -608,6 +671,12 @@ fn unzip(data: &[u8], stem: &str, platform: Platform) -> Result<Vec<PackageFile>
 /// into its folder, or for a Mac app on its own, just the app's files into
 /// the app (whatever it's been renamed to).
 fn destinations(files: &[PackageFile], root: &Path, app: Option<&str>) -> Vec<(usize, PathBuf)> {
+    // An AppImage is one file, whatever it's been renamed to.
+    if let ([f], Some(name)) = (files, app) {
+        if f.path == APPIMAGE {
+            return vec![(0, root.join(name))];
+        }
+    }
     files
         .iter()
         .enumerate()
@@ -700,6 +769,7 @@ pub(crate) fn install(
     let _ = std::fs::remove_dir_all(&old_dir);
     Ok(match (platform, app) {
         (Platform::Linux, _) => root.join("bin/sector64-gui"),
+        (Platform::AppImage, name) => root.join(name.unwrap_or(APPIMAGE)),
         (Platform::Windows, _) => root.join("Sector64.exe"),
         (Platform::Mac, Some(name)) => root.join(name),
         (Platform::Mac, None) => root.join("Sector64.app"),
@@ -1729,6 +1799,98 @@ pub(crate) mod tests {
         assert_eq!(std::fs::read(&program).unwrap(), b"new gui");
         assert_eq!(progress.got.load(Ordering::Relaxed), pkg.len() as u64);
         assert_eq!(progress.stage(), Stage::Installing);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// What `running_copy` makes of a copy at `exe` with these variables.
+    fn copy_at(exe: &Path, vars: &[(&str, &Path)], writable: bool) -> InstallKind {
+        let var = |k: &str| {
+            let (_, v) = vars.iter().find(|(n, _)| *n == k)?;
+            Some(v.as_os_str().to_owned())
+        };
+        running_copy(exe, &var, &|_| writable)
+    }
+
+    #[test]
+    fn appimages_and_flatpaks_are_told_apart_from_the_rest() {
+        let file = Path::new("/home/me/Apps/My Sector64.AppImage");
+        let mount = Path::new("/tmp/.mount_SectorAbC");
+        let vars = [("APPIMAGE", file), ("APPDIR", mount)];
+        let inside = mount.join("usr/bin/sector64-gui");
+        assert_eq!(
+            copy_at(&inside, &vars, true),
+            InstallKind::Package {
+                platform: Platform::AppImage,
+                root: "/home/me/Apps".into(),
+                app: Some("My Sector64.AppImage".into()),
+            }
+        );
+        assert!(matches!(
+            copy_at(&inside, &vars, false),
+            InstallKind::Elsewhere(why) if why.contains("can't write to its folder (/home/me/Apps)")
+        ));
+        // Started by another program's AppImage, whose variables it
+        // inherits: that file must never be replaced with Sector64.
+        let root = installed_linux("inherited");
+        let ours = root.join("bin/sector64-gui");
+        for vars in [&vars[..], &vars[..1]] {
+            assert_ne!(
+                copy_at(&ours, vars, true),
+                copy_at(&inside, &[("APPIMAGE", file), ("APPDIR", mount)], true)
+            );
+        }
+        let _ = std::fs::remove_dir_all(root);
+        let id = Path::new("io.github.gsargent70.Sector64");
+        assert!(matches!(
+            copy_at(Path::new("/app/bin/sector64-gui"), &[("FLATPAK_ID", id)], true),
+            InstallKind::Elsewhere(why) if why.contains("Flatpak")
+        ));
+        #[cfg(target_os = "linux")]
+        assert!(matches!(
+            copy_at(Path::new("/usr/bin/sector64-gui"), &[], true),
+            InstallKind::Elsewhere(why) if why.contains("package manager")
+        ));
+    }
+
+    #[test]
+    fn an_appimage_replaces_itself_whatever_its_called() {
+        let (pk, sk) = test_key();
+        assert_eq!(
+            Platform::AppImage.asset("v1.0.26"),
+            "sector64-1.0.26-x86_64.AppImage"
+        );
+        let name = Platform::AppImage.asset("1.0.26");
+        let new = b"\x7fELF\x02\x01\x01\x00AI\x02 the new one".to_vec();
+        let sig = sign(&sk, &new, &format!("sector64 v1.0.26 {name}"));
+        let base = serve(HashMap::from([
+            (format!("/dl/{name}"), (200, new.clone(), None)),
+            (format!("/dl/{name}.minisig"), (200, sig.into_bytes(), None)),
+        ]));
+        let json = github_json(&base, "v1.0.26", &[&name, &format!("{name}.minisig")]);
+        let release = parse_github(&json).unwrap();
+        let root = temp_dir("appimage");
+        let file = root.join("My Sector64.AppImage");
+        std::fs::write(&file, b"old").unwrap();
+        std::fs::write(root.join("holiday.jpg"), b"photo").unwrap();
+        let kind = InstallKind::Package {
+            platform: Platform::AppImage,
+            root: root.clone(),
+            app: Some("My Sector64.AppImage".into()),
+        };
+        let program = download_and_install(&release, &kind, &pk, &Progress::default()).unwrap();
+        assert_eq!(program, file);
+        assert_eq!(std::fs::read(&file).unwrap(), new);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o755);
+        }
+        assert_eq!(std::fs::read(root.join("holiday.jpg")).unwrap(), b"photo");
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
+        // Something else under that name isn't put in its place.
+        let not = b"\x7fELF a plain program".as_slice();
+        assert!(unpack(not, Platform::AppImage, "1.0.26").is_err());
         let _ = std::fs::remove_dir_all(root);
     }
 

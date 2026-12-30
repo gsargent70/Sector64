@@ -1,0 +1,44 @@
+# Maintainer: Greg Sargent <11890383+gsargent70@users.noreply.github.com>
+#
+# Kept in Sector64's repository (packaging/aur, see its README).
+
+pkgname=sector64
+pkgver=1.0.25
+pkgrel=1
+pkgdesc="Browse, edit and convert Commodore disk images and archives"
+arch=('x86_64')
+url="https://github.com/gsargent70/Sector64"
+license=('MIT OR Apache-2.0')
+depends=('gcc-libs' 'glibc' 'libegl' 'libgl' 'libx11' 'libxcb' 'libxcursor' 'libxi'
+         'libxkbcommon' 'libxkbcommon-x11' 'wayland')
+makedepends=('cargo')
+optdepends=('vice: Run in VICE'
+            'opencbm: read and write real floppies'
+            'xdg-desktop-portal: the Open and Save windows')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('8428279ac170aedec58c41e86c4b7be2c521156c5faae9481c2efb01b0f3bd55')
+
+# makepkg's LTO leaves the ring crate's C code unlinkable.
+options=('!lto')
+
+# The repository has no Cargo.lock, so nothing here can be --locked.
+build() {
+    cd "Sector64-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    sh packaging/build-linux.sh
+}
+
+check() {
+    cd "Sector64-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo test --release --lib
+}
+
+package() {
+    cd "Sector64-$pkgver/dist/sector64-$pkgver-x86_64-linux"
+    install -Dm755 -t "$pkgdir/usr/bin" bin/*
+    mkdir -p "$pkgdir/usr"
+    cp -r share "$pkgdir/usr/"
+    install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" doc/*.md
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" doc/LICENSE-*
+}

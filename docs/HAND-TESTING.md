@@ -69,6 +69,13 @@ You need: nothing but Sector64 and a few disks of your own.
 
 You need: Sector64 installed with `packaging/install.sh`.
 
+- [ ] **101.** After the release, install the `.flatpak` with your software
+      centre or `flatpak install --user`, and on your own desktop: open a
+      disk with File > Open…, save it elsewhere, Run in VICE, and Detect a
+      drive in Tools > Real Drive. The tests run inside its sandbox, but
+      not with your desktop's own file windows or a real drive. (APP-24,
+      #192, unreleased)
+
 - [ ] **33.** On your own desktop after `install.sh`: double-clicking a
       `.d64`, `.t64`, `.crt` and `.sid` opens Sector64. A `.crt` certificate
       still opens as a certificate. A type already set to VICE stays with

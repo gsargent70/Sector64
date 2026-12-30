@@ -972,7 +972,7 @@ impl App {
         };
         static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("sector64-vice-{}-{n}", std::process::id()));
+        let dir = outside::temp_dir().join(format!("sector64-vice-{}-{n}", std::process::id()));
         let file = dir.join(&plan.file_name);
         let selected = self.pane.selected.and_then(|i| self.pane.nodes.get(i));
         let bytes = match (self.pane.map_disk(), selected) {
@@ -1033,7 +1033,7 @@ impl App {
             dir,
             target,
         } = start;
-        let mut command = std::process::Command::new(&exe);
+        let mut command = outside::command(&exe, false);
         let mut line = None;
         if plan.sid {
             // vsid takes the tune itself, and plays its start song.

@@ -226,7 +226,7 @@ impl Default for DriveState {
             pending: None,
             job: None,
             console: Arc::default(),
-            temp_root: std::env::temp_dir(),
+            temp_root: outside::temp_dir(),
         }
     }
 }
@@ -549,7 +549,7 @@ fn find_tracks(
 /// Run a quick command without showing it: what it printed, or None if it
 /// didn't work. It's stopped when the job is cancelled, or after 20 seconds.
 fn run_quietly(exe: &Path, args: &[&str], cwd: &Path, cancel: &AtomicBool) -> Option<String> {
-    let Ok(mut child) = std::process::Command::new(exe)
+    let Ok(mut child) = outside::command(exe, true)
         .args(args)
         .current_dir(cwd)
         .stdin(std::process::Stdio::null())
@@ -736,12 +736,12 @@ fn run_step(
             .find(|l| !l.is_empty() && !drive::is_noise(l))
             .unwrap_or("");
         return Err(match status.code() {
-            Some(c) if last.is_empty() => format!("{} failed (exit code {c})", step.program),
-            Some(c) => format!("{} failed (exit code {c}): {last}", step.program),
-            None if crashed(&status) => format!(
+            _ if crashed(&status) => format!(
                 "{} crashed: that's a fault in the tool, not the disk",
                 step.program
             ),
+            Some(c) if last.is_empty() => format!("{} failed (exit code {c})", step.program),
+            Some(c) => format!("{} failed (exit code {c}): {last}", step.program),
             None => format!("{} was stopped", step.program),
         });
     }
@@ -852,12 +852,12 @@ fn missing_label(ui: &mut egui::Ui, missing: &[&str]) {
 fn unbuffered(exe: &Path) -> std::process::Command {
     if cfg!(unix) {
         if let Some(stdbuf) = drive::find_tool("stdbuf", "") {
-            let mut c = std::process::Command::new(stdbuf);
+            let mut c = outside::command(&stdbuf, true);
             c.args(["-o0", "-e0"]).arg(exe);
             return c;
         }
     }
-    std::process::Command::new(exe)
+    outside::command(exe, true)
 }
 
 /// Whether a tool died of a fault (a segfault, an abort) rather than being
@@ -865,9 +865,8 @@ fn unbuffered(exe: &Path) -> std::process::Command {
 fn crashed(status: &std::process::ExitStatus) -> bool {
     #[cfg(unix)]
     {
-        use std::os::unix::process::ExitStatusExt as _;
         // SIGILL, SIGABRT, SIGBUS, SIGFPE, SIGSEGV.
-        matches!(status.signal(), Some(4 | 6 | 7 | 8 | 11))
+        matches!(outside::signal(status), Some(4 | 6 | 7 | 8 | 11))
     }
     #[cfg(not(unix))]
     {

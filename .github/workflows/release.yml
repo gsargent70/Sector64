@@ -1,4 +1,5 @@
-# Build the prebuilt Linux tarball, the portable Windows zip and the macOS zip.
+# Build the prebuilt Linux tarball, AppImage and Flatpak, the portable Windows
+# zip and the macOS zip.
 #
 # - Pushing a tag `vX.Y.Z` builds them all and attaches them, with SHA-256 sums,
 #   to the GitHub release for that tag (creating the release if needed).
@@ -46,10 +47,66 @@ jobs:
         run: cargo test --release -p sector64 -p sector64-gui
       - name: Build package
         run: sh packaging/build-linux.sh
+      - name: Build the AppImage
+        run: sh packaging/build-appimage.sh
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: dist/*.tar.gz
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+          if-no-files-found: error
+
+  # Start both on clean systems, old and new (APP-24).
+  linux-check:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:22.04", "debian:12", "fedora:latest", "archlinux:latest"]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist
+      - name: Check the tarball
+        run: sh packaging/check-linux.sh dist/*.tar.gz screenshots
+      - name: Check the AppImage
+        run: sh packaging/check-linux.sh dist/*.AppImage screenshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-linux-${{ strategy.job-index }}
+          path: screenshots
+
+  # Pack the tarball's programs as a Flatpak, install it and try it. On
+  # 22.04: 24.04 restricts the user namespaces its sandbox needs.
+  flatpak:
+    needs: linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist
+      - name: Install flatpak
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak xvfb xauth
+      - name: Build the Flatpak
+        run: |
+          tar -C dist -xzf dist/*.tar.gz
+          sh packaging/build-flatpak.sh
+      - name: Check it
+        run: sh packaging/check-flatpak.sh dist/*.flatpak
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-flatpak
+          path: dist/*.flatpak
           if-no-files-found: error
 
   windows:
@@ -147,7 +204,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [linux, windows, macos, macos-check]
+    needs: [linux, linux-check, flatpak, windows, macos, macos-check]
     # Pinned, not ubuntu-latest: the Sign step needs the minisign package,
     # which 24.04 has.
     runs-on: ubuntu-24.04

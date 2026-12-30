@@ -31,6 +31,7 @@ mod listing;
 #[cfg(target_os = "macos")]
 mod mac;
 mod one_copy;
+mod outside;
 mod palette;
 mod preview;
 mod sector;

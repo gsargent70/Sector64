@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.gsargent70.Sector64</id>
+  <name>Sector64</name>
+  <summary>Browse, edit and convert Commodore disk images</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <developer id="io.github.gsargent70">
+    <name>gsargent70</name>
+  </developer>
+  <description>
+    <p>
+      Sector64 opens the disk images, tapes, cartridges and archives of the
+      Commodore 64 and its relatives, shows what's in them and edits them.
+    </p>
+    <ul>
+      <li>Reads and writes D64, D71, D81, D80, D82 and G64 disks, and opens many kinds of archive</li>
+      <li>Shows BASIC listings, disassembly, sprites, pictures and text as a C64 would</li>
+      <li>Checks and mends damaged disks, and compares two of them</li>
+      <li>Runs programs in VICE and copies real floppies with OpenCBM, if you have them installed</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.gsargent70.Sector64.desktop</launchable>
+  <url type="homepage">https://github.com/gsargent70/Sector64</url>
+  <url type="bugtracker">https://github.com/gsargent70/Sector64/issues</url>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

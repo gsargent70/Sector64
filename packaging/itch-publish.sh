@@ -75,7 +75,15 @@ if grep -qF "$mac" "$work/SHA256SUMS"; then
     channels="$channels mac"
     fetch "$mac"
 fi
-(cd "$work" && sha256sum -c SHA256SUMS)
+# The release has more files than go to itch.io (the AppImage and Flatpak):
+# check the ones downloaded, each of which has to be listed.
+for f in "$work"/sector64-*; do
+    name=$(basename -- "$f")
+    awk -v f="$name" '$2 == f || $2 == "*" f { print; n = 1 } END { exit !n }' \
+        "$work/SHA256SUMS" >"$work/one" || { echo "error: $name isn't in SHA256SUMS" >&2; exit 1; }
+    (cd "$work" && sha256sum -c one)
+done
+rm -f "$work/one"
 # Releases from 1.0.21 on are signed (APP-27): check SHA256SUMS's signature
 # against the key in the repo, so the sums above are the ones we published.
 if curl -fsSL -o "$work/SHA256SUMS.minisig" "$url/SHA256SUMS.minisig" 2>/dev/null; then

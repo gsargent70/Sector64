@@ -398,7 +398,17 @@ archive as…** a `.t64/.lnx/.lbr/.p00`.
 [Releases page](https://github.com/gsargent70/Sector64/releases):
 
 - `sector64-<ver>-x86_64-linux.tar.gz`: the GUI, all CLI tools, a launcher
-  and icon, and the docs (see `INSTALL.txt` inside).
+  and icon, and the docs (see `INSTALL.txt` inside). Needs glibc 2.35 or
+  newer (Ubuntu 22.04 and later), as the AppImage does.
+- `sector64-<ver>-x86_64.AppImage`: the same in one file. Make it executable
+  and run it. The CLI tools are inside: `./sector64-<ver>-x86_64.AppImage
+  s64ls disk.d64`.
+- `sector64-<ver>-x86_64.flatpak`: for `flatpak install --user <file>`, which
+  also gets the runtime it needs from Flathub (Sector64 itself isn't listed
+  there). It's allowed to read and write your files, and to start programs
+  outside its sandbox, because it runs your own VICE, OpenCBM and nibtools:
+  so the sandbox doesn't protect you from it, or from a fault in it. CLI
+  tools: `flatpak run --command=s64ls io.github.gsargent70.Sector64 disk.d64`.
 - `sector64-<ver>-x86_64-windows.zip`: a portable Windows 10/11 build.
   Unzip it anywhere and run `Sector64.exe`; the `s64*.exe` tools are
   alongside it. Run `register-file-types.cmd` once to open disk images by
@@ -439,7 +449,8 @@ Apple or Microsoft code signing, so macOS and Windows still warn about an
 unknown developer the first time.
 
 They're built by the `release` GitHub Actions workflow when a `v*` tag is
-pushed. To build them yourself, run `sh packaging/build-linux.sh`,
+pushed. To build them yourself, run `sh packaging/build-linux.sh` (then
+`build-appimage.sh` or `build-flatpak.sh`),
 `sh packaging/build-windows.sh` to cross-compile from Linux with MinGW-w64, or
 `sh packaging/build-macos.sh` on a Mac.
 

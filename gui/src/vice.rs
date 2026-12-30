@@ -98,22 +98,11 @@ pub(crate) fn vice_names(plan: &VicePlan) -> &'static [&'static str] {
 /// Windows and macOS downloads have it), then on the PATH, then (macOS) in
 /// the usual places.
 pub(crate) fn find_vice(names: &[&str], dir: &str) -> Option<PathBuf> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if !dir.is_empty() {
-        dirs.push(PathBuf::from(dir));
-        dirs.push(Path::new(dir).join("bin"));
-    }
-    if let Some(path) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path));
-    }
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut dirs = outside::program_dirs(dir);
     #[cfg(target_os = "macos")]
     dirs.extend(mac::vice_dirs());
-    let ext = std::env::consts::EXE_SUFFIX;
-    names.iter().find_map(|n| {
-        dirs.iter()
-            .map(|d| d.join(format!("{n}{ext}")))
-            .find(|p| p.is_file())
-    })
+    outside::find(names, &dirs)
 }
 
 /// A VICE that Run in VICE started.

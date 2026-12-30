@@ -1557,6 +1557,12 @@ VICE you opened yourself, gets or keeps its own window. To open
 another VICE each time, tick "A new VICE for each run" in Edit >
 Settings.
 
+The Flatpak version of Sector64 runs the VICE installed on your
+system, from ~/.local/bin, ~/bin, /usr/local/bin, /usr/bin or
+/usr/games. If yours is somewhere else, it asks for the folder. It
+can't use a VICE that is itself a Flatpak. OpenCBM and nibtools
+(Tools > Real Drive) are found the same way.
+
 VICE gets a copy, written to a temporary folder, so:
   - unsaved edits are included: you can add a file and try it
     before you save, and
@@ -2013,6 +2019,10 @@ CHECKING FOR UPDATES
     Sector64 (asking about unsaved changes first) and starts the
     new version. A Mac app moved out of its folder, into
     Applications say, is updated where it is.
+  - The Linux AppImage: the same, and the one file is replaced,
+    whatever you've named it.
+  - The Flatpak: Open Download Page, download the new .flatpak and
+    install it over this one.
   - Installed by the itch app: update it there (Open itch.io Page
     opens the page).
   - Anything else (built from source with install.sh, or a folder

@@ -101,7 +101,7 @@ impl App {
         let kind = std::env::current_exe()
             .map(|exe| {
                 let exe = exe.canonicalize().unwrap_or(exe);
-                update::detect(&exe, update::Platform::current(), &update::folder_writable)
+                update::running_copy(&exe, &|k| std::env::var_os(k), &update::folder_writable)
             })
             .unwrap_or_else(|_| InstallKind::Elsewhere("its location isn't known".into()));
         if let InstallKind::Package { root, .. } = &kind {

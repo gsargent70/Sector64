@@ -24,14 +24,7 @@ pub(crate) const UNITS: std::ops::RangeInclusive<u8> = 8..=11;
 /// PATH, then where OpenCBM's installers usually put it (an app started
 /// from the macOS Finder doesn't get the shell's PATH).
 pub(crate) fn find_tool(name: &str, dir: &str) -> Option<PathBuf> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if !dir.is_empty() {
-        dirs.push(PathBuf::from(dir));
-        dirs.push(Path::new(dir).join("bin"));
-    }
-    if let Some(path) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path));
-    }
+    let mut dirs = outside::program_dirs(dir);
     if cfg!(windows) {
         for pf in ["ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(p) = std::env::var_os(pf) {
@@ -49,8 +42,7 @@ pub(crate) fn find_tool(name: &str, dir: &str) -> Option<PathBuf> {
             .map(PathBuf::from),
         );
     }
-    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    dirs.iter().map(|d| d.join(&file)).find(|p| p.is_file())
+    outside::find(&[name], &dirs)
 }
 
 /// A kind of disk image a job writes to a drive or reads from one.
