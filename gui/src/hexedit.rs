@@ -361,19 +361,19 @@ pub(crate) fn hex_editor_ui(
     let editable = v.writable && !ed.lost;
 
     ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new(format!("\"{}\"", ed.name)).color(c64::BRIGHT));
+        ui.label(egui::RichText::new(format!("\"{}\"", ed.name)).color(c64::bright()));
         let mut size = format!("{} bytes", ed.buf.len());
         if ed.buf.len() != ed.original.len() {
             size += &format!(" (was {})", ed.original.len());
         }
-        ui.label(egui::RichText::new(size).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(size).color(c64::text_dim()));
     });
     if ed.lost {
         ui.label(
             egui::RichText::new(
                 "⚠ This file isn't in the pane any more, so it can't be written back.",
             )
-            .color(c64::WARN),
+            .color(c64::warn()),
         );
     }
     ui.horizontal_wrapped(|ui| {
@@ -487,13 +487,13 @@ pub(crate) fn hex_editor_ui(
         }
 
         let painter = ui.painter_at(rect);
-        painter.rect_filled(viewport.translate(rect.min.to_vec2()), 2.0, c64::WELL);
+        painter.rect_filled(viewport.translate(rect.min.to_vec2()), 2.0, c64::well());
         let at =
             |col: usize, row: usize| rect.min + egui::vec2(col as f32 * cw, row as f32 * rh + 1.5);
         let cursor_fill = if focused {
-            c64::ACCENT_DIM
+            c64::accent_dim()
         } else {
-            c64::STRIPE
+            c64::stripe()
         };
         let first = (viewport.min.y / rh).floor().max(0.0) as usize;
         let last = ((viewport.max.y / rh).ceil() as usize).min(rows);
@@ -503,7 +503,7 @@ pub(crate) fn hex_editor_ui(
                 egui::Align2::LEFT_TOP,
                 format!("{:0w$X}", row * 16, w = cols.digits),
                 font.clone(),
-                c64::TEXT_DIM,
+                c64::text_dim(),
             );
             for i in 0..16 {
                 let n = row * 16 + i;
@@ -516,9 +516,9 @@ pub(crate) fn hex_editor_ui(
                 };
                 if n == ed.cursor {
                     let (hex_fill, text_fill) = if ed.text_mode {
-                        (c64::STRIPE, cursor_fill)
+                        (c64::stripe(), cursor_fill)
                     } else {
-                        (cursor_fill, c64::STRIPE)
+                        (cursor_fill, c64::stripe())
                     };
                     painter.rect_filled(cell(hx, 2.0 * cw), 1.0, hex_fill);
                     painter.rect_filled(cell(tx, cw), 1.0, text_fill);
@@ -526,7 +526,7 @@ pub(crate) fn hex_editor_ui(
                         let y = hx.y + rh - 2.5;
                         painter.line_segment(
                             [egui::pos2(hx.x + cw, y), egui::pos2(hx.x + 2.0 * cw, y)],
-                            egui::Stroke::new(2.0, c64::BRIGHT),
+                            egui::Stroke::new(2.0, c64::bright()),
                         );
                     }
                 }
@@ -537,16 +537,16 @@ pub(crate) fn hex_editor_ui(
                         egui::Align2::LEFT_TOP,
                         "··",
                         font.clone(),
-                        c64::TEXT_DIM,
+                        c64::text_dim(),
                     );
                     continue;
                 };
                 let color = if ed.changed(n) {
-                    c64::ORPHAN
+                    c64::orphan()
                 } else if ed.is_prg && n < 2 {
-                    c64::ACCENT
+                    c64::accent()
                 } else {
-                    c64::TEXT
+                    c64::text()
                 };
                 painter.text(
                     hx,
@@ -624,7 +624,7 @@ pub(crate) fn hex_editor_ui(
     } else {
         "View only. Arrows, PgUp/PgDn and Ctrl+Home/End move."
     };
-    ui.label(egui::RichText::new(hint).color(c64::TEXT_DIM));
+    ui.label(egui::RichText::new(hint).color(c64::text_dim()));
 }
 
 /// The grid's keys, while it has the keyboard.

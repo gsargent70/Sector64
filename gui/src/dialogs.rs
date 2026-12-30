@@ -20,12 +20,12 @@ pub(crate) fn about_ui(ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new(format!("SECTOR64 v{}", env!("CARGO_PKG_VERSION")))
             .heading()
-            .color(c64::ACCENT)
+            .color(c64::accent())
             .strong(),
     );
     ui.label("A toolkit for Commodore disk images and archives.");
     ui.add_space(8.0);
-    ui.label(egui::RichText::new("Licence: MIT or Apache-2.0").color(c64::TEXT_DIM));
+    ui.label(egui::RichText::new("Licence: MIT or Apache-2.0").color(c64::text_dim()));
     ui.hyperlink_to(
         "github.com/gsargent70/Sector64",
         "https://github.com/gsargent70/Sector64",
@@ -295,7 +295,7 @@ pub(crate) fn name_chars_ui(ui: &mut egui::Ui, ed: &mut NameEdit, ok: &mut bool,
         egui::RichText::new(
             "Click a cell to move the cursor, then click characters below or type.",
         )
-        .color(c64::TEXT_DIM),
+        .color(c64::text_dim()),
     );
     ui.add_space(4.0);
     ui.horizontal(|ui| {
@@ -390,7 +390,7 @@ pub(crate) fn loading_ui(ctx: &egui::Context, l: &Loading) -> bool {
             ui.painter()
                 .rect_filled(rect, 0.0, egui::Color32::from_black_alpha(140));
         });
-    egui::Window::new(egui::RichText::new("OPENING").color(c64::ACCENT).strong())
+    egui::Window::new(egui::RichText::new("OPENING").color(c64::accent()).strong())
         .order(egui::Order::Tooltip)
         .collapsible(false)
         .resizable(false)
@@ -408,7 +408,7 @@ pub(crate) fn loading_ui(ctx: &egui::Context, l: &Loading) -> bool {
             // The words go above the bar: in the wide C64 font they don't
             // fit inside it.
             let (bar, text) = loading_progress(read, l.size);
-            ui.label(egui::RichText::new(text).color(c64::TEXT_DIM));
+            ui.label(egui::RichText::new(text).color(c64::text_dim()));
             ui.add(egui::ProgressBar::new(bar).animate(read >= l.size));
             if ui.button("Cancel").clicked() {
                 cancel = true;
@@ -513,12 +513,12 @@ pub(crate) fn file_props_ui(ui: &mut egui::Ui, p: &mut FileProps, ok: &mut bool,
                 )
                 .on_hover_text("where a PRG loads: its first two bytes ($0801 is BASIC's)");
             } else {
-                ui.label(egui::RichText::new("(too short to have one)").color(c64::TEXT_DIM));
+                ui.label(egui::RichText::new("(too short to have one)").color(c64::text_dim()));
             }
             ui.end_row();
         });
     if let Err(e) = p.new_address() {
-        ui.label(egui::RichText::new(e).color(c64::WARN));
+        ui.label(egui::RichText::new(e).color(c64::warn()));
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {

@@ -804,7 +804,7 @@ fn format_form_ui(
         );
     });
     ui.colored_label(
-        c64::WARN,
+        c64::warn(),
         format!(
             "This wipes the whole floppy in drive {unit}: everything on it will be lost. \
              It takes about {}.",
@@ -829,7 +829,7 @@ fn format_form_ui(
         }
         missing_label(ui, missing);
         if let Err(why) = &label {
-            ui.label(egui::RichText::new(why.as_str()).color(c64::TEXT_DIM));
+            ui.label(egui::RichText::new(why.as_str()).color(c64::text_dim()));
         }
     });
     answer
@@ -839,7 +839,7 @@ fn format_form_ui(
 fn missing_label(ui: &mut egui::Ui, missing: &[&str]) {
     if !missing.is_empty() {
         ui.colored_label(
-            c64::WARN,
+            c64::warn(),
             format!("needs {} (not found)", missing.join(" and ")),
         );
     }
@@ -1163,7 +1163,7 @@ impl App {
         let screen = ctx.screen_rect();
         egui::Window::new(
             egui::RichText::new("REAL DRIVE")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         )
         .open(&mut open)
@@ -1208,11 +1208,11 @@ impl App {
                     Some(p) => {
                         let dir = p.parent().unwrap_or(&p).display().to_string();
                         let text = egui::RichText::new(format!("OpenCBM: {dir}"));
-                        ui.add(egui::Label::new(text.color(c64::TEXT_DIM)).truncate())
+                        ui.add(egui::Label::new(text.color(c64::text_dim())).truncate())
                             .on_hover_text(dir);
                     }
                     None => {
-                        ui.colored_label(c64::WARN, "OpenCBM not found");
+                        ui.colored_label(c64::warn(), "OpenCBM not found");
                     }
                 }
             });
@@ -1223,7 +1223,7 @@ impl App {
                              through a ZoomFloppy or XUM1541, and nibtools for G64s. \
                              Install them, or choose the folder they're in.",
                     )
-                    .color(c64::TEXT_DIM),
+                    .color(c64::text_dim()),
                 );
             }
             ui.add_space(4.0);
@@ -1302,13 +1302,13 @@ impl App {
                         }
                         ui.label(
                             egui::RichText::new(format!("{name} with {}", format.tool(true)))
-                                .color(c64::TEXT_DIM),
+                                .color(c64::text_dim()),
                         );
                         missing_label(ui, &d.missing(format.tools(true)));
                     }
                     Err(why) => {
                         ui.add_enabled(false, egui::Button::new(format!("Write to Drive {unit}…")));
-                        ui.label(egui::RichText::new(why.as_str()).color(c64::TEXT_DIM));
+                        ui.label(egui::RichText::new(why.as_str()).color(c64::text_dim()));
                     }
                 });
                 ui.horizontal(|ui| {
@@ -1384,7 +1384,7 @@ impl App {
                     ),
                     Pending::Format(_) => return,
                 };
-                ui.colored_label(c64::WARN, question);
+                ui.colored_label(c64::warn(), question);
                 ui.horizontal(|ui| {
                     if ui.button(yes).clicked() {
                         match &p {
@@ -1445,7 +1445,7 @@ impl App {
                         if text.is_empty() {
                             ui.label(
                                 egui::RichText::new("The tools' output shows here.")
-                                    .color(c64::TEXT_DIM),
+                                    .color(c64::text_dim()),
                             );
                         } else {
                             ui.label(egui::RichText::new(text).text_style(fixed_text()));
@@ -1457,7 +1457,7 @@ impl App {
                         ui.label(done);
                     }
                     Some(Err(why)) => {
-                        ui.colored_label(c64::WARN, why);
+                        ui.colored_label(c64::warn(), why);
                     }
                     None => {}
                 }

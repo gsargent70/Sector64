@@ -346,7 +346,7 @@ impl App {
         let c = &mut self.collection;
         egui::Window::new(
             egui::RichText::new("COLLECTION")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         )
         .collapsible(false)
@@ -359,7 +359,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Folder:");
                 if c.folder.is_empty() {
-                    ui.colored_label(c64::TEXT_DIM, "none chosen");
+                    ui.colored_label(c64::text_dim(), "none chosen");
                 } else {
                     ui.label(&c.folder);
                 }
@@ -466,7 +466,7 @@ fn state_ui(ui: &mut egui::Ui, c: &Collection) {
         return;
     }
     if let Some(Err(e)) = &c.said {
-        ui.colored_label(c64::WARN, format!("Error: {e}"));
+        ui.colored_label(c64::warn(), format!("Error: {e}"));
     }
     match &c.cat {
         Some(cat) => {
@@ -478,11 +478,11 @@ fn state_ui(ui: &mut egui::Ui, c: &Collection) {
             if let Some(Ok(said)) = &c.said {
                 s += &format!(". Updated: {said}");
             }
-            ui.colored_label(c64::TEXT_DIM, s);
+            ui.colored_label(c64::text_dim(), s);
         }
         None if c.said.is_none() => {
             ui.colored_label(
-                c64::TEXT_DIM,
+                c64::text_dim(),
                 "Choose the folder your disk images are in, and Sector64 lists every \
                  file in them, to search at once. Nothing in it is changed.",
             );
@@ -506,7 +506,7 @@ fn rows_ui(ui: &mut egui::Ui, c: &mut Collection) -> Option<(PathBuf, String)> {
                 View::SameFiles => "No two files are the same.",
                 View::Unread => "Every image can be read.",
             };
-            ui.colored_label(c64::TEXT_DIM, text);
+            ui.colored_label(c64::text_dim(), text);
         });
         return None;
     }
@@ -521,12 +521,12 @@ fn rows_ui(ui: &mut egui::Ui, c: &mut Collection) -> Option<(PathBuf, String)> {
                 let row = &c.rows[n];
                 let text = egui::RichText::new(&row.text).text_style(fixed_text());
                 if row.open.is_none() {
-                    ui.add(egui::Label::new(text.color(c64::ACCENT)).truncate())
+                    ui.add(egui::Label::new(text.color(c64::accent())).truncate())
                         .on_hover_text(&row.text);
                     continue;
                 }
                 let on = c.selected == Some(n);
-                let text = if on { text.color(c64::ACCENT) } else { text };
+                let text = if on { text.color(c64::accent()) } else { text };
                 let label = egui::Label::new(text)
                     .truncate()
                     .selectable(false)

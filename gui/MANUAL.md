@@ -1902,7 +1902,10 @@ Edit > Settings… (Ctrl+,) gathers these in one window, under
 four headings:
 
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
-                Ctrl+- change it too). The interface font: C64,
+                Ctrl+- change it too). Colours: C64 blue, Light
+                (dark ink on a pale page) or High contrast (white
+                and yellow on black). Pictures and sprites keep
+                the C64's own colours. The interface font: C64,
                 or Regular for an ordinary font in the menus,
                 buttons, windows and messages; the directory,
                 the previews and the editors stay in the C64
@@ -1921,7 +1924,7 @@ four headings:
                 each run opens another VICE.
     UPDATES     How often to check by itself, and Check Now.
 
-Reset Appearance puts back normal text, the toolbar, one pane,
+Reset Appearance puts back C64 blue, normal text, the toolbar, one pane,
 no preview (HEX when it's turned on), the C64 interface font, and
 C64 Pro Mono when it's installed. It leaves the folders, the window
 choice, the update schedule, your recent files and the BASIC program alone. Each
@@ -1931,7 +1934,7 @@ View menu, Help > Check for Updates…, the Real Drive window.
 Between runs Sector64 remembers:
     - the window size (and position, where the window manager
       allows it), and
-    - the text size, whether the toolbar and the preview pane
+    - the text size, the colours, whether the toolbar and the preview pane
       were showing, the preview's mode and the font choices, and
     - the Output folder you last chose, and
     - your recent files (see 4), and

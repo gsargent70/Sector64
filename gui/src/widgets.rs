@@ -2,36 +2,7 @@
 
 use crate::*;
 
-/// The Commodore 64 palette this UI is themed around (Pepto values).
-pub(crate) mod c64 {
-    use eframe::egui::Color32;
-    /// Dark-blue screen background (colour 6).
-    pub const BG: Color32 = Color32::from_rgb(0x35, 0x28, 0x79);
-    /// A slightly darker blue for framing panels.
-    pub const BG_PANEL: Color32 = Color32::from_rgb(0x2a, 0x20, 0x60);
-    /// The darkest blue, for text-input wells.
-    pub const WELL: Color32 = Color32::from_rgb(0x1e, 0x17, 0x48);
-    /// Faint stripe on alternate rows.
-    pub const STRIPE: Color32 = Color32::from_rgb(0x3d, 0x2f, 0x87);
-    /// Light-blue accent (colour 14) — the classic border/cursor colour.
-    pub const ACCENT: Color32 = Color32::from_rgb(0x7c, 0x6f, 0xd0);
-    pub const ACCENT_DIM: Color32 = Color32::from_rgb(0x55, 0x4a, 0x9c);
-    /// Bright light-blue text, lifted from the true value for legibility.
-    pub const TEXT: Color32 = Color32::from_rgb(0xc9, 0xc2, 0xf0);
-    pub const TEXT_DIM: Color32 = Color32::from_rgb(0x8e, 0x82, 0xc8);
-    /// Near-white for emphasis (colour 1).
-    pub const BRIGHT: Color32 = Color32::from_rgb(0xf2, 0xf0, 0xff);
-    // File-type badge colours.
-    pub const PRG: Color32 = Color32::from_rgb(0x8c, 0xc0, 0x70);
-    pub const SEQ: Color32 = Color32::from_rgb(0x78, 0xc0, 0xc0);
-    pub const USR: Color32 = Color32::from_rgb(0xb0, 0x80, 0xd0);
-    pub const DEL: Color32 = Color32::from_rgb(0xa8, 0xa8, 0xa8);
-    pub const REL: Color32 = Color32::from_rgb(0xc8, 0xc0, 0x60);
-    pub const WARN: Color32 = Color32::from_rgb(0xd8, 0x80, 0x70);
-    /// Disk map: allocated blocks nothing uses.
-    pub const ORPHAN: Color32 = Color32::from_rgb(0xd8, 0xb0, 0x50);
-    pub const OK: Color32 = Color32::from_rgb(0x8c, 0xc0, 0x70);
-}
+pub(crate) use crate::theme::c64;
 
 /// Sector64's own C64 font (APP-40), made by `tools/c64-font/make_font.py`
 /// from Viznut's public-domain Unscii: the same metrics and PETSCII code
@@ -226,7 +197,8 @@ pub(crate) fn find_c64_font() -> Option<Vec<u8>> {
 
 /// Apply the retro C64 theme: the C64 font (see [`load_font`]), dark-blue panels,
 /// light-blue text, square (un-rounded) widgets, a light-blue selection.
-pub(crate) fn apply_c64_theme(ctx: &egui::Context) {
+pub(crate) fn apply_theme(ctx: &egui::Context, theme: Theme) {
+    theme.make_current();
     use egui::{
         FontFamily::{Monospace, Proportional},
         FontId, Rounding, Stroke, TextStyle,
@@ -244,15 +216,19 @@ pub(crate) fn apply_c64_theme(ctx: &egui::Context) {
     ]
     .into();
 
-    let mut v = egui::Visuals::dark();
-    v.panel_fill = c64::BG;
-    v.window_fill = c64::BG_PANEL;
-    v.extreme_bg_color = c64::WELL;
-    v.faint_bg_color = c64::STRIPE;
-    v.override_text_color = Some(c64::TEXT);
-    v.hyperlink_color = c64::ACCENT;
-    v.selection.bg_fill = c64::ACCENT;
-    v.selection.stroke = Stroke::new(1.0, c64::BRIGHT);
+    let mut v = if theme.is_light() {
+        egui::Visuals::light()
+    } else {
+        egui::Visuals::dark()
+    };
+    v.panel_fill = c64::bg();
+    v.window_fill = c64::bg_panel();
+    v.extreme_bg_color = c64::well();
+    v.faint_bg_color = c64::stripe();
+    v.override_text_color = Some(c64::text());
+    v.hyperlink_color = c64::accent();
+    v.selection.bg_fill = c64::select();
+    v.selection.stroke = Stroke::new(1.0, c64::bright());
     v.window_rounding = Rounding::ZERO;
     v.menu_rounding = Rounding::ZERO;
 
@@ -266,21 +242,30 @@ pub(crate) fn apply_c64_theme(ctx: &egui::Context) {
     ] {
         w.rounding = square;
     }
-    v.widgets.noninteractive.bg_fill = c64::BG_PANEL;
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, c64::ACCENT_DIM);
-    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, c64::TEXT);
-    v.widgets.inactive.bg_fill = c64::BG_PANEL;
-    v.widgets.inactive.weak_bg_fill = c64::BG_PANEL;
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0, c64::ACCENT_DIM);
-    v.widgets.inactive.fg_stroke = Stroke::new(1.0, c64::TEXT);
-    v.widgets.hovered.bg_fill = c64::ACCENT_DIM;
-    v.widgets.hovered.weak_bg_fill = c64::ACCENT_DIM;
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, c64::ACCENT);
-    v.widgets.hovered.fg_stroke = Stroke::new(1.0, c64::BRIGHT);
-    v.widgets.active.bg_fill = c64::ACCENT;
-    v.widgets.active.weak_bg_fill = c64::ACCENT;
-    v.widgets.active.bg_stroke = Stroke::new(1.0, c64::BRIGHT);
-    v.widgets.active.fg_stroke = Stroke::new(1.0, c64::BG);
+    v.widgets.noninteractive.bg_fill = c64::bg_panel();
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, c64::accent_dim());
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, c64::text());
+    v.widgets.inactive.bg_fill = c64::bg_panel();
+    v.widgets.inactive.weak_bg_fill = c64::bg_panel();
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0, c64::accent_dim());
+    v.widgets.inactive.fg_stroke = Stroke::new(1.0, c64::text());
+    v.widgets.hovered.bg_fill = c64::accent_dim();
+    v.widgets.hovered.weak_bg_fill = c64::accent_dim();
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, c64::accent());
+    v.widgets.hovered.fg_stroke = Stroke::new(1.0, c64::bright());
+    v.widgets.active.bg_fill = c64::select();
+    v.widgets.active.weak_bg_fill = c64::select();
+    v.widgets.active.bg_stroke = Stroke::new(1.0, c64::bright());
+    v.widgets.active.fg_stroke = Stroke::new(1.0, c64::bg());
+
+    if theme != Theme::C64 {
+        // Title bars and frames in the theme's colours, not egui's greys.
+        v.widgets.open.bg_fill = c64::stripe();
+        v.widgets.open.weak_bg_fill = c64::stripe();
+        v.widgets.open.bg_stroke = Stroke::new(1.0, c64::accent());
+        v.widgets.open.fg_stroke = Stroke::new(1.0, c64::bright());
+        v.window_stroke = Stroke::new(1.0, c64::accent());
+    }
 
     style.visuals = v;
     style.spacing.button_padding = egui::vec2(8.0, 4.0);
@@ -288,11 +273,17 @@ pub(crate) fn apply_c64_theme(ctx: &egui::Context) {
     // egui keeps separate dark and light styles and, by default, follows the
     // OS theme; `set_style` alone only replaces the one active right now. On a
     // light-themed OS (common on Windows) egui would then switch to its stock
-    // light style. Use the C64 look for both and pin the app to dark.
+    // light style. Use the chosen look for both and pin one.
     let style = std::sync::Arc::new(style);
     ctx.set_style_of(egui::Theme::Dark, style.clone());
     ctx.set_style_of(egui::Theme::Light, style);
     ctx.set_theme(egui::ThemePreference::Dark);
+}
+
+/// The C64 look, as a new install has it.
+#[cfg(test)]
+pub(crate) fn apply_c64_theme(ctx: &egui::Context) {
+    apply_theme(ctx, Theme::C64);
 }
 
 /// 8×8 pixel-art button icons (`#` = ink, anything else = transparent),
@@ -361,7 +352,7 @@ impl Icons {
         let mk = |name: &str, a: &[&str; 8]| {
             ctx.load_texture(
                 name,
-                pixel_image(a, c64::BRIGHT),
+                pixel_image(a, c64::bright()),
                 egui::TextureOptions::NEAREST,
             )
         };
@@ -433,11 +424,11 @@ pub(crate) fn primary_button(ui: &egui::Ui, label: &str) -> egui::Button<'static
     let hovered = ui.ctx().data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     egui::Button::new(
         egui::RichText::new(label.to_string())
-            .color(c64::WELL)
+            .color(c64::well())
             .strong(),
     )
-    .fill(if hovered { c64::BRIGHT } else { c64::TEXT })
-    .stroke(egui::Stroke::new(1.0, c64::BRIGHT))
+    .fill(if hovered { c64::bright() } else { c64::text() })
+    .stroke(egui::Stroke::new(1.0, c64::bright()))
     .min_size(egui::vec2(0.0, 26.0))
 }
 
@@ -501,12 +492,12 @@ pub(crate) fn menu_entry(
 /// The accent colour for a file-type mnemonic badge.
 pub(crate) fn badge_color(mnemonic: &str) -> Color32 {
     match mnemonic {
-        "prg" => c64::PRG,
-        "seq" => c64::SEQ,
-        "usr" => c64::USR,
-        "del" => c64::DEL,
-        "rel" => c64::REL,
-        _ => c64::TEXT_DIM,
+        "prg" => c64::prg(),
+        "seq" => c64::seq(),
+        "usr" => c64::usr(),
+        "del" => c64::del(),
+        "rel" => c64::rel(),
+        _ => c64::text_dim(),
     }
 }
 
@@ -548,9 +539,9 @@ impl ToastKind {
 
     pub(crate) fn color(self) -> egui::Color32 {
         match self {
-            ToastKind::Success => c64::OK,
-            ToastKind::Error => c64::WARN,
-            ToastKind::Info => c64::ACCENT,
+            ToastKind::Success => c64::ok(),
+            ToastKind::Error => c64::warn(),
+            ToastKind::Info => c64::accent(),
         }
     }
 

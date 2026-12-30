@@ -121,8 +121,8 @@ pub(crate) fn hex_marked_layout(
     let mut job = egui::text::LayoutJob::default();
     let plain = egui::TextFormat::simple(font.clone(), color);
     let marked = egui::TextFormat {
-        background: c64::ACCENT_DIM,
-        color: c64::BRIGHT,
+        background: c64::accent_dim(),
+        color: c64::bright(),
         ..egui::TextFormat::simple(font, color)
     };
     let in_mark = |b: usize| (from..from + len).contains(&b);
@@ -325,7 +325,7 @@ pub(crate) fn gfx_ui(
     if sheet.count < view.total {
         summary.push_str(&format!(" (first {} shown)", sheet.count));
     }
-    ui.label(egui::RichText::new(summary).color(c64::TEXT_DIM));
+    ui.label(egui::RichText::new(summary).color(c64::text_dim()));
     if sheet.count == 0 {
         return;
     }
@@ -468,11 +468,11 @@ pub(crate) fn pic_ui(
     let (pic, tex) = match &view.pic {
         Ok(p) => p,
         Err(why) => {
-            ui.add(egui::Label::new(egui::RichText::new(why).color(c64::TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(why).color(c64::text_dim())).wrap());
             return;
         }
     };
-    ui.add(egui::Label::new(egui::RichText::new(&pic.what).color(c64::TEXT_DIM)).wrap());
+    ui.add(egui::Label::new(egui::RichText::new(&pic.what).color(c64::text_dim())).wrap());
     if pic.screen.is_some() {
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(lower, false, "UPPER CASE")
@@ -552,7 +552,7 @@ pub(crate) fn pic_ui(
         if let Some(d) = &pic.screen {
             s += &format!(", background: {}", C64_PALETTE[d.paper() as usize].3);
         }
-        ui.label(egui::RichText::new(s).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(s).color(c64::text_dim()));
     }
 }
 
@@ -704,16 +704,16 @@ pub(crate) fn dis_layout(
     for line in text.lines() {
         let dim = line.starts_with(';') || line.get(15..16) == Some("*");
         if line.ends_with(':') {
-            job.append(line, 0.0, fmt(c64::BRIGHT));
+            job.append(line, 0.0, fmt(c64::bright()));
             job.append("\n", 0.0, fmt(color));
             continue;
         }
         match line.split_at_checked(4) {
             Some((addr, rest)) if !dim => {
-                job.append(addr, 0.0, fmt(c64::ACCENT));
+                job.append(addr, 0.0, fmt(c64::accent()));
                 job.append(rest, 0.0, fmt(color));
             }
-            _ => job.append(line, 0.0, fmt(c64::TEXT_DIM)),
+            _ => job.append(line, 0.0, fmt(c64::text_dim())),
         }
         job.append("\n", 0.0, fmt(color));
     }
@@ -736,9 +736,9 @@ pub(crate) fn basic_layout(
     for line in text.split_inclusive('\n') {
         let digits = line.bytes().take_while(u8::is_ascii_digit).count();
         if line.starts_with('(') {
-            job.append(line, 0.0, fmt(c64::TEXT_DIM));
+            job.append(line, 0.0, fmt(c64::text_dim()));
         } else if digits > 0 {
-            job.append(&line[..digits], 0.0, fmt(c64::ACCENT));
+            job.append(&line[..digits], 0.0, fmt(c64::accent()));
             job.append(&line[digits..], 0.0, fmt(color));
         } else {
             job.append(line, 0.0, fmt(color));

@@ -189,7 +189,7 @@ impl App {
         let x = &mut self.ultimate;
         egui::Window::new(
             egui::RichText::new("SEND TO ULTIMATE")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         )
         .collapsible(false)
@@ -203,7 +203,7 @@ impl App {
                      needs its network on and, in its Network Settings, the web remote \
                      control enabled.",
                 )
-                .color(c64::TEXT_DIM),
+                .color(c64::text_dim()),
             );
             ui.add_space(4.0);
             ui.add_enabled_ui(!x.busy(), |ui| {
@@ -297,13 +297,13 @@ impl App {
                     });
                 }
                 (Some(Ok(done)), _) => {
-                    ui.colored_label(c64::OK, done);
+                    ui.colored_label(c64::ok(), done);
                 }
                 (Some(Err(why)), _) => {
-                    ui.colored_label(c64::WARN, why);
+                    ui.colored_label(c64::warn(), why);
                 }
                 (None, _) => {
-                    ui.colored_label(c64::TEXT_DIM, "Nothing sent yet.");
+                    ui.colored_label(c64::text_dim(), "Nothing sent yet.");
                 }
             }
             ui.add_space(4.0);

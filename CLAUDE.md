@@ -74,8 +74,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   uses). Drops add files when an editable disk/new archive is open, and open
   the first file otherwise.
 - The GUI pins its C64 style to **both** egui themes and forces dark mode
-  (`apply_c64_theme`). Otherwise a light-themed OS reverts it to egui's
+  (`apply_theme`). Otherwise a light-themed OS reverts it to egui's
   stock light style.
+- **Colours (APP-22, `theme.rs`):** ask for a colour by its use
+  (`c64::bg()`, `c64::accent()`), never a literal, so it follows the theme.
+  What's drawn from a disk uses `c64_color` instead. The theme in use is a
+  thread-local. `c64::accent()` fills carry `bg()` text; `select()` and
+  `accent_dim()` fills carry `text()` or `bright()`.
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
   `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating

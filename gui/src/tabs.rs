@@ -470,7 +470,7 @@ fn tab_ui(ui: &mut egui::Ui, pane: &Pane, i: usize, on: bool) -> Option<TabClick
         shown.insert_str(0, "• ");
     }
     let font = egui::TextStyle::Button.resolve(ui.style());
-    let color = if on { c64::BRIGHT } else { c64::TEXT };
+    let color = if on { c64::bright() } else { c64::text() };
     let galley = ui.fonts(|f| f.layout_no_wrap(shown, font, color));
     let (pad, cross) = (egui::vec2(8.0, 4.0), 16.0);
     let size = egui::vec2(
@@ -488,24 +488,24 @@ fn tab_ui(ui: &mut egui::Ui, pane: &Pane, i: usize, on: bool) -> Option<TabClick
     });
     let p = ui.painter();
     let fill = if on {
-        c64::BG
+        c64::bg()
     } else if r.hovered() {
-        c64::STRIPE
+        c64::stripe()
     } else {
-        c64::WELL
+        c64::well()
     };
     p.rect(
         rect,
         0.0,
         fill,
-        egui::Stroke::new(1.0, if on { c64::ACCENT } else { c64::WELL }),
+        egui::Stroke::new(1.0, if on { c64::accent() } else { c64::well() }),
     );
     let at = egui::pos2(rect.left() + pad.x, rect.center().y - galley.size().y / 2.0);
     p.galley(at, galley, color);
     let ink = if close.hovered() {
-        c64::WARN
+        c64::warn()
     } else {
-        c64::TEXT_DIM
+        c64::text_dim()
     };
     let c = close_rect.shrink(4.5);
     let pen = egui::Stroke::new(1.5, ink);

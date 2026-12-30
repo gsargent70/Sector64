@@ -174,7 +174,7 @@ fn start_buttons(ui: &mut egui::Ui) -> (bool, bool) {
     let width: f32 = labels
         .iter()
         .map(|l| {
-            ui.fonts(|f| f.layout_no_wrap(l.to_string(), font.clone(), c64::TEXT))
+            ui.fonts(|f| f.layout_no_wrap(l.to_string(), font.clone(), c64::text()))
                 .size()
                 .x
                 + pad
@@ -218,7 +218,7 @@ fn start_buttons(ui: &mut egui::Ui) -> (bool, bool) {
 
 /// The recent files, as links that open them.
 fn recent_ui(ui: &mut egui::Ui, recent: &[String], acts: &mut Vec<Act>) {
-    ui.label(egui::RichText::new("RECENT FILES").color(c64::ACCENT));
+    ui.label(egui::RichText::new("RECENT FILES").color(c64::accent()));
     ui.add_space(4.0);
     for (label, path) in recent_labels(recent) {
         if ui.link(label).on_hover_text(&path).clicked() {
@@ -232,11 +232,11 @@ fn open_error_ui(ui: &mut egui::Ui, why: &str, acts: &mut Vec<Act>) {
     ui.label(
         egui::RichText::new("COULDN'T OPEN THAT FILE")
             .heading()
-            .color(c64::WARN)
+            .color(c64::warn())
             .strong(),
     );
     ui.add_space(8.0);
-    centered_text(ui, egui::RichText::new(why).color(c64::BRIGHT), 560.0);
+    centered_text(ui, egui::RichText::new(why).color(c64::bright()), 560.0);
     ui.add_space(12.0);
     if add_primary(ui, "Open Another…").clicked() {
         acts.push(Act::OpenDialog);
@@ -268,10 +268,10 @@ fn empty_ui(ui: &mut egui::Ui, pane: &Pane) {
     };
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.35).max(8.0));
-        ui.label(egui::RichText::new(what).color(c64::BRIGHT));
+        ui.label(egui::RichText::new(what).color(c64::bright()));
         if !next.is_empty() {
             ui.add_space(6.0);
-            centered_text(ui, egui::RichText::new(next).color(c64::TEXT_DIM), 560.0);
+            centered_text(ui, egui::RichText::new(next).color(c64::text_dim()), 560.0);
         }
     });
 }
@@ -340,7 +340,7 @@ pub(crate) fn pane_ui(
             ui.label(
                 egui::RichText::new("SECTOR64")
                     .heading()
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             );
             ui.add_space(8.0);
@@ -349,7 +349,7 @@ pub(crate) fn pane_ui(
                 egui::RichText::new(
                     "Look inside, extract from and edit Commodore disk images and archives.",
                 )
-                .color(c64::TEXT),
+                .color(c64::text()),
                 560.0,
             );
             ui.add_space(14.0);
@@ -364,7 +364,7 @@ pub(crate) fn pane_ui(
                 ui.add_space(8.0);
                 ui.label(
                     egui::RichText::new("or drop a disk image or archive on the window")
-                        .color(c64::TEXT_DIM),
+                        .color(c64::text_dim()),
                 );
             }
             let logo_h = if show_logo {
@@ -429,15 +429,15 @@ pub(crate) fn pane_ui(
     // (like a 1541 directory's header line).
     if !pane.title.is_empty() {
         egui::Frame::none()
-            .fill(c64::BG_PANEL)
-            .stroke(egui::Stroke::new(1.0, c64::ACCENT_DIM))
+            .fill(c64::bg_panel())
+            .stroke(egui::Stroke::new(1.0, c64::accent_dim()))
             .inner_margin(egui::Margin::symmetric(8.0, 4.0))
             .show(ui, |ui| {
                 ui.add(
                     egui::Label::new(
                         egui::RichText::new(&pane.title)
                             .monospace()
-                            .color(c64::BRIGHT)
+                            .color(c64::bright())
                             .strong(),
                     )
                     .truncate(),
@@ -480,7 +480,7 @@ pub(crate) fn pane_ui(
                         table.partitions.len(),
                         table.kind.name()
                     ))
-                    .color(c64::TEXT_DIM),
+                    .color(c64::text_dim()),
                 );
             });
             ui.add_space(2.0);
@@ -497,7 +497,7 @@ pub(crate) fn pane_ui(
         if !filter.trim().is_empty() {
             ui.label(
                 egui::RichText::new(format!("({}/{})", order.len(), pane.nodes.len()))
-                    .color(c64::TEXT_DIM),
+                    .color(c64::text_dim()),
             );
             if ui.button("X").on_hover_text("clear filter").clicked() {
                 filter.clear();
@@ -655,9 +655,9 @@ pub(crate) fn header_row(
         match sort {
             Some((k, asc)) if k == key => (
                 format!("{text}{}", if asc { " ▲" } else { " ▼" }),
-                c64::ACCENT,
+                c64::accent(),
             ),
-            _ => (text.to_string(), c64::TEXT_DIM),
+            _ => (text.to_string(), c64::text_dim()),
         }
     };
     let draw = |painter: &egui::Painter, x: f32, key: SortKey, text: &str| {
@@ -676,7 +676,7 @@ pub(crate) fn header_row(
                 Align2::LEFT_CENTER,
                 "PACKED",
                 mono.clone(),
-                c64::TEXT_DIM,
+                c64::text_dim(),
             );
         }
     }
@@ -686,7 +686,7 @@ pub(crate) fn header_row(
     painter.hline(
         rect.x_range(),
         rect.bottom() - 1.0,
-        Stroke::new(1.0, c64::ACCENT_DIM),
+        Stroke::new(1.0, c64::accent_dim()),
     );
 
     if resp.clicked() {
@@ -740,18 +740,18 @@ pub(crate) fn file_row(
     let painter = ui.painter().clone();
     let selected = sel == RowSel::Yes;
     if selected {
-        painter.rect_filled(rect, Rounding::ZERO, c64::ACCENT);
+        painter.rect_filled(rect, Rounding::ZERO, c64::accent());
     } else if sel == RowSel::Unfocused || resp.hovered() {
-        painter.rect_filled(rect, Rounding::ZERO, c64::ACCENT_DIM);
+        painter.rect_filled(rect, Rounding::ZERO, c64::accent_dim());
     } else if index % 2 == 1 {
-        painter.rect_filled(rect, Rounding::ZERO, c64::STRIPE);
+        painter.rect_filled(rect, Rounding::ZERO, c64::stripe());
     }
 
-    let text_col = if selected { c64::BG } else { c64::TEXT };
+    let text_col = if selected { c64::bg() } else { c64::text() };
     let dim_col = if selected {
-        c64::BG_PANEL
+        c64::bg_panel()
     } else {
-        c64::TEXT_DIM
+        c64::text_dim()
     };
     let pad = 8.0;
     let cy = rect.center().y;
@@ -765,7 +765,7 @@ pub(crate) fn file_row(
             vec2(bw, row_h - 6.0),
         );
         let bcol = if selected {
-            c64::BG
+            c64::bg()
         } else {
             badge_color(&node.badge)
         };
@@ -802,7 +802,7 @@ pub(crate) fn file_row(
                 );
             }
             Err(_) => {
-                let col = if selected { c64::BG } else { c64::WARN };
+                let col = if selected { c64::bg() } else { c64::warn() };
                 painter.text(
                     pos2(right_edge, cy),
                     Align2::RIGHT_CENTER,

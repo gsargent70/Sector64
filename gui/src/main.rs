@@ -38,6 +38,7 @@ mod tabs;
 mod test_temp;
 #[cfg(test)]
 mod tests;
+mod theme;
 mod toolbar;
 mod tools;
 mod ultimate;
@@ -58,6 +59,7 @@ use hexedit::*;
 use listing::*;
 use preview::*;
 use tabs::*;
+use theme::*;
 use tools::*;
 use update_ui::*;
 use vice::*;
@@ -400,6 +402,8 @@ struct App {
     /// Draw the interface in an ordinary font, and only what's on the disk
     /// in the C64 one (Settings; kept). APP-47.
     regular_font: bool,
+    /// The colours the interface is drawn in (Settings; kept). APP-22.
+    theme: Theme,
     full_screen: FullScreen,
     /// The `builtin_font` and `regular_font` the fonts were last loaded
     /// for, so a change reloads them.
@@ -829,6 +833,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "hide_toolbar", &self.hide_toolbar);
         eframe::set_value(storage, "builtin_font", &self.builtin_font);
         eframe::set_value(storage, "regular_font", &self.regular_font);
+        eframe::set_value(storage, "theme", &self.theme.name());
         eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;
@@ -988,7 +993,7 @@ fn main() -> eframe::Result<()> {
             }
             app.font_builtin = !load_font(&cc.egui_ctx, app.builtin_font, app.regular_font);
             app.font_loaded = Some((app.builtin_font, app.regular_font));
-            apply_c64_theme(&cc.egui_ctx);
+            apply_theme(&cc.egui_ctx, app.theme);
             Ok(Box::new(app))
         }),
     )

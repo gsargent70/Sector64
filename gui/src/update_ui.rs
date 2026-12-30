@@ -218,7 +218,7 @@ impl App {
         let mut answer = None;
         egui::Window::new(
             egui::RichText::new("CHECK FOR UPDATES?")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         )
         .collapsible(false)
@@ -237,7 +237,7 @@ impl App {
                 egui::RichText::new(
                     "You can change this, or check now, in Help > Check for Updates.",
                 )
-                .color(c64::TEXT_DIM),
+                .color(c64::text_dim()),
             );
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -271,7 +271,7 @@ impl App {
         let screen = ctx.screen_rect();
         egui::Window::new(
             egui::RichText::new("CHECK FOR UPDATES")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         )
         .open(&mut open)
@@ -307,7 +307,7 @@ impl App {
                         "GitHub"
                     }
                 ))
-                .color(c64::TEXT_DIM),
+                .color(c64::text_dim()),
             );
             ui.add_space(6.0);
             ui.horizontal(|ui| {
@@ -327,18 +327,18 @@ impl App {
             match &u.found {
                 None => {}
                 Some(Err(why)) => {
-                    ui.colored_label(c64::WARN, format!("The check didn't work: {why}."));
+                    ui.colored_label(c64::warn(), format!("The check didn't work: {why}."));
                     ui.label("Check your connection and try again.");
                 }
                 Some(Ok(f)) if !update::is_newer(f.version(), update::VERSION) => {
                     ui.colored_label(
-                        c64::OK,
+                        c64::ok(),
                         format!("You have the newest version ({}).", update::VERSION),
                     );
                 }
                 Some(Ok(f)) => {
                     let version = f.version().to_string();
-                    ui.colored_label(c64::OK, format!("Sector64 {version} is out."));
+                    ui.colored_label(c64::ok(), format!("Sector64 {version} is out."));
                     if let Found::GitHub(r) = f {
                         if !r.notes.trim().is_empty() {
                             egui::ScrollArea::vertical()
@@ -391,7 +391,7 @@ fn found_actions(
             Stage::Checking => "Checking its signature…".to_string(),
             Stage::Installing => "Installing…".to_string(),
         };
-        ui.label(egui::RichText::new(text).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(text).color(c64::text_dim()));
         let frac = if total > 0 {
             got as f32 / total as f32
         } else {
@@ -403,7 +403,7 @@ fn found_actions(
     match &u.installed {
         Some(Ok(program)) => {
             ui.colored_label(
-                c64::OK,
+                c64::ok(),
                 format!("Sector64 {version} is installed. Restart to use it."),
             );
             ui.horizontal(|ui| {
@@ -418,7 +418,7 @@ fn found_actions(
             return;
         }
         Some(Err(why)) => {
-            ui.colored_label(c64::WARN, format!("The update didn't install: {why}"));
+            ui.colored_label(c64::warn(), format!("The update didn't install: {why}"));
         }
         None => {}
     }
@@ -451,7 +451,7 @@ fn found_actions(
         _ => String::new(),
     };
     if !note.is_empty() {
-        ui.label(egui::RichText::new(note).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(note).color(c64::text_dim()));
     }
 }
 

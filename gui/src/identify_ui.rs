@@ -75,57 +75,61 @@ impl App {
         }
         let screen = ctx.screen_rect();
         let (mut close, mut file, mut folder, mut forget) = (false, false, false, false);
-        egui::Window::new(egui::RichText::new("IDENTIFY").color(c64::ACCENT).strong())
-            .collapsible(false)
-            .resizable(false)
-            .max_height(screen.height() - 60.0)
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.set_max_width(720.0_f32.min(screen.width() - 60.0));
-                ui.label(id.path.file_name().unwrap_or_default().to_string_lossy());
-                if id.unsaved {
-                    ui.colored_label(
-                        c64::TEXT_DIM,
-                        "This is the file as it was saved, without the changes made since.",
-                    );
+        egui::Window::new(
+            egui::RichText::new("IDENTIFY")
+                .color(c64::accent())
+                .strong(),
+        )
+        .collapsible(false)
+        .resizable(false)
+        .max_height(screen.height() - 60.0)
+        .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            ui.set_max_width(720.0_f32.min(screen.width() - 60.0));
+            ui.label(id.path.file_name().unwrap_or_default().to_string_lossy());
+            if id.unsaved {
+                ui.colored_label(
+                    c64::text_dim(),
+                    "This is the file as it was saved, without the changes made since.",
+                );
+            }
+            ui.separator();
+            match &id.answer {
+                None => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Looking it up…");
+                    });
                 }
-                ui.separator();
-                match &id.answer {
-                    None => {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.label("Looking it up…");
-                        });
-                    }
-                    Some(a) => answer_ui(ui, a),
+                Some(a) => answer_ui(ui, a),
+            }
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                ui.label("DAT:");
+                if self.dat_path.is_empty() {
+                    ui.colored_label(c64::text_dim(), "none chosen");
+                } else {
+                    ui.label(&self.dat_path);
                 }
-                ui.separator();
-                ui.horizontal_wrapped(|ui| {
-                    ui.label("DAT:");
-                    if self.dat_path.is_empty() {
-                        ui.colored_label(c64::TEXT_DIM, "none chosen");
-                    } else {
-                        ui.label(&self.dat_path);
-                    }
-                });
-                ui.horizontal_wrapped(|ui| {
-                    file = ui
-                        .button("Choose File…")
-                        .on_hover_text("a DAT file, such as TOSEC's: a list of known dumps")
-                        .clicked();
-                    folder = ui
-                        .button("Choose Folder…")
-                        .on_hover_text("look in every DAT file in a folder")
-                        .clicked();
-                    forget = !self.dat_path.is_empty() && ui.button("Forget").clicked();
-                    if let Some(Ok(found)) = id.answer.as_ref().map(|a| &a.found) {
-                        if ui.button("Copy Checksums").clicked() {
-                            ui.ctx().copy_text(checksums(&id.path, found));
-                        }
-                    }
-                    close = ui.button("Close").clicked();
-                });
             });
+            ui.horizontal_wrapped(|ui| {
+                file = ui
+                    .button("Choose File…")
+                    .on_hover_text("a DAT file, such as TOSEC's: a list of known dumps")
+                    .clicked();
+                folder = ui
+                    .button("Choose Folder…")
+                    .on_hover_text("look in every DAT file in a folder")
+                    .clicked();
+                forget = !self.dat_path.is_empty() && ui.button("Forget").clicked();
+                if let Some(Ok(found)) = id.answer.as_ref().map(|a| &a.found) {
+                    if ui.button("Copy Checksums").clicked() {
+                        ui.ctx().copy_text(checksums(&id.path, found));
+                    }
+                }
+                close = ui.button("Close").clicked();
+            });
+        });
         if close {
             self.identify = None;
         } else if forget {
@@ -151,7 +155,7 @@ fn answer_ui(ui: &mut egui::Ui, a: &Answer) {
     let found = match &a.found {
         Ok(f) => f,
         Err(e) => {
-            ui.colored_label(c64::WARN, e);
+            ui.colored_label(c64::warn(), e);
             return;
         }
     };
@@ -165,21 +169,21 @@ fn answer_ui(ui: &mut egui::Ui, a: &Answer) {
                 }
                 for (dat, k) in &f.known {
                     let (mark, col) = if k.bad {
-                        ("⚠", c64::WARN)
+                        ("⚠", c64::warn())
                     } else {
-                        ("✓", c64::OK)
+                        ("✓", c64::ok())
                     };
                     ui.colored_label(col, format!("{mark} {}", k.name));
                     let bad = if k.bad { ", as a bad dump" } else { "" };
-                    ui.colored_label(c64::TEXT_DIM, format!("  listed in {dat}{bad}"));
+                    ui.colored_label(c64::text_dim(), format!("  listed in {dat}{bad}"));
                 }
                 match &f.sums {
                     Err(e) => {
-                        ui.colored_label(c64::WARN, format!("Can't be read: {e}"));
+                        ui.colored_label(c64::warn(), format!("Can't be read: {e}"));
                     }
                     Ok(s) => {
                         if f.known.is_empty() && matches!(a.listed, Some(Ok(_))) {
-                            ui.colored_label(c64::WARN, "Not in the DAT");
+                            ui.colored_label(c64::warn(), "Not in the DAT");
                         }
                         for (title, sum) in [
                             ("CRC-32", s.crc32_hex()),
@@ -199,16 +203,19 @@ fn answer_ui(ui: &mut egui::Ui, a: &Answer) {
     match &a.listed {
         None => {
             ui.colored_label(
-                c64::TEXT_DIM,
+                c64::text_dim(),
                 "Choose a DAT file, a list of known dumps, to see what this is.",
             );
         }
         Some(Ok(n)) => {
             let s = if *n == 1 { "" } else { "s" };
-            ui.colored_label(c64::TEXT_DIM, format!("Looked through {n} known file{s}."));
+            ui.colored_label(
+                c64::text_dim(),
+                format!("Looked through {n} known file{s}."),
+            );
         }
         Some(Err(e)) => {
-            ui.colored_label(c64::WARN, format!("The DAT can't be used: {e}"));
+            ui.colored_label(c64::warn(), format!("The DAT can't be used: {e}"));
         }
     }
 }

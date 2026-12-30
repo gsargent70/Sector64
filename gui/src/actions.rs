@@ -85,6 +85,12 @@ impl App {
             if let Some(r) = eframe::get_value::<bool>(s, "regular_font") {
                 app.regular_font = r;
             }
+            if let Some(t) = eframe::get_value::<String>(s, "theme")
+                .as_deref()
+                .and_then(Theme::from_name)
+            {
+                app.theme = t;
+            }
             if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
                 .as_deref()
                 .and_then(PreviewMode::from_name)
@@ -2652,7 +2658,7 @@ impl App {
                         let a = (remain / TOAST_FADE).clamp(0.0, 1.0) as f32;
                         let accent = t.kind.color().gamma_multiply(a);
                         let resp = egui::Frame::none()
-                            .fill(c64::BG_PANEL.gamma_multiply(a))
+                            .fill(c64::bg_panel().gamma_multiply(a))
                             .stroke(egui::Stroke::new(1.0, accent))
                             .inner_margin(egui::Margin::symmetric(10.0, 6.0))
                             .outer_margin(egui::Margin {
@@ -2668,7 +2674,7 @@ impl App {
                                     ui.add(
                                         egui::Label::new(
                                             egui::RichText::new(&t.text)
-                                                .color(c64::TEXT.gamma_multiply(a)),
+                                                .color(c64::text().gamma_multiply(a)),
                                         )
                                         .wrap(),
                                     );

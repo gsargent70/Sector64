@@ -19,6 +19,12 @@ impl App {
             self.pane.pic_cache = None;
             ctx.request_repaint();
         }
+        if Theme::current() != self.theme {
+            apply_theme(ctx, self.theme);
+            // The icons are drawn in the theme's ink.
+            self.icons = None;
+            ctx.request_repaint();
+        }
         sync_fixed_text(ctx);
         // A file opening in the background: take it if it's ready, else look
         // again shortly (the loader thread can't wake the window itself).
@@ -192,7 +198,7 @@ impl App {
                 let menus_w: f32 = ctx.data(|d| d.get_temp(menus_id)).unwrap_or(0.0);
                 let title = egui::RichText::new("SECTOR64")
                     .heading()
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong();
                 let title_w = egui::WidgetText::from(title.clone())
                     .into_galley(
@@ -379,7 +385,7 @@ impl App {
                             |ui| {
                                 ui.set_min_width(200.0);
                                 ui.label(
-                                    egui::RichText::new("other files as").color(c64::TEXT_DIM),
+                                    egui::RichText::new("other files as").color(c64::text_dim()),
                                 )
                                 .on_hover_text(
                                     "a file named .prg, .seq, .usr or .del, or a PC64 \
@@ -950,18 +956,19 @@ impl App {
             });
             ui.add_space(2.0);
             egui::Frame::none()
-                .fill(c64::WELL)
+                .fill(c64::well())
                 .inner_margin(egui::Margin::symmetric(8.0, 3.0))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("►").color(c64::ACCENT));
+                        ui.label(egui::RichText::new("►").color(c64::accent()));
                         let msg = if self.status.is_empty() {
                             "ready"
                         } else {
                             &self.status
                         };
                         ui.add(
-                            egui::Label::new(egui::RichText::new(msg).color(c64::TEXT)).truncate(),
+                            egui::Label::new(egui::RichText::new(msg).color(c64::text()))
+                                .truncate(),
                         );
                     });
                 });
@@ -992,7 +999,7 @@ impl App {
                     let title = |ui: &mut egui::Ui| {
                         ui.add(
                             egui::Label::new(
-                                egui::RichText::new(&header).color(c64::ACCENT).strong(),
+                                egui::RichText::new(&header).color(c64::accent()).strong(),
                             )
                             .truncate(),
                         );
@@ -1119,7 +1126,7 @@ impl App {
                         if preview.is_empty() {
                             ui.label(
                                 egui::RichText::new("Select a file to preview its bytes.")
-                                    .color(c64::TEXT_DIM),
+                                    .color(c64::text_dim()),
                             );
                         } else if let (PreviewMode::Gfx, Some((i, Ok(data), badge))) = (
                             self.preview_mode,
@@ -1239,7 +1246,11 @@ impl App {
             ui.columns(2, |cols| {
                 for (k, col) in cols.iter_mut().enumerate() {
                     let is_focused = (k == 1) == self.focus_right;
-                    let stroke = if is_focused { c64::ACCENT } else { c64::WELL };
+                    let stroke = if is_focused {
+                        c64::accent()
+                    } else {
+                        c64::well()
+                    };
                     let r = egui::Frame::none()
                         .stroke(egui::Stroke::new(2.0, stroke))
                         .inner_margin(egui::Margin::same(4.0))

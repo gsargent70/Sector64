@@ -7,7 +7,7 @@
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
 //! · `show=open|drive|help|map|sector|find|basic|basiclist|compare|validate|health|identify|export|collection|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size)
-//! · `tab=N` (show that tab) · `fullscreen=N` (back to a window after N seconds).
+//! · `theme=Light` · `tab=N` (show that tab) · `fullscreen=N` (back to a window after N seconds).
 
 use crate::*;
 
@@ -69,6 +69,7 @@ impl App {
                         self.apply(Act::Select(n));
                     }
                 }
+                "theme" => self.theme = Theme::from_name(value).unwrap_or_default(),
                 "tab" => {
                     if let Ok(n) = value.parse::<usize>() {
                         self.apply(Act::ShowTab(n));

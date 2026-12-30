@@ -54,6 +54,11 @@ You need: nothing but Sector64 and a few disks of your own.
       you'd expect? What each does is tested; only you can say how it feels
       in use. (APP-25, #185, unreleased)
 
+- [ ] **98.** Use the Light and High contrast themes for a while each
+      (Settings > Colours): do they look right to you, in the listing, the
+      previews and the tool windows? The contrast is measured by a test;
+      whether they're pleasant isn't. (APP-22, #187, unreleased)
+
 ### At this PC: your desktop and shell
 
 You need: Sector64 installed with `packaging/install.sh`.

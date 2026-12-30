@@ -162,7 +162,7 @@ impl App {
             ctx.data_mut(|d| d.insert_temp(was_open, true));
             egui::Window::new(
                 egui::RichText::new("NEW DISK IMAGE")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -202,19 +202,23 @@ impl App {
             let was_open = egui::Id::new("disk_name_was_open");
             let first = !ctx.data_mut(|d| d.get_temp(was_open).unwrap_or(false));
             ctx.data_mut(|d| d.insert_temp(was_open, true));
-            egui::Window::new(egui::RichText::new("DISK NAME").color(c64::ACCENT).strong())
-                .collapsible(false)
-                .resizable(false)
-                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                .show(ctx, |ui| {
-                    disk_name_ui(
-                        ui,
-                        (&mut self.disk_name, &mut self.disk_id),
-                        first,
-                        &mut ok,
-                        &mut close,
-                    )
-                });
+            egui::Window::new(
+                egui::RichText::new("DISK NAME")
+                    .color(c64::accent())
+                    .strong(),
+            )
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .show(ctx, |ui| {
+                disk_name_ui(
+                    ui,
+                    (&mut self.disk_name, &mut self.disk_id),
+                    first,
+                    &mut ok,
+                    &mut close,
+                )
+            });
             if ok {
                 acts.push(Act::SetHeader);
                 close = true;
@@ -244,7 +248,7 @@ impl App {
             let mut close = cancel || !editable;
             egui::Window::new(
                 egui::RichText::new("TYPE AND ADDRESS")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -307,7 +311,7 @@ impl App {
             });
             egui::Window::new(
                 egui::RichText::new("NAME CHARACTERS")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -334,14 +338,18 @@ impl App {
             let mut close = found.is_none();
             if let Some(found) = found {
                 let screen = ctx.screen_rect();
-                egui::Window::new(egui::RichText::new("UNDELETE").color(c64::ACCENT).strong())
-                    .collapsible(false)
-                    .resizable(false)
-                    .max_height(screen.height() - 60.0)
-                    .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-                    .show(ctx, |ui| {
-                        undelete_ui(ui, &found, &mut self.undelete_type, acts, &mut close)
-                    });
+                egui::Window::new(
+                    egui::RichText::new("UNDELETE")
+                        .color(c64::accent())
+                        .strong(),
+                )
+                .collapsible(false)
+                .resizable(false)
+                .max_height(screen.height() - 60.0)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    undelete_ui(ui, &found, &mut self.undelete_type, acts, &mut close)
+                });
             }
             if close {
                 self.windows.set(Win::Undelete, false);
@@ -356,7 +364,7 @@ impl App {
             let mut close = false;
             egui::Window::new(
                 egui::RichText::new("DISK VALIDATION")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -388,7 +396,7 @@ impl App {
             let mut close = false;
             egui::Window::new(
                 egui::RichText::new("DISK HEALTH")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -438,7 +446,7 @@ impl App {
             if let Some(gallery) = &self.gallery {
                 egui::Window::new(
                     egui::RichText::new("PICTURE GALLERY")
-                        .color(c64::ACCENT)
+                        .color(c64::accent())
                         .strong(),
                 )
                 .open(&mut open)
@@ -463,7 +471,7 @@ impl App {
             let screen = ctx.screen_rect();
             egui::Window::new(
                 egui::RichText::new("SECTOR64 — HELP")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -531,69 +539,73 @@ impl App {
             }
             if let Some(map) = &self.pane.map_cache {
                 let screen = ctx.screen_rect();
-                egui::Window::new(egui::RichText::new("DISK MAP").color(c64::ACCENT).strong())
-                    .collapsible(false)
-                    .resizable(true)
-                    .default_width((screen.width() * 0.8).min(760.0))
-                    .max_height(screen.height() - 60.0)
-                    .pivot(egui::Align2::CENTER_CENTER)
-                    .default_pos(screen.center())
-                    .show(ctx, |ui| {
-                        ui.horizontal_top(|ui| {
-                            // The summary wraps in the space left of the button.
-                            let w = (ui.available_width() - 90.0).max(100.0);
-                            ui.allocate_ui_with_layout(
-                                egui::vec2(w, 0.0),
-                                egui::Layout::top_down(egui::Align::Min),
-                                |ui| {
-                                    ui.add(
-                                        egui::Label::new(
-                                            egui::RichText::new(map_summary(map))
-                                                .color(c64::TEXT_DIM),
-                                        )
-                                        .wrap(),
-                                    );
-                                },
-                            );
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                                if ui.button("Close").clicked() {
-                                    self.windows.set(Win::Map, false);
-                                }
-                            });
-                        });
-                        let writable = self.pane.disk.is_some();
-                        ui.horizontal_wrapped(|ui| {
-                            ui.add_enabled(
-                                writable,
-                                egui::Checkbox::new(&mut self.map_bam_edit, "Edit BAM"),
-                            )
-                            .on_hover_text(
-                                "clicking a block marks it used or free in the BAM \
-                                 (each click is one Undo step)",
-                            )
-                            .on_disabled_hover_text("this disk is read-only");
-                            if self.map_bam_edit && writable {
-                                ui.label(
-                                    egui::RichText::new(
-                                        "Click a block to mark it used or free. Freeing a \
-                                         block a file uses lets a new file overwrite it.",
+                egui::Window::new(
+                    egui::RichText::new("DISK MAP")
+                        .color(c64::accent())
+                        .strong(),
+                )
+                .collapsible(false)
+                .resizable(true)
+                .default_width((screen.width() * 0.8).min(760.0))
+                .max_height(screen.height() - 60.0)
+                .pivot(egui::Align2::CENTER_CENTER)
+                .default_pos(screen.center())
+                .show(ctx, |ui| {
+                    ui.horizontal_top(|ui| {
+                        // The summary wraps in the space left of the button.
+                        let w = (ui.available_width() - 90.0).max(100.0);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(w, 0.0),
+                            egui::Layout::top_down(egui::Align::Min),
+                            |ui| {
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(map_summary(map))
+                                            .color(c64::text_dim()),
                                     )
-                                    .color(c64::TEXT_DIM),
+                                    .wrap(),
                                 );
+                            },
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                            if ui.button("Close").clicked() {
+                                self.windows.set(Win::Map, false);
                             }
                         });
-                        ui.separator();
-                        let click = disk_map_ui(ui, map, sel_now, self.map_bam_edit, writable);
-                        if let Some(i) = click.select {
-                            acts.push(Act::Select(i));
-                        }
-                        if let Some((t, s)) = click.open {
-                            acts.push(Act::SectorOpen(t, s));
-                        }
-                        if let Some((t, s, used)) = click.bam {
-                            acts.push(Act::BamSet(t, s, used));
+                    });
+                    let writable = self.pane.disk.is_some();
+                    ui.horizontal_wrapped(|ui| {
+                        ui.add_enabled(
+                            writable,
+                            egui::Checkbox::new(&mut self.map_bam_edit, "Edit BAM"),
+                        )
+                        .on_hover_text(
+                            "clicking a block marks it used or free in the BAM \
+                                 (each click is one Undo step)",
+                        )
+                        .on_disabled_hover_text("this disk is read-only");
+                        if self.map_bam_edit && writable {
+                            ui.label(
+                                egui::RichText::new(
+                                    "Click a block to mark it used or free. Freeing a \
+                                         block a file uses lets a new file overwrite it.",
+                                )
+                                .color(c64::text_dim()),
+                            );
                         }
                     });
+                    ui.separator();
+                    let click = disk_map_ui(ui, map, sel_now, self.map_bam_edit, writable);
+                    if let Some(i) = click.select {
+                        acts.push(Act::Select(i));
+                    }
+                    if let Some((t, s)) = click.open {
+                        acts.push(Act::SectorOpen(t, s));
+                    }
+                    if let Some((t, s, used)) = click.bam {
+                        acts.push(Act::BamSet(t, s, used));
+                    }
+                });
             }
         }
     }
@@ -615,7 +627,7 @@ impl App {
                 let screen = ctx.screen_rect();
                 egui::Window::new(
                     egui::RichText::new("SECTOR EDITOR")
-                        .color(c64::ACCENT)
+                        .color(c64::accent())
                         .strong(),
                 )
                 .collapsible(false)
@@ -652,7 +664,7 @@ impl App {
             };
             egui::Window::new(
                 egui::RichText::new("HEX EDITOR")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -673,7 +685,7 @@ impl App {
             let stale = !self.find.source.is_empty() && self.find.source != source;
             let on_disk = self.pane.map_disk().is_some();
             let screen = ctx.screen_rect();
-            egui::Window::new(egui::RichText::new("FIND").color(c64::ACCENT).strong())
+            egui::Window::new(egui::RichText::new("FIND").color(c64::accent()).strong())
                 .collapsible(false)
                 .resizable(false)
                 .max_height(screen.height() - 80.0)
@@ -708,7 +720,7 @@ impl App {
             } else {
                 0.0
             };
-            egui::Window::new(egui::RichText::new("COMPARE").color(c64::ACCENT).strong())
+            egui::Window::new(egui::RichText::new("COMPARE").color(c64::accent()).strong())
                 .collapsible(false)
                 .resizable(true)
                 .default_width(680.0_f32.min(screen.width() - 40.0))
@@ -753,7 +765,7 @@ impl App {
             };
             egui::Window::new(
                 egui::RichText::new("BASIC EDITOR")
-                    .color(c64::ACCENT)
+                    .color(c64::accent())
                     .strong(),
             )
             .collapsible(false)
@@ -800,7 +812,7 @@ impl App {
             let mut action: Option<u8> = None; // 0 discard, 1 cancel, 2 save
             egui::Window::new(
                 egui::RichText::new("UNSAVED CHANGES")
-                    .color(c64::WARN)
+                    .color(c64::warn())
                     .strong(),
             )
             .collapsible(false)

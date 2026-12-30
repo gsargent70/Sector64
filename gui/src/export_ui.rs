@@ -230,7 +230,7 @@ impl App {
         let x = &mut self.export;
         egui::Window::new(
             egui::RichText::new("EXPORT FOR A DEVICE")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         )
         .collapsible(false)
@@ -251,7 +251,7 @@ impl App {
                     ui.horizontal_wrapped(|ui| {
                         ui.label(title);
                         if shown.is_empty() {
-                            ui.colored_label(c64::TEXT_DIM, "none chosen");
+                            ui.colored_label(c64::text_dim(), "none chosen");
                         } else {
                             ui.label(shown);
                         }
@@ -287,7 +287,7 @@ impl App {
                         x.browser.clear();
                     }
                 } else {
-                    ui.colored_label(c64::TEXT_DIM, "Kung Fu Flash has its own file browser.");
+                    ui.colored_label(c64::text_dim(), "Kung Fu Flash has its own file browser.");
                 }
                 ui.add_space(4.0);
                 ui.checkbox(&mut x.subfolders, "Folders inside it too");
@@ -378,13 +378,13 @@ fn report_ui(ui: &mut egui::Ui, r: &Report, total: Option<usize>) {
             });
         }
         Some(Err(e)) => {
-            ui.colored_label(c64::WARN, format!("Export failed: {e}"));
+            ui.colored_label(c64::warn(), format!("Export failed: {e}"));
         }
         Some(Ok(())) => {
             let (what, col) = if r.stopped {
-                ("Stopped", c64::WARN)
+                ("Stopped", c64::warn())
             } else {
-                ("Done", c64::OK)
+                ("Done", c64::ok())
             };
             ui.colored_label(col, format!("{what}: {}.", r.counts()));
         }
@@ -399,7 +399,7 @@ fn report_ui(ui: &mut egui::Ui, r: &Report, total: Option<usize>) {
         .auto_shrink([false, true])
         .show_rows(ui, row, r.lines.len(), |ui, rows| {
             for (left, line) in &r.lines[rows] {
-                let col = if *left { c64::WARN } else { c64::TEXT_DIM };
+                let col = if *left { c64::warn() } else { c64::text_dim() };
                 let text = egui::RichText::new(line).color(col);
                 ui.add(egui::Label::new(text).truncate())
                     .on_hover_text(line);

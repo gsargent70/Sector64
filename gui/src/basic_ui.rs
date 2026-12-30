@@ -460,7 +460,7 @@ pub(crate) fn basic_editor_ui(
         for (source, label, tip) in sources {
             let sure = ed.confirm == Some(source);
             let label = if sure { "Lose changes?" } else { label };
-            let colour = if sure { c64::WARN } else { c64::TEXT };
+            let colour = if sure { c64::warn() } else { c64::text() };
             let usable = source == BasicSource::File || target.selected;
             if ui
                 .add_enabled(
@@ -655,7 +655,7 @@ fn basic_tools_ui(ui: &mut egui::Ui, ed: &mut BasicEditor) {
             {
                 ed.undo_tool();
             }
-            ui.add(egui::Label::new(egui::RichText::new(&ed.note).color(c64::TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(&ed.note).color(c64::text_dim())).wrap());
         });
     }
 }
@@ -665,7 +665,7 @@ pub(crate) fn basic_check_ui(ui: &mut egui::Ui, ed: &mut BasicEditor) {
     if ed.text.trim().is_empty() {
         ui.label(
             egui::RichText::new("Type or paste a program, one numbered line per line.")
-                .color(c64::TEXT_DIM),
+                .color(c64::text_dim()),
         );
         return;
     }
@@ -685,20 +685,20 @@ pub(crate) fn basic_check_ui(ui: &mut egui::Ui, ed: &mut BasicEditor) {
                 t.prg.len(),
                 t.load_address
             );
-            ui.label(egui::RichText::new(made).color(c64::OK));
+            ui.label(egui::RichText::new(made).color(c64::ok()));
             if let Some((address, len)) = kept {
                 ui.horizontal_wrapped(|ui| {
                     match fit {
                         Some(Err(over)) => {
                             let why = format!("Too long: {}", too_long(over, address));
-                            ui.label(egui::RichText::new(why).color(c64::WARN));
+                            ui.label(egui::RichText::new(why).color(c64::warn()));
                         }
                         _ => {
                             let s = if len == 1 { "" } else { "s" };
                             let kept = format!(
                                 "then the {len} byte{s} of code or data that followed it, still at ${address:04X}"
                             );
-                            ui.label(egui::RichText::new(kept).color(c64::OK));
+                            ui.label(egui::RichText::new(kept).color(c64::ok()));
                         }
                     }
                     drop_code = ui
@@ -707,9 +707,9 @@ pub(crate) fn basic_check_ui(ui: &mut egui::Ui, ed: &mut BasicEditor) {
                         .clicked();
                 });
             }
-            (&t.warnings, c64::ORPHAN)
+            (&t.warnings, c64::orphan())
         }
-        Err(p) => (p, c64::WARN),
+        Err(p) => (p, c64::warn()),
     };
     for p in problems.iter().take(SHOWN) {
         ui.add(egui::Label::new(egui::RichText::new(p.to_string()).color(colour)).wrap());

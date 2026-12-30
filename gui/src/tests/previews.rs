@@ -59,7 +59,7 @@ fn pic_failures_say_what_was_expected() {
     him.resize(3000, 1);
     let why = pic_failure(&him, None);
     assert!(why.contains("packed Hires Manager picture"), "{why}");
-    assert_eq!(c64_color(6), c64::BG);
+    assert_eq!(c64_color(6), c64::bg());
 }
 
 #[test]
@@ -179,7 +179,7 @@ fn hex_preview_highlights_the_match_in_both_columns() {
     let marked: String = job
         .sections
         .iter()
-        .filter(|s| s.format.background == c64::ACCENT_DIM)
+        .filter(|s| s.format.background == c64::accent_dim())
         .map(|s| &job.text[s.byte_range.clone()])
         .collect::<Vec<_>>()
         .join("|");

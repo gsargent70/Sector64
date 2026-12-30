@@ -67,13 +67,13 @@ pub(crate) fn block_color(
     selected: Option<usize>,
 ) -> Color32 {
     match block.status() {
-        BlockStatus::Free if block.bam == BamState::Unknown => c64::STRIPE,
-        BlockStatus::Free => c64::WELL,
-        BlockStatus::File(i) if Some(i) == selected => c64::BRIGHT,
+        BlockStatus::Free if block.bam == BamState::Unknown => c64::stripe(),
+        BlockStatus::Free => c64::well(),
+        BlockStatus::File(i) if Some(i) == selected => c64::bright(),
         BlockStatus::File(i) => badge_color(map.files[i].file_type.mnemonic()),
-        BlockStatus::System => c64::ACCENT,
-        BlockStatus::Orphan => c64::ORPHAN,
-        BlockStatus::Conflict => c64::WARN,
+        BlockStatus::System => c64::accent(),
+        BlockStatus::Orphan => c64::orphan(),
+        BlockStatus::Conflict => c64::warn(),
     }
 }
 
@@ -167,28 +167,29 @@ pub(crate) fn disk_map_ui(
                 let (r, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
                 ui.painter().rect_filled(r, 1.0, c);
             }
-            ui.label(egui::RichText::new(text).color(c64::TEXT_DIM));
+            ui.label(egui::RichText::new(text).color(c64::text_dim()));
         });
     };
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 14.0;
         swatch(
             ui,
-            &[c64::PRG, c64::SEQ, c64::USR, c64::REL],
+            &[c64::prg(), c64::seq(), c64::usr(), c64::rel()],
             "files by type",
         );
-        swatch(ui, &[c64::BRIGHT], "selected");
-        swatch(ui, &[c64::ACCENT], "DOS");
-        swatch(ui, &[c64::WELL], "free");
-        swatch(ui, &[c64::ORPHAN], "allocated, unused");
-        swatch(ui, &[c64::WARN], "conflict");
+        swatch(ui, &[c64::bright()], "selected");
+        swatch(ui, &[c64::accent()], "DOS");
+        swatch(ui, &[c64::well()], "free");
+        swatch(ui, &[c64::orphan()], "allocated, unused");
+        swatch(ui, &[c64::warn()], "conflict");
     });
     for p in map.problems.iter().take(8) {
-        ui.label(egui::RichText::new(format!("⚠ {p}")).color(c64::WARN));
+        ui.label(egui::RichText::new(format!("⚠ {p}")).color(c64::warn()));
     }
     if map.problems.len() > 8 {
         ui.label(
-            egui::RichText::new(format!("… and {} more", map.problems.len() - 8)).color(c64::WARN),
+            egui::RichText::new(format!("… and {} more", map.problems.len() - 8))
+                .color(c64::warn()),
         );
     }
     ui.add_space(4.0);
@@ -237,7 +238,7 @@ pub(crate) fn disk_map_ui(
                     egui::Align2::CENTER_TOP,
                     t.to_string(),
                     font.clone(),
-                    c64::TEXT_DIM,
+                    c64::text_dim(),
                 );
             }
             for s in (0..rows).step_by(row_every) {
@@ -247,7 +248,7 @@ pub(crate) fn disk_map_ui(
                     egui::Align2::RIGHT_CENTER,
                     s.to_string(),
                     font.clone(),
-                    c64::TEXT_DIM,
+                    c64::text_dim(),
                 );
             }
 
@@ -275,12 +276,12 @@ pub(crate) fn disk_map_ui(
             if let Some(i) = hovered_file {
                 for &(t, s) in &map.chains[i] {
                     let r = cell_at(t as usize - 1, s as usize).expand(0.5);
-                    painter.rect_stroke(r, 1.0, egui::Stroke::new(1.5, c64::BRIGHT));
+                    painter.rect_stroke(r, 1.0, egui::Stroke::new(1.5, c64::bright()));
                 }
             }
             if let Some((t, s)) = hovered {
                 let r = cell_at(t as usize - 1, s as usize).expand(1.0);
-                painter.rect_stroke(r, 1.0, egui::Stroke::new(2.0, c64::BRIGHT));
+                painter.rect_stroke(r, 1.0, egui::Stroke::new(2.0, c64::bright()));
             }
 
             // The block a click would change in the BAM, and to what.
@@ -312,7 +313,7 @@ pub(crate) fn disk_map_ui(
                     return;
                 };
                 ui.label(
-                    egui::RichText::new(format!("Track {t}, sector {s}")).color(c64::TEXT_DIM),
+                    egui::RichText::new(format!("Track {t}, sector {s}")).color(c64::text_dim()),
                 );
                 let to = toggle((t, s));
                 let label = match to {
@@ -396,7 +397,7 @@ pub(crate) fn find_ui(
         if ui.button("Find").clicked() {
             acts.push(Act::Find);
         }
-        ui.label(egui::RichText::new("show in").color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new("show in").color(c64::text_dim()));
         ui.selectable_value(&mut f.in_sector, false, "PREVIEW")
             .on_hover_text("highlight the match in the hex preview");
         ui.add_enabled_ui(on_disk, |ui| {
@@ -422,13 +423,13 @@ pub(crate) fn find_results_ui(ui: &mut egui::Ui, f: &FindState, stale: bool, act
         ""
     };
     if !note.is_empty() {
-        ui.add(egui::Label::new(egui::RichText::new(note).color(c64::TEXT_DIM)).wrap());
+        ui.add(egui::Label::new(egui::RichText::new(note).color(c64::text_dim())).wrap());
         return;
     }
     let color = if f.summary.starts_with('⚠') {
-        c64::WARN
+        c64::warn()
     } else {
-        c64::TEXT_DIM
+        c64::text_dim()
     };
     ui.add(egui::Label::new(egui::RichText::new(&f.summary).color(color)).wrap());
     if f.hits.is_empty() {
@@ -446,7 +447,7 @@ pub(crate) fn find_results_ui(ui: &mut egui::Ui, f: &FindState, stale: bool, act
                     ui.label(
                         egui::RichText::new(h.badge.to_uppercase()).color(badge_color(&h.badge)),
                     );
-                    ui.label(egui::RichText::new(&h.name).color(c64::TEXT));
+                    ui.label(egui::RichText::new(&h.name).color(c64::text()));
                     let mut what = Vec::new();
                     if h.in_name {
                         what.push("name".to_string());
@@ -458,7 +459,7 @@ pub(crate) fn find_results_ui(ui: &mut egui::Ui, f: &FindState, stale: bool, act
                             if h.total == 1 { "" } else { "es" }
                         ));
                     }
-                    ui.label(egui::RichText::new(what.join(" · ")).color(c64::TEXT_DIM));
+                    ui.label(egui::RichText::new(what.join(" · ")).color(c64::text_dim()));
                 });
                 if h.offsets.is_empty() {
                     continue;
@@ -483,7 +484,7 @@ pub(crate) fn find_results_ui(ui: &mut egui::Ui, f: &FindState, stale: bool, act
                     if h.total > h.offsets.len() {
                         ui.label(
                             egui::RichText::new(format!("+{} more", h.total - h.offsets.len()))
-                                .color(c64::TEXT_DIM),
+                                .color(c64::text_dim()),
                         );
                     }
                 });
@@ -506,8 +507,6 @@ pub(crate) struct SectorView<'a> {
 pub(crate) const SEC_HEX0: usize = 4;
 pub(crate) const SEC_TEXT0: usize = SEC_HEX0 + 16 * 3 + 1 + 2;
 pub(crate) const SEC_COLS: usize = SEC_TEXT0 + 16;
-/// The fill behind the bytes of the last Find match.
-const SEC_MATCH: Color32 = Color32::from_rgb(0x3e, 0x5c, 0x3a);
 
 /// The grid column where byte `i` of a row starts in hex.
 pub(crate) fn sec_hex_col(i: usize) -> usize {
@@ -650,17 +649,17 @@ pub(crate) fn sector_ui(
         }
     });
     if !ed.find_msg.is_empty() {
-        ui.label(egui::RichText::new(&ed.find_msg).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(&ed.find_msg).color(c64::text_dim()));
     }
 
     // Who owns the block, and where its link goes.
     let owner = block_tooltip(v.map, ed.track, ed.sector);
     let owner: Vec<&str> = owner.lines().skip(1).collect();
     if !owner.is_empty() {
-        ui.label(egui::RichText::new(owner.join(" · ")).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(owner.join(" · ")).color(c64::text_dim()));
     }
     if let Some(err) = &ed.error {
-        ui.label(egui::RichText::new(format!("⚠ can't read this block: {err}")).color(c64::WARN));
+        ui.label(egui::RichText::new(format!("⚠ can't read this block: {err}")).color(c64::warn()));
         if ui.button("Close").clicked() {
             *open = false;
         }
@@ -668,9 +667,9 @@ pub(crate) fn sector_ui(
     }
     if let Some(link) = ed.link(disk) {
         let color = if matches!(link, sector::Link::Invalid(..)) {
-            c64::WARN
+            c64::warn()
         } else {
-            c64::TEXT_DIM
+            c64::text_dim()
         };
         ui.label(
             egui::RichText::new(format!("Bytes 0–1: {}", sector::describe(link))).color(color),
@@ -741,12 +740,12 @@ pub(crate) fn sector_ui(
     }
 
     let painter = ui.painter_at(rect.expand(2.0));
-    painter.rect_filled(rect.expand(2.0), 2.0, c64::WELL);
+    painter.rect_filled(rect.expand(2.0), 2.0, c64::well());
     let at = |col: usize, row: usize| rect.min + egui::vec2(col as f32 * cw, row as f32 * rh + 1.5);
     let cursor_fill = if focused {
-        c64::ACCENT_DIM
+        c64::accent_dim()
     } else {
-        c64::STRIPE
+        c64::stripe()
     };
     for row in 0..SIZE / 16 {
         painter.text(
@@ -754,19 +753,19 @@ pub(crate) fn sector_ui(
             egui::Align2::LEFT_TOP,
             format!("{:02X}", row * 16),
             font.clone(),
-            c64::TEXT_DIM,
+            c64::text_dim(),
         );
         for i in 0..16 {
             let n = row * 16 + i;
             let Some(&b) = ed.buf.get(n) else { continue };
             let color = if ed.changed(n) {
-                c64::ORPHAN
+                c64::orphan()
             } else if ed.in_match(n) {
-                c64::BRIGHT
+                c64::bright()
             } else if n < 2 {
-                c64::ACCENT
+                c64::accent()
             } else {
-                c64::TEXT
+                c64::text()
             };
             let (hx, tx) = (at(sec_hex_col(i), row), at(SEC_TEXT0 + i, row));
             let cell = |p: egui::Pos2, w: f32| {
@@ -774,15 +773,15 @@ pub(crate) fn sector_ui(
             };
             let matched = ed.in_match(n);
             if matched {
-                painter.rect_filled(cell(hx, 2.0 * cw), 0.0, SEC_MATCH);
-                painter.rect_filled(cell(tx, cw), 0.0, SEC_MATCH);
+                painter.rect_filled(cell(hx, 2.0 * cw), 0.0, c64::found());
+                painter.rect_filled(cell(tx, cw), 0.0, c64::found());
             }
             if n == ed.cursor {
                 // The column typing goes into gets the stronger fill.
                 let (hex_fill, text_fill) = if ed.text_mode {
-                    (c64::STRIPE, cursor_fill)
+                    (c64::stripe(), cursor_fill)
                 } else {
-                    (cursor_fill, c64::STRIPE)
+                    (cursor_fill, c64::stripe())
                 };
                 painter.rect_filled(cell(hx, 2.0 * cw), 1.0, hex_fill);
                 painter.rect_filled(cell(tx, cw), 1.0, text_fill);
@@ -790,7 +789,7 @@ pub(crate) fn sector_ui(
                     let y = hx.y + rh - 2.5;
                     painter.line_segment(
                         [egui::pos2(hx.x + cw, y), egui::pos2(hx.x + 2.0 * cw, y)],
-                        egui::Stroke::new(2.0, c64::BRIGHT),
+                        egui::Stroke::new(2.0, c64::bright()),
                     );
                 }
             }
@@ -857,7 +856,7 @@ pub(crate) fn sector_ui(
     } else {
         "This disk is read-only (view only). Arrows move; PgUp/PgDn step through blocks."
     };
-    ui.label(egui::RichText::new(hint).color(c64::TEXT_DIM));
+    ui.label(egui::RichText::new(hint).color(c64::text_dim()));
 }
 
 /// The validation window's contents: the check's results, a checkbox per
@@ -870,12 +869,12 @@ pub(crate) fn validation_ui(
     close: &mut bool,
     acts: &mut Vec<Act>,
 ) {
-    let col = if bad { c64::WARN } else { c64::OK };
+    let col = if bad { c64::warn() } else { c64::ok() };
     ui.add_space(2.0);
     ui.label(egui::RichText::new(text).color(col));
     if !plan.choices.is_empty() {
         ui.separator();
-        ui.label(egui::RichText::new("FIXES").color(c64::ACCENT).strong());
+        ui.label(egui::RichText::new("FIXES").color(c64::accent()).strong());
         egui::ScrollArea::vertical()
             .id_salt("repair_scroll")
             .max_height(260.0)
@@ -888,7 +887,7 @@ pub(crate) fn validation_ui(
             });
     }
     for note in &plan.notes {
-        ui.label(egui::RichText::new(format!("Note: {note}.")).color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new(format!("Note: {note}.")).color(c64::text_dim()));
     }
     ui.add_space(6.0);
     ui.horizontal(|ui| {
@@ -919,18 +918,19 @@ pub(crate) fn health_ui(
     use sector64::health::Level;
     // The verdict first, then each check.
     if report.protection.is_empty() {
-        ui.label(egui::RichText::new("No signs of copy protection.").color(c64::OK));
+        ui.label(egui::RichText::new("No signs of copy protection.").color(c64::ok()));
     } else {
         ui.label(
             egui::RichText::new("SIGNS OF COPY PROTECTION")
-                .color(c64::ACCENT)
+                .color(c64::accent())
                 .strong(),
         );
         for p in &report.protection {
             ui.indent(p.as_str(), |ui| ui.label(format!("• {p}")));
         }
         ui.label(
-            egui::RichText::new("Signs, not proof: damage can look the same.").color(c64::TEXT_DIM),
+            egui::RichText::new("Signs, not proof: damage can look the same.")
+                .color(c64::text_dim()),
         );
     }
     ui.separator();
@@ -942,9 +942,9 @@ pub(crate) fn health_ui(
         .show(ui, |ui| {
             for c in &report.checks {
                 let (mark, col) = match c.level {
-                    Level::Good => ("✓", c64::OK),
-                    Level::Note => ("•", c64::TEXT),
-                    Level::Warning => ("⚠", c64::WARN),
+                    Level::Good => ("✓", c64::ok()),
+                    Level::Note => ("•", c64::text()),
+                    Level::Warning => ("⚠", c64::warn()),
                 };
                 ui.label(
                     egui::RichText::new(format!("{mark} {}: {}", c.title, c.summary)).color(col),
@@ -954,7 +954,7 @@ pub(crate) fn health_ui(
                         ui.label(
                             egui::RichText::new(d)
                                 .text_style(fixed_text())
-                                .color(c64::TEXT_DIM),
+                                .color(c64::text_dim()),
                         );
                     }
                 });
@@ -996,7 +996,7 @@ pub(crate) fn gallery_ui(
                          by where they load and how long they are: {}.",
                     sector64::PicFormat::ALL.map(|f| f.name()).join(", ")
                 ))
-                .color(c64::TEXT_DIM),
+                .color(c64::text_dim()),
             )
             .wrap(),
         );
@@ -1008,7 +1008,7 @@ pub(crate) fn gallery_ui(
             gallery.pics.len(),
             if gallery.pics.len() == 1 { "" } else { "s" }
         ))
-        .color(c64::TEXT_DIM),
+        .color(c64::text_dim()),
     );
     let thumb = egui::vec2(160.0, 100.0);
     egui::ScrollArea::vertical()
@@ -1020,11 +1020,15 @@ pub(crate) fn gallery_ui(
                 for p in &gallery.pics {
                     let chosen = selected == Some(p.node);
                     let frame = egui::Frame::none()
-                        .fill(p.border.map_or(c64::WELL, c64_color))
+                        .fill(p.border.map_or(c64::well(), c64_color))
                         .inner_margin(egui::Margin::same(4.0))
                         .stroke(egui::Stroke::new(
                             2.0,
-                            if chosen { c64::BRIGHT } else { c64::ACCENT_DIM },
+                            if chosen {
+                                c64::bright()
+                            } else {
+                                c64::accent_dim()
+                            },
                         ));
                     // Its whole width is asked for at once, so a row ends
                     // where the next one wouldn't fit, rather than taking
@@ -1043,9 +1047,9 @@ pub(crate) fn gallery_ui(
                                 .inner;
                             let caption = ui.add(
                                 egui::Label::new(egui::RichText::new(&p.name).color(if chosen {
-                                    c64::BRIGHT
+                                    c64::bright()
                                 } else {
-                                    c64::TEXT
+                                    c64::text()
                                 }))
                                 .truncate()
                                 .sense(egui::Sense::click()),
@@ -1054,7 +1058,7 @@ pub(crate) fn gallery_ui(
                                 egui::Label::new(
                                     egui::RichText::new(p.format.name())
                                         .small()
-                                        .color(c64::TEXT_DIM),
+                                        .color(c64::text_dim()),
                                 )
                                 .truncate(),
                             );
@@ -1118,14 +1122,11 @@ pub(crate) fn compare_items(p: &Pane) -> Vec<CompareItem<'_>> {
 /// The colour of a Compare row.
 pub(crate) fn compare_colour(status: CompareStatus) -> Color32 {
     match status {
-        CompareStatus::Same | CompareStatus::Unreadable => c64::TEXT_DIM,
-        CompareStatus::Differs(_) => c64::WARN,
-        CompareStatus::OnlyLeft | CompareStatus::OnlyRight => c64::ORPHAN,
+        CompareStatus::Same | CompareStatus::Unreadable => c64::text_dim(),
+        CompareStatus::Differs(_) => c64::warn(),
+        CompareStatus::OnlyLeft | CompareStatus::OnlyRight => c64::orphan(),
     }
 }
-
-/// The fill behind the bytes that differ in the Compare byte view.
-const DIFF_MARK: Color32 = Color32::from_rgb(0x8a, 0x3c, 0x48);
 
 /// How many rows of a hex diff the Compare window draws at most.
 pub(crate) const HEX_DIFF_ROWS: usize = 4096;
@@ -1140,11 +1141,11 @@ fn hex_diff_piece(
     font: &egui::FontId,
 ) {
     use sector64::compare::HexPiece;
-    let plain = egui::TextFormat::simple(font.clone(), c64::TEXT);
-    let dim = egui::TextFormat::simple(font.clone(), c64::TEXT_DIM);
+    let plain = egui::TextFormat::simple(font.clone(), c64::text());
+    let dim = egui::TextFormat::simple(font.clone(), c64::text_dim());
     let marked = egui::TextFormat {
-        background: DIFF_MARK,
-        ..egui::TextFormat::simple(font.clone(), c64::BRIGHT)
+        background: c64::differs(),
+        ..egui::TextFormat::simple(font.clone(), c64::bright())
     };
     match piece {
         HexPiece::Same { offset, rows } => {
@@ -1179,7 +1180,7 @@ fn hex_diff_more(job: &mut egui::text::LayoutJob, pieces: usize, font: &egui::Fo
     job.append(
         &format!("… and {} more rows", pieces - HEX_DIFF_ROWS),
         0.0,
-        egui::TextFormat::simple(font.clone(), c64::TEXT_DIM),
+        egui::TextFormat::simple(font.clone(), c64::text_dim()),
     );
 }
 
@@ -1217,8 +1218,8 @@ pub(crate) fn compare_ui(
 ) {
     for (side, p) in ["LEFT ", "RIGHT"].into_iter().zip(panes) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(side).color(c64::TEXT_DIM));
-            ui.add(egui::Label::new(egui::RichText::new(&p.title).color(c64::BRIGHT)).truncate());
+            ui.label(egui::RichText::new(side).color(c64::text_dim()));
+            ui.add(egui::Label::new(egui::RichText::new(&p.title).color(c64::bright())).truncate());
         });
     }
     ui.separator();
@@ -1232,9 +1233,9 @@ pub(crate) fn compare_ui(
                 .on_hover_text("also list the files that match on both sides");
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 let colour = if summary.identical() {
-                    c64::OK
+                    c64::ok()
                 } else {
-                    c64::TEXT
+                    c64::text()
                 };
                 ui.add(
                     egui::Label::new(egui::RichText::new(summary.to_string()).color(colour)).wrap(),
@@ -1298,7 +1299,7 @@ pub(crate) fn compare_ui(
         .filter(|r| *all || r.status != CompareStatus::Same)
         .collect();
     if shown.is_empty() {
-        ui.label(egui::RichText::new("No differences.").color(c64::TEXT_DIM));
+        ui.label(egui::RichText::new("No differences.").color(c64::text_dim()));
         return;
     }
     let list_height = if viewed.is_some() {
@@ -1317,7 +1318,7 @@ pub(crate) fn compare_ui(
                 .spacing([16.0, 4.0])
                 .show(ui, |ui| {
                     for head in ["", "NAME", "LEFT", "RIGHT", "", ""] {
-                        ui.label(egui::RichText::new(head).color(c64::TEXT_DIM));
+                        ui.label(egui::RichText::new(head).color(c64::text_dim()));
                     }
                     ui.end_row();
                     for row in shown {
@@ -1381,7 +1382,7 @@ pub(crate) fn compare_ui(
                 *bytes = None;
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.label(egui::RichText::new(format!("\"{}\"", row.name)).color(c64::BRIGHT));
+                ui.label(egui::RichText::new(format!("\"{}\"", row.name)).color(c64::bright()));
                 let n = sector64::compare::bytes_differing(a, b);
                 let what = if n == 1 {
                     "byte differs"
@@ -1389,7 +1390,7 @@ pub(crate) fn compare_ui(
                     "bytes differ"
                 };
                 ui.label(
-                    egui::RichText::new(format!("{n} {what}; left | right")).color(c64::TEXT_DIM),
+                    egui::RichText::new(format!("{n} {what}; left | right")).color(c64::text_dim()),
                 );
             });
         });
@@ -1448,7 +1449,7 @@ pub(crate) fn undelete_ui(
                 "Scratching a file frees its blocks but leaves its name in the directory. \
                  Until something is written over those blocks, it can come back.",
             )
-            .color(c64::TEXT_DIM),
+            .color(c64::text_dim()),
         );
         ui.add_space(4.0);
         ui.horizontal(|ui| {
@@ -1456,7 +1457,7 @@ pub(crate) fn undelete_ui(
             for (i, t) in ["PRG", "SEQ", "USR"].iter().enumerate() {
                 ui.selectable_value(file_type, i, *t);
             }
-            ui.label(egui::RichText::new("(scratching erased the type)").color(c64::TEXT_DIM));
+            ui.label(egui::RichText::new("(scratching erased the type)").color(c64::text_dim()));
         });
         ui.add_space(4.0);
         egui::Grid::new("undelete_grid")
@@ -1477,7 +1478,9 @@ pub(crate) fn undelete_ui(
                             }
                         }
                         Err(why) => {
-                            ui.label(egui::RichText::new(format!("lost: {why}")).color(c64::WARN));
+                            ui.label(
+                                egui::RichText::new(format!("lost: {why}")).color(c64::warn()),
+                            );
                         }
                     }
                     ui.end_row();

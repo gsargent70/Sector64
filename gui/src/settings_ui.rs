@@ -116,8 +116,10 @@ impl App {
         self.hide_toolbar = false;
         self.builtin_font = false;
         self.regular_font = false;
-        self.status =
-            "Appearance reset: normal text, the C64 font, the toolbar, one pane, no preview".into();
+        self.theme = Theme::C64;
+        self.status = "Appearance reset: C64 blue, normal text, the C64 font, the toolbar, one \
+                       pane, no preview"
+            .into();
     }
 
     /// The Settings window, while it's open.
@@ -128,7 +130,7 @@ impl App {
         let mut open = true;
         let screen = ctx.screen_rect();
         let mut pick: Option<&'static str> = None;
-        egui::Window::new(egui::RichText::new("SETTINGS").color(c64::ACCENT).strong())
+        egui::Window::new(egui::RichText::new("SETTINGS").color(c64::accent()).strong())
             .collapsible(false)
             .resizable(false)
             .max_height(screen.height() - 60.0)
@@ -157,7 +159,7 @@ impl App {
                     if ui
                         .button("Reset Appearance")
                         .on_hover_text(
-                            "normal text, the C64 font, the toolbar, one pane, no preview; folders and \
+                            "C64 blue, normal text, the C64 font, the toolbar, one pane, no preview; folders and \
                              the update schedule stay as they are",
                         )
                         .clicked()
@@ -192,11 +194,11 @@ impl App {
     ) {
         let heading = |ui: &mut egui::Ui, text: &str| {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new(text).color(c64::ACCENT).strong());
+            ui.label(egui::RichText::new(text).color(c64::accent()).strong());
             ui.separator();
         };
         let hint = |ui: &mut egui::Ui, text: &str| {
-            ui.add(egui::Label::new(egui::RichText::new(text).color(c64::TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(egui::RichText::new(text).color(c64::text_dim())).wrap());
         };
         // A folder row's field takes what its buttons leave, so the row
         // fits at any text size (a fixed width pushed the window past the
@@ -232,6 +234,17 @@ impl App {
                         if ui.selectable_label(on, label).clicked() {
                             self.text_size.size = z;
                         }
+                    }
+                });
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Colours");
+            egui::ComboBox::from_id_salt("settings_theme")
+                .selected_text(self.theme.name())
+                .show_ui(ui, |ui| {
+                    for t in Theme::ALL {
+                        ui.selectable_value(&mut self.theme, t, t.name())
+                            .on_hover_text(t.about());
                     }
                 });
         });

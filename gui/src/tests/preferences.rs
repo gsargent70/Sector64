@@ -136,12 +136,25 @@ fn settings_opens_with_ctrl_comma_and_resets_the_look() {
     let texts: Vec<String> = drawn_texts(&out).into_iter().map(|t| t.0).collect();
     for want in [
         "SETTINGS",
-        "FOLDERS",
-        "UPDATES",
         "APPEARANCE",
+        "WINDOWS",
+        "FOLDERS",
         "Reset Appearance",
     ] {
         assert!(texts.iter().any(|t| t == want), "{want} missing: {texts:?}");
+    }
+    // The last heading is a scroll away in a window this tall.
+    let tall = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1280.0, 1100.0),
+        )),
+        ..Default::default()
+    };
+    for last in [false, true] {
+        let out = ctx.run(tall.clone(), |ctx| app.frame_ui(ctx));
+        let shown = drawn_texts(&out).iter().any(|(t, _)| t == "UPDATES");
+        assert!(shown || !last, "UPDATES missing");
     }
     // Its Panes box takes turns with the preview, as View does.
     app.show_preview = true;
@@ -444,4 +457,40 @@ fn without_c64_pro_mono_the_built_in_font_is_used() {
         String::from_utf8_lossy(&out.stderr)
     );
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// APP-22: a theme picked in Settings recolours the window at once, icons
+/// too, is kept, and Reset Appearance goes back to C64 blue. An unknown one
+/// (from a newer version) is C64 blue.
+#[test]
+fn a_theme_recolours_the_window_and_is_kept() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = app_with_disk();
+    let _ = frames(&mut app, &ctx);
+    let old_icons = app.icons.as_ref().unwrap().folder.id();
+    app.windows.set(Win::Settings, true);
+    click_text(&ctx, &mut app, "C64 blue");
+    click_text(&ctx, &mut app, "Light");
+    assert_eq!(app.theme, Theme::Light);
+    let _ = frames(&mut app, &ctx);
+    let light = Theme::Light.colors();
+    assert_eq!(ctx.style().visuals.panel_fill, light.bg);
+    assert_eq!(c64::text(), light.text);
+    assert_ne!(app.icons.as_ref().unwrap().folder.id(), old_icons);
+
+    let mut store = MemStorage::default();
+    eframe::App::save(&mut app, &mut store);
+    assert_eq!(App::new(&[], Some(&store)).theme, Theme::Light);
+    eframe::Storage::set_string(&mut store, "theme", "\"Mauve\"".into());
+    assert_eq!(App::new(&[], Some(&store)).theme, Theme::C64);
+
+    click_text(&ctx, &mut app, "Reset Appearance");
+    let _ = frames(&mut app, &ctx);
+    assert_eq!(
+        ctx.style().visuals.panel_fill,
+        Theme::C64.colors().bg,
+        "back to blue"
+    );
 }

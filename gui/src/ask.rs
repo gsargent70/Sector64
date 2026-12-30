@@ -185,12 +185,12 @@ impl App {
         let galley = painter.layout(
             text.to_string(),
             font,
-            c64::TEXT,
+            c64::text(),
             (screen.width() - 40.0).max(80.0),
         );
         let rect = egui::Align2::CENTER_CENTER.anchor_size(screen.center(), galley.size());
-        painter.rect_filled(rect.expand(10.0), 0.0, c64::BG);
-        painter.galley(rect.min, galley, c64::TEXT);
+        painter.rect_filled(rect.expand(10.0), 0.0, c64::bg());
+        painter.galley(rect.min, galley, c64::text());
         if asking.dialog.is_some() {
             // The next frame opens the file window.
             ctx.request_repaint();
