@@ -56,7 +56,8 @@ Claude.
 ### Opens almost anything
 
 **Disks:** D64 (35, 40 and 42 tracks), D71, D81, D80, D82, G64, NIB, NBZ,
-X64, and CMD D2M with its subdirectories.
+X64, and CMD floppies and hard drives (D1M, D2M, D4M, DHD) with their
+partitions and subdirectories.
 **Archives and more:** T64, LNX, LBR, P00, Zip-Code sets, ARC/SDA,
 LHA/SFX, Wraptor 3, GEOS CVT, TAP tapes, CRT cartridges, SID tunes, and
 ZIP files holding any of them.
