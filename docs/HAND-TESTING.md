@@ -75,6 +75,13 @@ You need: Sector64 installed with `packaging/install.sh`.
       with sensible names and types, and load in VICE. (EDIT-20, #111,
       v1.0.20)
 
+- [ ] **97.** With Sector64 open, double-click a disk image in your file
+      manager, once with the window in view and once with it on another
+      workspace: the file should open as a tab, and you should be able to
+      tell where it went. How your desktop shows a window that wants
+      attention is its own setting, so only you can say if it's enough.
+      (APP-55, #186, unreleased)
+
 ### Your collection
 
 You need: disks, archives and pictures from real life, which the tests

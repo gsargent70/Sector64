@@ -26,6 +26,9 @@ impl App {
         // change the panes is taken in meanwhile.
         self.poll_asking(ctx);
         self.save_first(ctx);
+        if self.asking.is_none() {
+            self.take_handed_over(ctx);
+        }
         if self.asking.is_none() && self.poll_loading() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
         }

@@ -1,5 +1,5 @@
-//! Edit > Settings… (APP-33): the folders, the update schedule and the
-//! look in one window. Each setting also stays where it was (the Output
+//! Edit > Settings… (APP-33): the look, the folders and the update
+//! schedule in one window. Each setting also stays where it was (the Output
 //! row, Real Drive, Help > Check for Updates, the View menu); this is the
 //! one place to find them all. Reset Appearance puts back only the look.
 
@@ -217,6 +217,103 @@ impl App {
             (ui.available_width() - used - 12.0).max(40.0)
         };
 
+        heading(ui, "APPEARANCE");
+        // Rows that wrap rather than a grid: at a large text size in a
+        // small window, a control moves to the next line instead of
+        // pushing the window off the screen.
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Text size");
+            egui::ComboBox::from_id_salt("settings_text_size")
+                .selected_text(self.text_size.label())
+                .show_ui(ui, |ui| {
+                    for (name, z) in TEXT_SIZES {
+                        let label = format!("{name} ({:.0}%)", z * 100.0);
+                        let on = (self.text_size.size - z).abs() < 0.01;
+                        if ui.selectable_label(on, label).clicked() {
+                            self.text_size.size = z;
+                        }
+                    }
+                });
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Interface font");
+            for (regular, name, tip) in [
+                (false, "C64", "everything in the C64 font"),
+                (
+                    true,
+                    "Regular",
+                    "menus, buttons, windows and messages in an ordinary font",
+                ),
+            ] {
+                ui.selectable_value(&mut self.regular_font, regular, name)
+                    .on_hover_text(tip);
+            }
+        });
+        if self.regular_font {
+            hint(
+                ui,
+                "The directory, the previews and the editors stay in the C64 font.",
+            );
+        }
+        ui.horizontal_wrapped(|ui| {
+            // The preview and Dual Panes take turns, as in View.
+            let mut on = self.show_preview;
+            if ui.checkbox(&mut on, "Show the preview pane").changed() {
+                self.toggle_preview();
+            }
+            egui::ComboBox::from_id_salt("settings_preview_mode")
+                .selected_text(self.preview_mode.name())
+                .show_ui(ui, |ui| {
+                    for m in PreviewMode::ALL {
+                        ui.selectable_value(&mut self.preview_mode, m, m.name());
+                    }
+                });
+        });
+        let mut on = self.dual;
+        if ui.checkbox(&mut on, "Two disks side by side").changed() {
+            self.toggle_dual();
+        }
+        let mut shown = !self.hide_toolbar;
+        if ui.checkbox(&mut shown, "Show the toolbar").changed() {
+            self.hide_toolbar = !shown;
+        }
+        ui.checkbox(&mut self.builtin_font, "Use the built-in C64 font")
+            .on_hover_text(
+                "Sector64's own font, from Viznut's public-domain Unscii; \
+                 without this, C64 Pro Mono is used when it's installed",
+            );
+        hint(
+            ui,
+            if self.font_builtin {
+                "The C64 font: the built-in one."
+            } else {
+                "The C64 font: C64 Pro Mono, which is installed."
+            },
+        );
+        hint(
+            ui,
+            &format!(
+                "{} and {} change the text size too. All of these are kept \
+                 for next time.",
+                key_name("Ctrl++"),
+                key_name("Ctrl+-")
+            ),
+        );
+
+        heading(ui, "WINDOWS");
+        let mut one = !self.separate_windows;
+        if ui
+            .checkbox(&mut one, "Open files in the Sector64 that's running")
+            .on_hover_text(
+                "a disk image you double-click in your file manager opens as a \
+                 tab here; off, it gets a Sector64 window of its own",
+            )
+            .changed()
+        {
+            self.separate_windows = !one;
+            self.one_copy.set(one);
+        }
+
         heading(ui, "FOLDERS");
         egui::Grid::new("settings_folders")
             .num_columns(2)
@@ -317,89 +414,6 @@ impl App {
             "It asks GitHub (or itch.io, if the itch app installed Sector64) \
              for the newest version number; nothing about you or your files \
              is sent.",
-        );
-
-        heading(ui, "APPEARANCE");
-        // Rows that wrap rather than a grid: at a large text size in a
-        // small window, a control moves to the next line instead of
-        // pushing the window off the screen.
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Text size");
-            egui::ComboBox::from_id_salt("settings_text_size")
-                .selected_text(self.text_size.label())
-                .show_ui(ui, |ui| {
-                    for (name, z) in TEXT_SIZES {
-                        let label = format!("{name} ({:.0}%)", z * 100.0);
-                        let on = (self.text_size.size - z).abs() < 0.01;
-                        if ui.selectable_label(on, label).clicked() {
-                            self.text_size.size = z;
-                        }
-                    }
-                });
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Interface font");
-            for (regular, name, tip) in [
-                (false, "C64", "everything in the C64 font"),
-                (
-                    true,
-                    "Regular",
-                    "menus, buttons, windows and messages in an ordinary font",
-                ),
-            ] {
-                ui.selectable_value(&mut self.regular_font, regular, name)
-                    .on_hover_text(tip);
-            }
-        });
-        if self.regular_font {
-            hint(
-                ui,
-                "The directory, the previews and the editors stay in the C64 font.",
-            );
-        }
-        ui.horizontal_wrapped(|ui| {
-            // The preview and Dual Panes take turns, as in View.
-            let mut on = self.show_preview;
-            if ui.checkbox(&mut on, "Show the preview pane").changed() {
-                self.toggle_preview();
-            }
-            egui::ComboBox::from_id_salt("settings_preview_mode")
-                .selected_text(self.preview_mode.name())
-                .show_ui(ui, |ui| {
-                    for m in PreviewMode::ALL {
-                        ui.selectable_value(&mut self.preview_mode, m, m.name());
-                    }
-                });
-        });
-        let mut on = self.dual;
-        if ui.checkbox(&mut on, "Two disks side by side").changed() {
-            self.toggle_dual();
-        }
-        let mut shown = !self.hide_toolbar;
-        if ui.checkbox(&mut shown, "Show the toolbar").changed() {
-            self.hide_toolbar = !shown;
-        }
-        ui.checkbox(&mut self.builtin_font, "Use the built-in C64 font")
-            .on_hover_text(
-                "Sector64's own font, from Viznut's public-domain Unscii; \
-                 without this, C64 Pro Mono is used when it's installed",
-            );
-        hint(
-            ui,
-            if self.font_builtin {
-                "The C64 font: the built-in one."
-            } else {
-                "The C64 font: C64 Pro Mono, which is installed."
-            },
-        );
-        hint(
-            ui,
-            &format!(
-                "{} and {} change the text size too. All of these are kept \
-                 for next time.",
-                key_name("Ctrl++"),
-                key_name("Ctrl+-")
-            ),
         );
     }
 }

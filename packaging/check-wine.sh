@@ -8,6 +8,8 @@
 #  - On a fresh Windows, without C64 Pro Mono, the GUI falls back to the
 #    built-in C64 font and exports the directory picture (APP-40): the GUI's
 #    own test for that, cross-built and run under Wine.
+#  - A second copy hands its files to the running one (APP-55): Windows
+#    locks files in its own way.
 #
 # Needs Wine, the x86_64-pc-windows-gnu Rust target and MinGW-w64 (as
 # build-windows.sh). Builds with CARGO_BUILD_JOBS if set, else one job per
@@ -79,5 +81,8 @@ echo "Without C64 Pro Mono (a fresh Wine prefix):"
 out=$(wine "$exe" --exact tests::preferences::without_c64_pro_mono_the_built_in_font_is_used \
     --test-threads=1 2>&1 | tr -d '\r')
 printf '%s\n' "$out" | grep -q '1 passed' || fail "the font test: $out"
+echo "One running copy:"
+out=$(wine "$exe" one_copy:: --test-threads=1 2>&1 | tr -d '\r')
+printf '%s\n' "$out" | grep -q '5 passed; 0 failed' || fail "the one-copy tests: $out"
 
 echo "All Wine checks passed."

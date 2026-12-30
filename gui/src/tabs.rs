@@ -364,6 +364,24 @@ impl App {
         }
     }
 
+    /// Open the files another copy has handed over, and bring this window
+    /// forward, as far as the desktop lets a program do that itself: on
+    /// Wayland it can only ask for attention.
+    pub(crate) fn take_handed_over(&mut self, ctx: &egui::Context) {
+        let files = self.one_copy.take();
+        if files.is_empty() {
+            return;
+        }
+        self.open_files(files);
+        use egui::{UserAttentionType, ViewportCommand};
+        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(ViewportCommand::Focus);
+        if ctx.input(|i| i.viewport().focused != Some(true)) {
+            let ask = UserAttentionType::Informational;
+            ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(ask));
+        }
+    }
+
     /// Start on the next file waiting; with none left, say how a batch went.
     pub(crate) fn open_next(&mut self) {
         while let Some(p) = self.opening.paths.pop_front() {

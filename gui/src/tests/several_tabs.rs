@@ -353,3 +353,48 @@ fn a_file_arriving_withdraws_the_question_about_closing() {
     assert_eq!(app.tabs.count(), 2);
     assert!(app.any_unsaved());
 }
+
+/// APP-55: a file given to a second copy opens in the first one's window,
+/// which asks to come forward; Settings turns that off and on.
+#[test]
+fn a_file_opened_from_the_file_manager_becomes_a_tab() {
+    use crate::one_copy::{find, Found, OneCopy};
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let p = disks("tabs-one-copy", 2);
+    let dir = p[0].with_file_name("settings");
+    let mut app = App::default();
+    let Found::Free(lock) = find(&dir, &[]) else {
+        panic!("nothing is running");
+    };
+    app.one_copy = OneCopy::start(dir.clone(), Some(lock));
+    open_all(&mut app, &p[..1]);
+    assert!(matches!(find(&dir, &p[1..]), Found::Handed));
+    let out = ctx.run(egui::RawInput::default(), |ctx| app.frame_ui(ctx));
+    let sent: Vec<_> = out
+        .viewport_output
+        .values()
+        .flat_map(|v| v.commands.clone())
+        .collect();
+    assert!(
+        sent.contains(&egui::ViewportCommand::Focus)
+            && sent.contains(&egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational
+            )),
+        "{sent:?}"
+    );
+    finish_loading(&mut app);
+    assert_eq!(labels(&app), ["disk0.d64", "disk1.d64"]);
+
+    app.windows.set(Win::Settings, true);
+    let label = "Open files in the Sector64 that's running";
+    click_text(&ctx, &mut app, label);
+    assert!(app.separate_windows);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !matches!(find(&dir, &[]), Found::Free(_)) {
+        assert!(std::time::Instant::now() < until, "still listening");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    click_text(&ctx, &mut app, label);
+    assert!(!app.separate_windows);
+}

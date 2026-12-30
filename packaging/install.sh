@@ -49,7 +49,7 @@ done
 
 # Desktop launcher (point Exec at the installed binary) and icon.
 install -m644 packaging/sector64.desktop "$APPS/sector64.desktop"
-sed -i "s|^Exec=.*|Exec=$BIN/sector64-gui %f|" "$APPS/sector64.desktop"
+sed -i "s|^Exec=.*|Exec=$BIN/sector64-gui %F|" "$APPS/sector64.desktop"
 install -m644 packaging/sector64.svg "$ICONS/sector64.svg"
 
 # File types: the Commodore MIME types (the ones an older system lacks), then

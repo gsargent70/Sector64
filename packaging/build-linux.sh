@@ -66,7 +66,7 @@ Install for your user (no root):
 
     # Optional: desktop launcher + icon
     cp share/applications/sector64.desktop ~/.local/share/applications/
-    sed -i "s|^Exec=.*|Exec=\$HOME/.local/bin/sector64-gui %f|" \\
+    sed -i "s|^Exec=.*|Exec=\$HOME/.local/bin/sector64-gui %F|" \\
         ~/.local/share/applications/sector64.desktop
     mkdir -p ~/.local/share/icons/hicolor/scalable/apps
     cp share/icons/hicolor/scalable/apps/sector64.svg \\

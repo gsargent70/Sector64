@@ -60,6 +60,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   replaced. A window or dialog about the showing pane's contents is closed
   in `leave_pane`. `Pane::id` tells two new, unnamed disks apart
   (`sector_source`).
+- **One running copy (APP-55, `one_copy.rs`):** `main()` looks for a
+  running copy before eframe starts and hands it the files. The settings
+  folder holds `running.lock` (locked while one listens) and
+  `running.json` (its port and secret). To try it by hand, give both
+  copies the same throwaway `HOME`/`XDG_DATA_HOME` and the same invisible
+  desktop; a copy with your own settings folder would send files to the
+  user's open window.
 - **Drag-and-drop on Linux:** winit 0.30 has no drag-and-drop on Wayland, so
   the GUI only receives drops on X11. `SECTOR64_X11=1` makes `main()` start
   the window on X11 (XWayland under Wayland) via `with_x11()`; that's why

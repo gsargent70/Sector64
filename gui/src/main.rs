@@ -29,6 +29,7 @@ mod identify_ui;
 mod listing;
 #[cfg(target_os = "macos")]
 mod mac;
+mod one_copy;
 mod preview;
 mod sector;
 mod settings_ui;
@@ -294,6 +295,11 @@ struct App {
     last_tab: u64,
     /// Files still to open after the one that's loading.
     opening: OpenQueue,
+    /// Files handed over by copies started later (APP-55).
+    one_copy: one_copy::OneCopy,
+    /// Files opened from the file manager get a window of their own, not a
+    /// tab in the one that's open (Settings; kept).
+    separate_windows: bool,
     /// Whether two panes show side by side.
     dual: bool,
     /// Whether the focused pane is the right-hand one.
@@ -807,6 +813,7 @@ impl eframe::App for App {
         self.save_window_size(storage);
         eframe::set_value(storage, "out_dir", &self.out_dir);
         eframe::set_value(storage, "dual_pane", &self.dual);
+        eframe::set_value(storage, one_copy::SETTING, &self.separate_windows);
         eframe::set_value(storage, "recent_files", &self.recent);
         eframe::set_value(storage, "vice_dir", &self.vice_dir);
         eframe::set_value(storage, "vice_each_new", &self.vice_each_new);
@@ -909,7 +916,26 @@ fn force_x11(v: Option<&std::ffi::OsStr>) -> bool {
 }
 
 fn main() -> eframe::Result<()> {
-    let initial: Vec<String> = std::env::args().skip(1).collect();
+    let mut initial: Vec<String> = std::env::args().skip(1).collect();
+    let new_window = initial.iter().any(|a| a == one_copy::NEW_WINDOW);
+    initial.retain(|a| a != one_copy::NEW_WINDOW);
+    // A copy that's running takes the files, unless the setting says not to.
+    let one_copy = match eframe::storage_dir(APP_ID) {
+        None => one_copy::OneCopy::default(),
+        Some(dir) if one_copy::separate_windows(&dir) => one_copy::OneCopy::off(dir),
+        Some(dir) => {
+            let files: Vec<PathBuf> = if new_window {
+                Vec::new()
+            } else {
+                initial.iter().map(PathBuf::from).collect()
+            };
+            match one_copy::find(&dir, &files) {
+                one_copy::Found::Handed => return Ok(()),
+                one_copy::Found::Free(lock) => one_copy::OneCopy::start(dir, Some(lock)),
+                one_copy::Found::Alone => one_copy::OneCopy::start(dir, None),
+            }
+        }
+    };
     // On a Mac the Dock shows the app bundle's icon, which a window icon
     // would replace; an empty one leaves it alone.
     let icon = if cfg!(target_os = "macos") {
@@ -955,6 +981,8 @@ fn main() -> eframe::Result<()> {
             #[cfg(target_os = "macos")]
             mac::guard_quit(&cc.egui_ctx);
             let mut app = App::new(&initial, cc.storage);
+            app.one_copy = one_copy;
+            app.one_copy.wake(&cc.egui_ctx);
             if let Some(dir) = eframe::storage_dir(APP_ID) {
                 app.collection.file = dir.join("collection.s64cat");
             }

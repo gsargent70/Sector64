@@ -23,6 +23,9 @@ impl App {
             if let Some(dual) = eframe::get_value::<bool>(s, "dual_pane") {
                 app.dual = dual;
             }
+            if let Some(on) = eframe::get_value::<bool>(s, one_copy::SETTING) {
+                app.separate_windows = on;
+            }
             // The editor's program is kept, so quitting never loses it.
             if let Some((text, name, dialect, load, modified)) =
                 eframe::get_value::<(String, String, u8, Option<u16>, bool)>(s, "basic_editor")

@@ -269,6 +269,15 @@ OPENING FILES BY DOUBLE-CLICKING
       unregister-file-types.cmd undoes it.
     - Mac: not yet (see section 20).
 
+  If Sector64 is running already, the file opens there, as a tab,
+  and the window comes forward. (On Linux under Wayland a program
+  can't bring itself forward: the desktop marks its window as
+  wanting attention instead, or shows it, as it's set up to.) For
+  a window of its own each time, untick Settings > Open files in
+  the Sector64 that's running. Starting Sector64 without a file
+  always opens another window, and so does
+  sector64-gui --new-window <path>.
+
 Open Recent lists the last 10 files you opened or saved, newest
 first. Hover over a name to see its full path; when two files
 share a name, the folder each is in is shown after it. A file
@@ -1890,13 +1899,8 @@ field (the filter box or a rename).
 ----------------------------------------------------------------
 
 Edit > Settings… (Ctrl+,) gathers these in one window, under
-three headings:
+four headings:
 
-    FOLDERS     Output (where extracted files go; Open shows it
-                in your file manager), VICE and OpenCBM (leave
-                these empty to find them on the PATH). Whether
-                each run opens another VICE.
-    UPDATES     How often to check by itself, and Check Now.
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
                 Ctrl+- change it too). The interface font: C64,
                 or Regular for an ordinary font in the menus,
@@ -1908,11 +1912,19 @@ three headings:
                 font even when C64 Pro Mono is installed (the
                 line under it says which one is in use; see
                 "The PETSCII font" in 20).
+    WINDOWS     Whether a file opened from your file manager goes
+                to the Sector64 that's running (see 4) or gets a
+                window of its own.
+    FOLDERS     Output (where extracted files go; Open shows it
+                in your file manager), VICE and OpenCBM (leave
+                these empty to find them on the PATH). Whether
+                each run opens another VICE.
+    UPDATES     How often to check by itself, and Check Now.
 
 Reset Appearance puts back normal text, the toolbar, one pane,
 no preview (HEX when it's turned on), the C64 interface font, and
-C64 Pro Mono when it's installed. It leaves the folders, the update
-schedule, your recent files and the BASIC program alone. Each
+C64 Pro Mono when it's installed. It leaves the folders, the window
+choice, the update schedule, your recent files and the BASIC program alone. Each
 setting is also still where it was before: the Output row, the
 View menu, Help > Check for Updates…, the Real Drive window.
 
