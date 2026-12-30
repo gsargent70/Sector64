@@ -64,7 +64,7 @@ pid=$!
 ok=
 for _ in $(seq 30); do
     kill -0 "$pid" 2>/dev/null || break
-    if DISPLAY=:99 xwininfo -root -tree | grep -q 'new\.d64'; then
+    if DISPLAY=:99 xwininfo -root -tree | grep -q '"Sector64"'; then
         ok=1
         break
     fi
