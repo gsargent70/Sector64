@@ -418,7 +418,12 @@ impl App {
     pub(crate) fn gallery_window(&mut self, ctx: &egui::Context, acts: &mut Vec<Act>) {
         if self.windows.is_open(Win::Gallery) {
             let names: Vec<String> = self.pane.nodes.iter().map(|n| n.name.clone()).collect();
-            if self.gallery.as_ref().is_none_or(|g| g.names != names) {
+            let colors = palette::current();
+            if self
+                .gallery
+                .as_ref()
+                .is_none_or(|g| g.names != names || g.colors != colors)
+            {
                 let pics = gallery_pictures(&self.pane.nodes)
                     .into_iter()
                     .map(|(node, pic)| {
@@ -439,7 +444,11 @@ impl App {
                         }
                     })
                     .collect();
-                self.gallery = Some(Gallery { names, pics });
+                self.gallery = Some(Gallery {
+                    names,
+                    colors,
+                    pics,
+                });
             }
             let screen = ctx.screen_rect();
             let mut open = true;

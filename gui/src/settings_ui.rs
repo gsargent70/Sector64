@@ -117,6 +117,7 @@ impl App {
         self.builtin_font = false;
         self.regular_font = false;
         self.theme = Theme::C64;
+        self.palette = None;
         self.status = "Appearance reset: C64 blue, normal text, the C64 font, the toolbar, one \
                        pane, no preview"
             .into();
@@ -176,6 +177,23 @@ impl App {
                     rfd::FileDialog::new().set_title("Choose the folder that holds VICE (x64sc)");
                 self.ask(Pick::Folder, dlg, |app, d| {
                     app.vice_dir = d.display().to_string();
+                });
+            }
+            Some("palette") => {
+                let mut dlg = open_dialog("VICE palettes", &["vpl"])
+                    .set_title("Choose a VICE palette file (.vpl)");
+                if let Some(dir) = palette::vice_folder(&self.vice_dir) {
+                    dlg = dlg.set_directory(dir);
+                }
+                self.ask(Pick::File, dlg, |app, path| {
+                    app.status = match palette::Palette::load(&path) {
+                        Ok(p) => {
+                            let s = format!("Pictures are drawn in the colours of {}", p.name);
+                            app.palette = Some(p);
+                            s
+                        }
+                        Err(e) => format!("Can't use {}: {e}", path.display()),
+                    };
                 });
             }
             Some("opencbm") => self.ask_opencbm_dir(),
@@ -247,6 +265,32 @@ impl App {
                             .on_hover_text(t.about());
                     }
                 });
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Pictures");
+            let name = self
+                .palette
+                .as_ref()
+                .map_or("Built-in colours", |p| &p.name);
+            ui.add(egui::Label::new(egui::RichText::new(name).color(c64::bright())).wrap());
+            if ui
+                .button("VICE Palette…")
+                .on_hover_text(
+                    "draw pictures and C64 screens in the colours of one of VICE's \
+                     palette files (.vpl)",
+                )
+                .clicked()
+            {
+                *pick = Some("palette");
+            }
+            if self.palette.is_some()
+                && ui
+                    .button("Built-in")
+                    .on_hover_text("go back to the built-in colours")
+                    .clicked()
+            {
+                self.palette = None;
+            }
         });
         ui.horizontal_wrapped(|ui| {
             ui.label("Interface font");

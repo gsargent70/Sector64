@@ -1904,8 +1904,13 @@ four headings:
     APPEARANCE  Text size (Small 85% to Huge 200%; Ctrl++ and
                 Ctrl+- change it too). Colours: C64 blue, Light
                 (dark ink on a pale page) or High contrast (white
-                and yellow on black). Pictures and sprites keep
-                the C64's own colours. The interface font: C64,
+                and yellow on black). Pictures: the colours that
+                pictures, C64 screens, the gallery and the
+                directory PNG are drawn in, whatever the theme.
+                VICE Palette… takes them from one of VICE's
+                palette files (.vpl, in VICE's C64 folder), and
+                Built-in goes back. The file isn't needed again
+                once it's chosen. The interface font: C64,
                 or Regular for an ordinary font in the menus,
                 buttons, windows and messages; the directory,
                 the previews and the editors stay in the C64

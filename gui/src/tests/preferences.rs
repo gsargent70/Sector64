@@ -494,3 +494,75 @@ fn a_theme_recolours_the_window_and_is_kept() {
         "back to blue"
     );
 }
+
+/// APP-56: a VICE palette chosen in Settings recolours the picture on show,
+/// the gallery and the directory PNG, is kept without its file, and one that
+/// can't be read changes nothing.
+#[test]
+fn a_vice_palette_recolours_pictures_and_is_kept() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let mut app = app_with_disk();
+    let mut koala = vec![0x00, 0x60];
+    koala.extend((0..10001u32).map(|i| (i * 7) as u8));
+    app.add("KOALA PIC".into(), &koala);
+    app.pane.selected = app.pane.nodes.iter().position(|n| n.name == "KOALA PIC");
+    app.show_preview = true;
+    app.preview_mode = PreviewMode::Pic;
+    app.apply(Act::ToggleGallery);
+    let _ = frames(&mut app, &ctx);
+    let shown = |app: &App| {
+        let pic = app.pane.pic_cache.as_ref().unwrap();
+        (
+            pic.pic.as_ref().unwrap().1.id(),
+            app.gallery.as_ref().unwrap().pics[0].tex.id(),
+        )
+    };
+    let before = shown(&app);
+    let png = |app: &App| {
+        let lines = sector64::dirlisting::ScreenLine {
+            chars: b"X".to_vec(),
+            reverse: vec![false],
+        };
+        crate::dirpng::directory_png(&c64_font_bytes(app.font_builtin), &[lines], 1).unwrap()
+    };
+    let old_png = png(&app);
+
+    let dir = std::env::temp_dir().join(format!("s64-palette-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("greens.vpl");
+    let text: String = (0..16).map(|i| format!("00 {:02x} 00\n", i * 16)).collect();
+    std::fs::write(&file, format!("# NAME:Greens\n{text}")).unwrap();
+    let bad = dir.join("bad.vpl");
+    std::fs::write(&bad, "hello\n").unwrap();
+    app.windows.set(Win::Settings, true);
+    click_text(&ctx, &mut app, "VICE Palette…");
+    app.answer(vec![bad]);
+    assert!(
+        app.status.contains("isn't a VICE palette"),
+        "{}",
+        app.status
+    );
+    assert_eq!(app.palette, None);
+    click_text(&ctx, &mut app, "VICE Palette…");
+    app.answer(vec![file]);
+    std::fs::remove_dir_all(&dir).unwrap();
+    let _ = frames(&mut app, &ctx);
+    assert_eq!(c64_color(15), egui::Color32::from_rgb(0, 0xF0, 0));
+    let after = shown(&app);
+    assert!(before.0 != after.0 && before.1 != after.1, "drawn again");
+    assert_ne!(png(&app), old_png);
+
+    let mut store = MemStorage::default();
+    eframe::App::save(&mut app, &mut store);
+    let again = App::new(&[], Some(&store));
+    assert_eq!(again.palette.as_ref().unwrap().name, "Greens");
+    assert_eq!(again.palette, app.palette);
+
+    click_text(&ctx, &mut app, "Built-in");
+    let _ = frames(&mut app, &ctx);
+    assert_eq!(png(&app), old_png);
+    eframe::App::save(&mut app, &mut store);
+    assert_eq!(App::new(&[], Some(&store)).palette, None);
+}

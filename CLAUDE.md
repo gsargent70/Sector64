@@ -78,7 +78,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   stock light style.
 - **Colours (APP-22, `theme.rs`):** ask for a colour by its use
   (`c64::bg()`, `c64::accent()`), never a literal, so it follows the theme.
-  What's drawn from a disk uses `c64_color` instead. The theme in use is a
+  What's drawn from a disk uses `c64_color` instead, in the palette in use
+  (APP-56, `palette.rs`), so anything that caches those pixels keeps
+  `palette::current()` in its key. The theme in use is a
   thread-local. `c64::accent()` fills carry `bg()` text; `select()` and
   `accent_dim()` fills carry `text()` or `bright()`.
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,

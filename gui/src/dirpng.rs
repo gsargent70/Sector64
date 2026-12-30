@@ -4,9 +4,6 @@
 
 use sector64::dirlisting::ScreenLine;
 
-/// The C64's blue and light blue.
-const BLUE: [u8; 3] = [0x35, 0x28, 0x79];
-const LIGHT_BLUE: [u8; 3] = [0x6c, 0x5e, 0xb5];
 /// The border, in characters, around the 40-column screen.
 const BORDER: usize = 4;
 
@@ -99,6 +96,9 @@ pub(crate) fn directory_png(
 ) -> Result<Vec<u8>, String> {
     let font = font_ref(font)?;
     let rows = rows(lines);
+    // The C64's blue and light blue, in the palette in use.
+    let colors = crate::palette::current();
+    let (blue, light_blue) = (colors[6], colors[14]);
     let (cols, lines_n) = (40 + 2 * BORDER, rows.len() + 2 * BORDER);
     let (w, h) = (cols * 8 * scale, lines_n * 8 * scale);
     let mut px = vec![0u8; w * h * 3];
@@ -113,20 +113,20 @@ pub(crate) fn directory_png(
     // The border, then the screen.
     for y in 0..lines_n * 8 {
         for x in 0..cols * 8 {
-            set(x, y, LIGHT_BLUE);
+            set(x, y, light_blue);
         }
     }
     for y in 0..rows.len() * 8 {
         for x in 0..40 * 8 {
-            set(BORDER * 8 + x, BORDER * 8 + y, BLUE);
+            set(BORDER * 8 + x, BORDER * 8 + y, blue);
         }
     }
     for (r, row) in rows.iter().enumerate() {
         for (c, &(b, reverse)) in row.iter().enumerate() {
             let (ink, paper) = if reverse {
-                (BLUE, LIGHT_BLUE)
+                (blue, light_blue)
             } else {
-                (LIGHT_BLUE, BLUE)
+                (light_blue, blue)
             };
             let (x0, y0) = ((BORDER + c) * 8, (BORDER + r) * 8);
             let cell = crate::petscii_glyph(b).map_or([[false; 8]; 8], |ch| glyph_bits(&font, ch));

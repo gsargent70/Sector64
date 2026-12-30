@@ -19,6 +19,7 @@ impl App {
             self.pane.pic_cache = None;
             ctx.request_repaint();
         }
+        palette::make_current(self.palette.as_ref());
         if Theme::current() != self.theme {
             apply_theme(ctx, self.theme);
             // The icons are drawn in the theme's ink.

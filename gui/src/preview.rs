@@ -362,9 +362,9 @@ pub(crate) const C64_PALETTE: [(u8, u8, u8, &str); 16] = [
     (0x95, 0x95, 0x95, "light grey"),
 ];
 
-/// C64 colour number `c` (0–15) as an egui colour.
+/// C64 colour number `c` (0–15) as an egui colour, in the palette in use.
 pub(crate) fn c64_color(c: u8) -> Color32 {
-    let (r, g, b, _) = C64_PALETTE[(c & 15) as usize];
+    let [r, g, b] = palette::current()[(c & 15) as usize];
     Color32::from_rgb(r, g, b)
 }
 
@@ -415,7 +415,7 @@ pub(crate) fn pic_ui(
 ) {
     use sector64::picture::{self, HEIGHT, WIDTH};
     use sector64::screendump::{self, DEFAULT_BORDER};
-    let key = (node, format, *lower);
+    let key = (node, format, *lower, palette::current());
     if cache.as_ref().map(|c| c.key) != Some(key) {
         let decoded = match format {
             Some(f) => picture::decode_as(data, f),

@@ -30,6 +30,7 @@ mod listing;
 #[cfg(target_os = "macos")]
 mod mac;
 mod one_copy;
+mod palette;
 mod preview;
 mod sector;
 mod settings_ui;
@@ -175,8 +176,9 @@ struct GfxView {
 /// The picture the PIC preview shows, decoded when the selection or the
 /// chosen format changes.
 struct PicView {
-    /// The file, the format asked for, and the character set for a screen.
-    key: (usize, Option<PicFormat>, bool),
+    /// The file, the format asked for, the character set for a screen, and
+    /// the palette it's drawn in.
+    key: (usize, Option<PicFormat>, bool, palette::Rgb16),
     /// The decoded picture and its texture, or why there's none.
     pic: Result<(Shown, egui::TextureHandle), String>,
 }
@@ -198,6 +200,8 @@ struct Shown {
 /// changes.
 pub(crate) struct Gallery {
     names: Vec<String>,
+    /// The palette they're drawn in.
+    colors: palette::Rgb16,
     pics: Vec<GalleryPic>,
 }
 
@@ -404,6 +408,9 @@ struct App {
     regular_font: bool,
     /// The colours the interface is drawn in (Settings; kept). APP-22.
     theme: Theme,
+    /// The colours of pictures and C64 screens, when they aren't the
+    /// built-in ones (Settings; kept). APP-56.
+    palette: Option<palette::Palette>,
     full_screen: FullScreen,
     /// The `builtin_font` and `regular_font` the fonts were last loaded
     /// for, so a change reloads them.
@@ -834,6 +841,8 @@ impl eframe::App for App {
         eframe::set_value(storage, "builtin_font", &self.builtin_font);
         eframe::set_value(storage, "regular_font", &self.regular_font);
         eframe::set_value(storage, "theme", &self.theme.name());
+        let palette = self.palette.as_ref().map(|p| (&p.name, p.colors));
+        eframe::set_value(storage, "palette", &palette);
         eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;

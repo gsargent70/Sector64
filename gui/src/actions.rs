@@ -91,6 +91,11 @@ impl App {
             {
                 app.theme = t;
             }
+            if let Some(Some((name, colors))) =
+                eframe::get_value::<Option<(String, palette::Rgb16)>>(s, "palette")
+            {
+                app.palette = Some(palette::Palette { name, colors });
+            }
             if let Some(m) = eframe::get_value::<String>(s, "preview_mode")
                 .as_deref()
                 .and_then(PreviewMode::from_name)
