@@ -58,8 +58,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   every open disk. Whatever puts something new in a pane calls
   `empty_tab()` first (opening does, in `tab_for`), so nothing open is ever
   replaced. A window or dialog about the showing pane's contents is closed
-  in `leave_pane`. `Pane::id` tells two new, unnamed disks apart
-  (`sector_source`).
+  in `leave_pane`; a question about it is withdrawn in `drop_questions`.
+  `Pane::id` tells two new, unnamed disks apart (`sector_source`), and a
+  frame's local copies (the filter) go back only if the same pane still
+  shows. A file is open once: `tab_with` looks on both sides by the real
+  path, and `save_to` asks `open_elsewhere` first, or one tab's Save would
+  undo the other's.
 - **One running copy (APP-55, `one_copy.rs`):** `main()` looks for a
   running copy before eframe starts and hands it the files. The settings
   folder holds `running.lock` (locked while one listens) and
@@ -552,7 +556,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
     programs** (VICE, OpenCBM, nibtools, `stdbuf`): in the Flatpak it goes
     through `flatpak-spawn --host`, which passes on Ctrl+C and gives a crash
     as exit code 128 + the signal. Files such a program reads go in
-    `outside::temp_dir()`, as the sandbox has a `/tmp` of its own.
+    `outside::temp_folder`, as the sandbox has a `/tmp` of its own. Every
+    run there has the same process number, so never name anything by it
+    alone. A kill ends only `flatpak-spawn`: ask with SIGTERM first
+    (`drive_ui::end`).
   - To run the GUI tests inside the sandbox, install the bundle with a
     throwaway `FLATPAK_USER_DIR`, then `flatpak run --command=<the test
     binary> --env=TMPDIR=<a folder outside /tmp> …` on the invisible

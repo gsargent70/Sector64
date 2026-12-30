@@ -109,6 +109,7 @@ impl App {
             }
         }
         app.init_updates(storage);
+        outside::clear_old_folders();
         match initial {
             [] => {}
             [p] => app.open(Path::new(p)),
@@ -181,6 +182,7 @@ impl App {
         let l = self.loading.take().expect("checked above");
         // In dual view the focus may have moved to the other pane meanwhile.
         let swap = self.dual && self.focus_right != l.right;
+        let right = self.focus_right;
         if swap {
             self.swap_sides();
         }
@@ -189,8 +191,11 @@ impl App {
         if let Some(note) = l.note.filter(|_| !self.status.starts_with("Error")) {
             self.status = format!("{} {note}", self.status);
         }
-        if swap {
+        if swap && self.focus_right == right {
             self.swap_sides();
+        } else if swap {
+            // It was open in the focused pane already, which is back.
+            self.focus_right = right;
         }
         self.count_opened();
         self.open_next();
@@ -491,6 +496,22 @@ impl App {
     }
 
     pub(crate) fn apply(&mut self, act: Act) {
+        // These show another disk, and unwritten block edits would go.
+        let leaves = match &act {
+            Act::ShowTab(i) => *i != self.tabs.at,
+            Act::CloseTab(i) => *i == self.tabs.at,
+            Act::StepTab(_) => self.tabs.count() > 1,
+            Act::NewTab
+            | Act::CloseThisTab
+            | Act::Create
+            | Act::NewArchive
+            | Act::DiskFromFolder
+            | Act::OpenRecent(_) => true,
+            _ => false,
+        };
+        if leaves && self.block_edits_wait() {
+            return;
+        }
         match act {
             Act::NewDiskDialog => self.show_new_disk = true,
             Act::OpenDialog => {
@@ -570,10 +591,7 @@ impl App {
             }
             Act::FocusOther => {
                 if self.dual {
-                    self.swap_sides();
-                    self.back.renaming = None;
-                    self.focus_right = !self.focus_right;
-                    self.windows.set(Win::Validation, false);
+                    self.focus_other();
                 }
             }
             Act::StartRename(i) => {
@@ -970,9 +988,13 @@ impl App {
             });
             return;
         };
-        static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir = outside::temp_dir().join(format!("sector64-vice-{}-{n}", std::process::id()));
+        let dir = match outside::temp_folder(&outside::temp_dir(), "vice") {
+            Ok(d) => d,
+            Err(e) => {
+                self.status = format!("Run in VICE failed: can't make a temporary folder: {e}");
+                return;
+            }
+        };
         let file = dir.join(&plan.file_name);
         let selected = self.pane.selected.and_then(|i| self.pane.nodes.get(i));
         let bytes = match (self.pane.map_disk(), selected) {
@@ -983,7 +1005,7 @@ impl App {
             (None, Some(Node { data: Ok(d), .. })) => d.as_slice(),
             _ => return,
         };
-        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, bytes)) {
+        if let Err(e) = std::fs::write(&file, bytes) {
             self.status = format!("Run in VICE failed: can't write {}: {e}", file.display());
             return;
         }
@@ -1176,6 +1198,9 @@ impl App {
 
     /// Write the new archive to `path`, in the format its extension names.
     pub(crate) fn save_archive_to(&mut self, path: &Path) {
+        if self.open_elsewhere(path) {
+            return;
+        }
         let Some(stage) = &self.pane.archive else {
             return;
         };
@@ -2069,10 +2094,17 @@ impl App {
     /// are marked, in one cartridge with a start menu.
     pub(crate) fn make_easyflash(&mut self) {
         let marked = &self.pane.marked;
-        let programs: Vec<(String, Vec<u8>)> = (self.pane.nodes.iter().enumerate())
-            .filter(|(i, n)| n.is_program() && (marked.is_empty() || marked.contains(i)))
-            .filter_map(|(_, n)| Some((n.name.clone(), n.data.as_ref().ok()?.clone())))
-            .collect();
+        let (mut programs, mut unread) = (Vec::new(), Vec::new());
+        for (i, n) in self.pane.nodes.iter().enumerate() {
+            let wanted = marked.is_empty() || marked.contains(&i);
+            if !wanted || !matches!(n.badge.as_str(), "prg" | "") {
+                continue;
+            }
+            match &n.data {
+                Ok(d) => programs.push((n.name.clone(), d.clone())),
+                Err(e) => unread.push((n.name.clone(), format!("can't be read: {e}"))),
+            }
+        }
         if programs.is_empty() {
             self.status = "None of the marked files is a program".into();
             return;
@@ -2084,7 +2116,10 @@ impl App {
             .and_then(|p| Path::new(p).file_stem()?.to_str().map(str::to_string))
             .unwrap_or_else(|| "easyflash".into());
         let made = match sector64::easyflash::make(&stem.to_uppercase(), &programs) {
-            Ok(c) => c,
+            Ok(mut c) => {
+                c.skipped.splice(0..0, unread);
+                c
+            }
             Err(e) => {
                 self.status = format!("Can't make an EasyFlash cartridge: {e}");
                 return;
@@ -2548,6 +2583,9 @@ impl App {
 
     /// Write the open disk to `path`, which becomes its file.
     pub(crate) fn save_to(&mut self, path: PathBuf) {
+        if self.open_elsewhere(&path) {
+            return;
+        }
         let Some(ed) = &mut self.pane.disk else {
             return;
         };

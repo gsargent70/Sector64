@@ -114,9 +114,62 @@ pub(crate) fn temp_dir() -> PathBuf {
     }
 }
 
+/// A new folder of our own in `parent`, which is made if it isn't there.
+/// The name has the time in it: in a Flatpak every run has the same process
+/// number, and an earlier one's VICE may still have its folder in use.
+pub(crate) fn temp_folder(parent: &Path, what: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(parent)?;
+    loop {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir = parent.join(format!("sector64-{what}-{}-{now:x}", std::process::id()));
+        match std::fs::create_dir(&dir) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            made => return made.map(|()| dir),
+        }
+    }
+}
+
+/// In a Flatpak nothing empties the cache folder, so clear away what an
+/// earlier run left there for a VICE that was still open: a week later it
+/// won't be.
+pub(crate) fn clear_old_folders() {
+    if in_flatpak() {
+        clear_older_than(&temp_dir(), std::time::Duration::from_secs(7 * 86_400));
+    }
+}
+
+fn clear_older_than(parent: &Path, age: std::time::Duration) {
+    for e in std::fs::read_dir(parent).into_iter().flatten().flatten() {
+        let ours = e.file_name().to_string_lossy().starts_with("sector64-");
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|a| a > age));
+        if ours && old {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn temporary_folders_are_new_and_old_ones_go() {
+        let parent = crate::test_temp::dir("temp-folder").join("made");
+        let a = temp_folder(&parent, "vice").unwrap();
+        let b = temp_folder(&parent, "vice").unwrap();
+        assert_ne!(a, b);
+        std::fs::create_dir(parent.join("yours")).unwrap();
+        clear_older_than(&parent, std::time::Duration::from_secs(60));
+        assert!(a.is_dir() && b.is_dir());
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        clear_older_than(&parent, std::time::Duration::from_millis(1));
+        assert!(!a.exists() && !b.exists() && parent.join("yours").is_dir());
+    }
 
     #[test]
     fn paths_cross_the_sandbox_wall() {

@@ -1004,3 +1004,60 @@ fn on_a_real_1541_reads_the_tracks_the_floppy_has() {
     let blocks = 683 + 17 * (tracks - 35);
     assert!(size == blocks * 256 || size == blocks * 257, "{size}");
 }
+
+/// The commands run in a folder that's made if it isn't there: a new
+/// Flatpak's cache folder isn't.
+#[cfg(unix)]
+#[test]
+fn drive_commands_work_before_any_temporary_folder_is_made() {
+    let (tools, temp) = fake_drive_tools("drive-no-temp", &[("cbmctrl", "echo '00, ok,00,00'")]);
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp.join("not/made/yet");
+    app.drive_run("Status of drive 8".into(), drive::status_steps(8), None);
+    finish_drive_job(&mut app);
+    assert!(!app.status.contains("failed"), "{}", app.status);
+}
+
+/// The question names the disk that would be written, so it goes when
+/// another one shows.
+#[test]
+fn changing_disk_withdraws_the_question_about_writing_it() {
+    let mut app = app_with_disk();
+    let asked = |app: &mut App| {
+        app.drive.pending = Some(crate::drive_ui::Pending::Write(drive::Format::D64(35)));
+    };
+    asked(&mut app);
+    app.apply(Act::NewTab);
+    assert!(app.drive.pending.is_none());
+    asked(&mut app);
+    app.dual = true;
+    app.apply(Act::FocusOther);
+    assert!(app.drive.pending.is_none());
+}
+
+/// A tool that ignores Ctrl+C is ended, and one whose output is held open
+/// by something it left running doesn't keep the job going.
+#[cfg(unix)]
+#[test]
+fn a_cancelled_job_ends_though_something_holds_its_output() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-held",
+        &[(
+            "cbmctrl",
+            "sleep 30 & trap '' INT; while :; do sleep 0.1; done",
+        )],
+    );
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp;
+    app.drive_run("Status of drive 8".into(), drive::status_steps(8), None);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    app.drive.cancel();
+    let started = std::time::Instant::now();
+    while app.drive.busy() {
+        app.drive_poll(None);
+        assert!(started.elapsed().as_secs() < 14, "still busy");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}

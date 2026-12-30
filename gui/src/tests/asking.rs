@@ -305,6 +305,12 @@ fn make_easyflash_saves_a_cartridge_of_many() {
         app.status,
         "Wrote two.crt: 1 program in an EasyFlash cartridge"
     );
+    // A program that can't be read is named too.
+    app.pane.marked = [0, 1].into();
+    app.pane.nodes[0].data = Err("its chain is broken".into());
+    app.apply(Act::MakeEasyFlash);
+    app.answer(vec![dir.join("damaged.crt")]);
+    assert!(app.status.contains("1 left out: \"ONE\""), "{}", app.status);
     app.pane.marked = [3].into();
     app.apply(Act::MakeEasyFlash);
     assert!(app.asking.is_none() && app.status.contains("None of the marked"));

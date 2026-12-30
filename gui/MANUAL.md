@@ -246,9 +246,12 @@ TABS
   about unsaved changes. File > New Tab (Ctrl+T) shows an empty
   one, with the recent files.
 
-  Opening a file that's open already shows its tab. If the file
-  has changed since, and you haven't changed it here, it's read
-  again. A disk image opened from a ZIP's list gets a tab beside
+  A file is open once. Opening it again shows its tab, in the
+  other pane if that's where it is; with Dual Panes off, a tab of
+  the hidden pane moves to this one. If the file has changed
+  since, and you haven't changed it here, it's read again. Saving
+  over a file that's open in another tab is refused: close it
+  there first. A disk image opened from a ZIP's list gets a tab beside
   the list. Up to 40 files open at once; if any can't be opened,
   the status line says which and why.
 
@@ -348,7 +351,9 @@ opened. What you change in one partition stays in the image while
 you look at another, and Save writes the whole image back. Save As
 with a plain disk's name (.d64, .d71, .d81, .dnp) saves just the
 partition shown, as a disk of its own; under any other name it
-saves the whole image. Unwritten changes in the Sector Editor or
+saves the whole image. With unwritten changes in the Sector
+Editor, Sector64 won't show another tab or open anything until
+you write or revert them (files you double-click wait). Unwritten changes in the Sector Editor or
 Hex Editor are dropped when you show another partition. A
 hard-drive image over
 32 MB opens read-only (the s64write command edits those).

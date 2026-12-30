@@ -305,6 +305,8 @@ struct App {
     opening: OpenQueue,
     /// Files handed over by copies started later (APP-55).
     one_copy: one_copy::OneCopy,
+    /// Files another copy handed over that haven't been opened yet.
+    handed_over: Vec<PathBuf>,
     /// Files opened from the file manager get a window of their own, not a
     /// tab in the one that's open (Settings; kept).
     separate_windows: bool,
@@ -866,6 +868,9 @@ impl eframe::App for App {
     /// Remove the temporary folders of emulators that have already closed;
     /// a running VICE keeps its disk.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // First, as the rest can take a while: a file opened meanwhile gets
+        // a window of its own, not this one that's going.
+        self.one_copy.set(false);
         // Restart Now after an update: start the new copy as this one goes.
         if let Some(program) = self.updates.restart.take() {
             if let Err(e) = update::launch(&program) {

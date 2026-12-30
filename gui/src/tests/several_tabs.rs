@@ -398,3 +398,149 @@ fn a_file_opened_from_the_file_manager_becomes_a_tab() {
     click_text(&ctx, &mut app, label);
     assert!(!app.separate_windows);
 }
+
+/// Going to the other pane withdraws the question about closing this one:
+/// Discard would close the other pane's disk instead.
+#[test]
+fn changing_pane_withdraws_the_question_about_closing() {
+    let p = disks("tabs-pane-question", 2);
+    let mut app = App::default();
+    open_all(&mut app, &p[..1]);
+    app.dual = true;
+    app.apply(Act::FocusOther);
+    open_all(&mut app, &p[1..]);
+    app.add("MINE".into(), &[1, 8]);
+    app.apply(Act::CloseThisTab);
+    assert!(app.confirm.is_some());
+    app.apply(Act::FocusOther);
+    assert!(app.confirm.is_none());
+}
+
+/// One file is never open twice, whichever pane it's in and however it's
+/// named: saving one copy would undo what was saved in the other.
+#[test]
+fn a_file_is_never_open_twice() {
+    let p = disks("tabs-once", 2);
+    let mut app = App::default();
+    open_all(&mut app, &p[..1]);
+    app.add("MINE".into(), &[1, 8]);
+    // Open in the other pane: the focus goes there.
+    app.dual = true;
+    app.apply(Act::FocusOther);
+    open_all(&mut app, &p[1..]);
+    assert!(app.focus_right);
+    open_all(&mut app, &p[..1]);
+    assert_eq!(names(&app), ["FILE 0", "MINE"]);
+    assert!(!app.focus_right);
+    assert!(app.status.contains("unsaved changes"), "{}", app.status);
+    // The other pane hidden: its tab comes to this one, changes and all.
+    app.apply(Act::FocusOther);
+    app.dual = false;
+    open_all(&mut app, &p[..1]);
+    assert_eq!(names(&app), ["FILE 0", "MINE"]);
+    assert_eq!(labels(&app), ["disk1.d64", "disk0.d64"]);
+    assert!(app.back.nothing_open() && app.back_tabs.others.is_empty());
+    // Under another name for the same file.
+    #[cfg(unix)]
+    {
+        let link = p[0].with_file_name("link.d64");
+        let _ = std::fs::remove_file(&link);
+        std::os::unix::fs::symlink(&p[0], &link).unwrap();
+        open_all(&mut app, &[link]);
+        assert_eq!(labels(&app), ["disk1.d64", "disk0.d64"]);
+    }
+}
+
+/// A file that arrives for the pane that isn't focused, and is open in the
+/// one that is, leaves both panes where they were.
+#[test]
+fn a_file_loading_for_the_other_pane_that_is_open_in_this_one_keeps_the_sides() {
+    let p = disks("tabs-late", 2);
+    let mut app = App::default();
+    open_all(&mut app, &p[..1]);
+    app.dual = true;
+    app.apply(Act::FocusOther);
+    open_all(&mut app, &p[1..]);
+    app.start_open(p[0].clone(), None);
+    app.apply(Act::FocusOther);
+    finish_loading(&mut app);
+    assert_eq!(names(&app), ["FILE 0"]);
+    assert!(!app.focus_right);
+    assert_eq!(app.back.tab_label(), "disk1.d64");
+}
+
+/// Save As onto a file that's open in another tab would leave that tab with
+/// what the file used to be, to be saved over this later.
+#[test]
+fn saving_over_a_file_open_in_another_tab_is_refused() {
+    let p = disks("tabs-save-over", 2);
+    let before = std::fs::read(&p[0]).unwrap();
+    let mut app = App::default();
+    open_all(&mut app, &p);
+    app.save_to(p[0].clone());
+    assert!(app.status.contains("open in another tab"), "{}", app.status);
+    assert_eq!(std::fs::read(&p[0]).unwrap(), before);
+    app.apply(Act::NewArchive);
+    app.add("ONE".into(), &[1, 8]);
+    let t64 = p[0].with_file_name("a.t64");
+    app.save_archive_to(&t64);
+    assert!(app.status.starts_with("Saved"), "{}", app.status);
+    open_all(&mut app, std::slice::from_ref(&t64));
+    app.apply(Act::NewArchive);
+    app.add("TWO".into(), &[1, 8]);
+    app.save_archive_to(&t64);
+    assert!(app.status.contains("open in another tab"), "{}", app.status);
+}
+
+/// Bytes typed in the Sector Editor and not written yet belong to the disk
+/// that's showing, so it stays until they're written or reverted. Files
+/// from the file manager wait.
+#[test]
+fn unwritten_block_edits_keep_their_disk_showing() {
+    use crate::one_copy::{find, Found, OneCopy};
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let p = disks("tabs-block-edits", 3);
+    let dir = p[0].with_file_name("settings");
+    let mut app = App::default();
+    let Found::Free(lock) = find(&dir, &[]) else {
+        panic!("nothing is running");
+    };
+    app.one_copy = OneCopy::start(dir.clone(), Some(lock));
+    open_all(&mut app, &p[..2]);
+    app.apply(Act::SectorOpen(18, 0));
+    app.sector.place(5);
+    app.sector.type_digit(0xE);
+    assert!(app.sector.modified());
+    app.apply(Act::StepTab(true));
+    app.apply(Act::ShowTab(0));
+    open_all(&mut app, &p[2..]);
+    assert!(matches!(find(&dir, &p[2..]), Found::Handed));
+    let _ = frames(&mut app, &ctx);
+    finish_loading(&mut app);
+    assert_eq!(labels(&app), ["disk0.d64", "disk1.d64"]);
+    assert_eq!(app.pane.tab_label(), "disk1.d64");
+    assert!(app.sector.modified());
+    assert!(app.status.contains("Sector Editor"), "{}", app.status);
+    app.sector.revert();
+    let _ = frames(&mut app, &ctx);
+    finish_loading(&mut app);
+    assert_eq!(app.pane.tab_label(), "disk2.d64");
+}
+
+/// The tab that shows after a filtered one is closed has its own filter.
+#[test]
+fn a_closed_tabs_filter_goes_with_it() {
+    let ctx = egui::Context::default();
+    load_c64_font(&ctx);
+    apply_c64_theme(&ctx);
+    let p = disks("tabs-filter", 2);
+    let mut app = App::default();
+    open_all(&mut app, &p);
+    app.add("MINE".into(), &[1, 8]);
+    app.pane.filter = "MINE".into();
+    app.apply(Act::CloseThisTab);
+    click_text(&ctx, &mut app, "Discard");
+    assert_eq!(app.pane.tab_label(), "disk0.d64");
+    assert_eq!(app.pane.filter, "");
+}

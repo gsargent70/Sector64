@@ -95,6 +95,19 @@ impl Pane {
         "empty".into()
     }
 
+    /// Whether this pane's file is the one at `path`, whatever each is
+    /// called: relative, or through a link.
+    fn is_of(&self, path: &Path) -> bool {
+        let Some(mine) = self.opened_path.as_deref().map(Path::new) else {
+            return false;
+        };
+        mine == path
+            || match (mine.canonicalize(), path.canonicalize()) {
+                (Ok(a), Ok(b)) => a == b,
+                _ => false,
+            }
+    }
+
     /// Whether this pane holds just what `opened` is, unchanged.
     fn holds(&self, opened: &Opened) -> bool {
         let same = |nodes: &[Node]| {
@@ -204,10 +217,37 @@ impl App {
         self.name_edit = None;
         self.file_props = None;
         self.show_disk_name = false;
-        // A question about closing this tab mustn't close the next one.
+        self.drop_questions();
+    }
+
+    /// Withdraw the questions about the showing pane's disk (close it, write
+    /// it to the drive): a yes mustn't mean the next one.
+    fn drop_questions(&mut self) {
         if matches!(self.confirm, Some(Confirm::CloseTab)) {
             self.confirm = None;
         }
+        if matches!(self.drive.pending, Some(drive_ui::Pending::Write(_))) {
+            self.drive.pending = None;
+        }
+    }
+
+    /// Dual Panes: the other pane gets the focus.
+    pub(crate) fn focus_other(&mut self) {
+        self.drop_questions();
+        self.swap_sides();
+        self.back.renaming = None;
+        self.focus_right = !self.focus_right;
+        self.windows.set(Win::Validation, false);
+    }
+
+    /// Whether the Sector Editor has bytes that aren't written yet, which
+    /// another disk showing would lose; it says so if it has.
+    pub(crate) fn block_edits_wait(&mut self) -> bool {
+        let wait = self.windows.is_open(Win::Sector) && self.sector.modified();
+        if wait {
+            self.status = "Write or revert the Sector Editor's changes first".into();
+        }
+        wait
     }
 
     /// Show the focused side's tab at `i`, left to right.
@@ -307,15 +347,58 @@ impl App {
         }
     }
 
-    /// The focused side's tab that `path` (or `member` of that ZIP) is open
-    /// in, left to right.
-    fn tab_with(&self, path: &Path, member: Option<&str>) -> Option<usize> {
-        let path = path.display().to_string();
-        (0..self.tabs.count()).find(|&i| {
-            self.tabs.get(i, &self.pane).is_some_and(|p| {
-                p.opened_path.as_deref() == Some(&*path) && p.member.as_deref() == member
-            })
+    /// The tab that `path` (or `member` of that ZIP) is open in, left to
+    /// right, and whether it's on the other side.
+    fn tab_with(&self, path: &Path, member: Option<&str>) -> Option<(bool, usize)> {
+        let sides = [
+            (false, &self.tabs, &self.pane),
+            (true, &self.back_tabs, &self.back),
+        ];
+        sides.into_iter().find_map(|(other, tabs, showing)| {
+            let i = (0..tabs.count()).find(|&i| {
+                tabs.get(i, showing)
+                    .is_some_and(|p| p.is_of(path) && p.member.as_deref() == member)
+            })?;
+            Some((other, i))
         })
+    }
+
+    /// Take the other side's tab at `i` away from it.
+    fn take_from_other(&mut self, i: usize) -> Pane {
+        let tabs = &mut self.back_tabs;
+        if i != tabs.at {
+            let from = if i < tabs.at { i } else { i - 1 };
+            if i < tabs.at {
+                tabs.at -= 1;
+            }
+            return tabs.others.remove(from);
+        }
+        let next = if tabs.others.is_empty() {
+            self.last_tab += 1;
+            Pane {
+                id: self.last_tab,
+                ..Default::default()
+            }
+        } else {
+            tabs.at = tabs.at.min(tabs.others.len() - 1);
+            tabs.others.remove(tabs.at)
+        };
+        std::mem::replace(&mut self.back, next)
+    }
+
+    /// Whether `path` is open in a tab other than the showing one; it says
+    /// so if it is. Saving over it would leave that tab with what the file
+    /// used to be, to be saved over this one later.
+    pub(crate) fn open_elsewhere(&mut self, path: &Path) -> bool {
+        let there = self.panes().skip(1).any(|p| p.is_of(path));
+        if there {
+            self.status =
+                format!(
+                "Not saved: {} is open in another tab. Close it there first, or use another name",
+                path.file_name().unwrap_or(path.as_os_str()).to_string_lossy()
+            );
+        }
+        there
     }
 
     /// Make ready for `opened`: show the tab it belongs in. Returns false
@@ -323,11 +406,23 @@ impl App {
     /// has only to be shown. An open file that has changed since is read
     /// into its own tab again.
     pub(crate) fn tab_for(&mut self, path: &Path, member: Option<&str>, opened: &Opened) -> bool {
-        let Some(i) = self.tab_with(path, member) else {
-            self.empty_tab();
-            return true;
-        };
-        self.show_tab(i);
+        match self.tab_with(path, member) {
+            None => {
+                self.empty_tab();
+                return true;
+            }
+            Some((false, i)) => self.show_tab(i),
+            Some((true, i)) if self.dual => {
+                self.focus_other();
+                self.show_tab(i);
+            }
+            // The other pane is hidden: its tab moves to this one.
+            Some((true, i)) => {
+                let found = self.take_from_other(i);
+                self.empty_tab();
+                self.pane = found;
+            }
+        }
         let name = self.pane.tab_label();
         if self.pane.is_dirty() {
             self.status = format!("{name} is open already, with unsaved changes");
@@ -343,6 +438,9 @@ impl App {
     /// Open these files (or folders, as new disks), each in a tab, one
     /// after another. Any still waiting from before go on.
     pub(crate) fn open_files(&mut self, paths: Vec<PathBuf>) {
+        if self.block_edits_wait() {
+            return;
+        }
         let q = &mut self.opening;
         if q.paths.is_empty() && self.loading.is_none() {
             *q = OpenQueue::default();
@@ -368,10 +466,11 @@ impl App {
     /// forward, as far as the desktop lets a program do that itself: on
     /// Wayland it can only ask for attention.
     pub(crate) fn take_handed_over(&mut self, ctx: &egui::Context) {
-        let files = self.one_copy.take();
-        if files.is_empty() {
+        self.handed_over.extend(self.one_copy.take());
+        if self.handed_over.is_empty() || self.block_edits_wait() {
             return;
         }
+        let files = std::mem::take(&mut self.handed_over);
         self.open_files(files);
         use egui::{UserAttentionType, ViewportCommand};
         ctx.send_viewport_cmd(ViewportCommand::Minimized(false));

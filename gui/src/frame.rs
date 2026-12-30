@@ -150,6 +150,7 @@ impl App {
         let mut renaming = self.pane.renaming.filter(|&i| i < self.pane.nodes.len());
         let mut rename_focus = self.pane.rename_focus;
         let mut filter = std::mem::take(&mut self.pane.filter);
+        let shown = self.pane.id;
         let mut quit = false;
         let has_map = self.pane.map_disk().is_some();
         // The disk map and sector editor close when there's no disk to show.
@@ -1589,11 +1590,14 @@ impl App {
         }
 
         // Write edited strings back, then apply actions.
-        self.pane.filter = filter;
         self.back.filter = back_filter;
-        self.pane.rename_to = rename_to;
-        self.pane.renaming = renaming;
-        self.pane.rename_focus = rename_focus;
+        // Unless a window's button has closed that tab.
+        if self.pane.id == shown {
+            self.pane.filter = filter;
+            self.pane.rename_to = rename_to;
+            self.pane.renaming = renaming;
+            self.pane.rename_focus = rename_focus;
+        }
         // Closed, the editor keeps unwritten edits for next time; with none,
         // it lets the file go.
         self.hex = hex.filter(|h| self.windows.is_open(Win::Hex) || h.modified());

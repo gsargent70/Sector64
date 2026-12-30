@@ -287,6 +287,7 @@ impl DriveState {
             })?;
             programs.push(exe);
         }
+        std::fs::create_dir_all(&cwd).map_err(|e| format!("can't make {}: {e}", cwd.display()))?;
         self.outcome = None;
         self.answer = false;
         let shared = self.console.clone();
@@ -564,11 +565,13 @@ fn run_quietly(exe: &Path, args: &[&str], cwd: &Path, cancel: &AtomicBool) -> Op
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
+                if !status.success() || interrupted.is_some() {
+                    return None;
+                }
                 // A line or two at most, so it can't have filled the pipe.
                 let mut out = Vec::new();
                 child.stdout.take()?.read_to_end(&mut out).ok()?;
-                let worked = status.success() && interrupted.is_none();
-                return worked.then(|| String::from_utf8_lossy(&out).into_owned());
+                return Some(String::from_utf8_lossy(&out).into_owned());
             }
             Ok(None) => {}
             Err(_) => return None,
@@ -580,10 +583,8 @@ fn run_quietly(exe: &Path, args: &[&str], cwd: &Path, cancel: &AtomicBool) -> Op
                 interrupt(&mut child);
                 interrupted = Some(std::time::Instant::now());
             }
-            Some(t) if t.elapsed() > std::time::Duration::from_secs(5) => {
-                let _ = child.kill();
-            }
-            _ => {}
+            Some(t) => end(&mut child, t.elapsed()),
+            None => {}
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
@@ -708,16 +709,20 @@ fn run_step(
                     interrupt(&mut child);
                     interrupted = Some(std::time::Instant::now());
                 }
-                Some(t) if t.elapsed() > std::time::Duration::from_secs(5) => {
-                    let _ = child.kill();
-                }
-                _ => {}
+                Some(t) => end(&mut child, t.elapsed()),
             }
         }
         std::thread::sleep(std::time::Duration::from_millis(30));
     };
+    // Something a cancelled tool left running may hold its output open.
+    let patience = std::time::Instant::now() + std::time::Duration::from_secs(2);
     for r in readers {
-        let _ = r.join();
+        while interrupted.is_some() && !r.is_finished() && std::time::Instant::now() < patience {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        if interrupted.is_none() || r.is_finished() {
+            let _ = r.join();
+        }
     }
     if cancel.load(Ordering::SeqCst) {
         return Err(if step.writes {
@@ -877,19 +882,31 @@ fn crashed(status: &std::process::ExitStatus) -> bool {
 
 /// Ask a tool to stop as Ctrl+C would, so it resets the drive bus.
 fn interrupt(child: &mut std::process::Child) {
-    #[cfg(unix)]
-    {
-        let ok = std::process::Command::new("kill")
-            .args(["-INT", &child.id().to_string()])
+    if !signal(child, "-INT") {
+        let _ = child.kill();
+    }
+}
+
+/// End a tool that was interrupted `since` ago and hasn't stopped: ask it
+/// harder after five seconds, then kill it. From a Flatpak the kill only
+/// ends this side's `flatpak-spawn`; the asking reaches the tool itself.
+fn end(child: &mut std::process::Child, since: std::time::Duration) {
+    if since > std::time::Duration::from_secs(7) || (since.as_secs() >= 5 && cfg!(not(unix))) {
+        let _ = child.kill();
+    } else if since > std::time::Duration::from_secs(5) {
+        signal(child, "-TERM");
+    }
+}
+
+/// Send a tool a signal; false where there are none, or it didn't work.
+fn signal(child: &std::process::Child, which: &str) -> bool {
+    cfg!(unix)
+        && std::process::Command::new("kill")
+            .args([which, &child.id().to_string()])
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status()
-            .is_ok_and(|s| s.success());
-        if ok {
-            return;
-        }
-    }
-    let _ = child.kill();
+            .is_ok_and(|s| s.success())
 }
 
 /// Where the NIB of a G64 saved as `g64` goes: the same name with .nib, or
@@ -942,12 +959,8 @@ impl App {
     }
 
     /// A temporary folder for one job.
-    fn drive_temp(&self) -> PathBuf {
-        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let n = N.fetch_add(1, Ordering::Relaxed);
-        self.drive
-            .temp_root
-            .join(format!("sector64-drive-{}-{n}", std::process::id()))
+    fn drive_temp(&self) -> std::io::Result<PathBuf> {
+        outside::temp_folder(&self.drive.temp_root, "drive")
     }
 
     /// Run one of the drive buttons' commands.
@@ -1015,10 +1028,15 @@ impl App {
             name,
             bytes,
         } = image.clone();
-        let temp = self.drive_temp();
+        let temp = match self.drive_temp() {
+            Ok(t) => t,
+            Err(e) => {
+                self.status = format!("Write to Drive failed: can't make a temporary folder: {e}");
+                return;
+            }
+        };
         let file = temp.join(&name);
-        if let Err(e) = std::fs::create_dir_all(&temp).and_then(|_| std::fs::write(&file, &*bytes))
-        {
+        if let Err(e) = std::fs::write(&file, &*bytes) {
             self.status = format!("Write to Drive failed: can't write {}: {e}", file.display());
             return;
         }
@@ -1072,11 +1090,13 @@ impl App {
     /// Read the disk in the drive into `to`, then open it.
     pub(crate) fn drive_read(&mut self, to: PathBuf, ctx: Option<egui::Context>) {
         let format = self.drive.read_format;
-        let temp = self.drive_temp();
-        if let Err(e) = std::fs::create_dir_all(&temp) {
-            self.status = format!("Read from Drive failed: can't make a temporary folder: {e}");
-            return;
-        }
+        let temp = match self.drive_temp() {
+            Ok(t) => t,
+            Err(e) => {
+                self.status = format!("Read from Drive failed: can't make a temporary folder: {e}");
+                return;
+            }
+        };
         let name = format!("disk.{}", format.ext());
         let unit = self.drive.unit;
         let steps = drive::read_steps(format, &name, "disk.nib", unit);
