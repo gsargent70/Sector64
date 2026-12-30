@@ -46,7 +46,7 @@ You need: nothing but Sector64 and a few disks of your own.
       program, at your usual window size: is the row of boxes and buttons
       easy to read, are the messages under it clear, and do Enter, F3 and
       Ctrl+F do what you'd expect? Only you can say how it reads and feels;
-      what the buttons do is tested. (EDIT-09, #177, unreleased)
+      what the buttons do is tested. (EDIT-09, #177, v1.0.25)
 
 ### At this PC: your desktop and shell
 
@@ -112,7 +112,7 @@ can't have.
       renumber a long BASIC program of your own and run that. The renumbering
       matches a C128's and a Plus/4's own RENUMBER in the automatic test, and
       the kept code is checked byte for byte, but only made-up programs have
-      been tried. (EDIT-09, #177, unreleased)
+      been tried. (EDIT-09, #177, v1.0.25)
 - [ ] **44.** Open an X64 from an old collection, change it, save it, and
       check it still opens in the program it came from. (FMT-18, #86, v1.0.17)
 - [ ] **45.** Open the CRT files in your collection. The hardware names and
@@ -177,7 +177,7 @@ You need: a GEOS boot disk, in VICE or on a C64.
       document in GEOS. The other pages should be whole, and GEOS shouldn't
       complain about the disk. By hand because no test here can run GEOS
       itself: the tests only check the file's blocks. (DISK-07, #178,
-      unreleased)
+      v1.0.25)
 
 ### CMD disks
 
@@ -186,7 +186,7 @@ You need: a GEOS boot disk, in VICE or on a C64.
       Partition box should list the partitions with their right names and
       kinds, and each should show its files. By hand because no such file
       was to hand and nothing here makes one: the tests use images built
-      from the published layout. (FMT-25, #179, unreleased)
+      from the published layout. (FMT-25, #179, v1.0.25)
 
 You need: CMD disk images with subdirectories, and a CMD drive (or VICE
 with CMD's ROM).
@@ -244,7 +244,7 @@ You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
       a stand-in written from the firmware's published API. The requests
       themselves have run on a real C64 Ultimate (firmware 1.1.0: it named
       itself, ran a program and took a D64 in drive A); the window, a D81
-      and loading from the mounted disk haven't. (TOOL-04, #180, unreleased)
+      and loading from the mounted disk haven't. (TOOL-04, #180, v1.0.25)
 
 ### SD card devices
 
@@ -346,7 +346,7 @@ You need: a real one: CI only builds it and takes a screenshot.
       and once moved to Applications. macOS may ask again whether to open it.
       (APP-26, #122, v1.0.21)
 
-Next free number: 91.
+Next free number: 96.
 
 ## Done
 

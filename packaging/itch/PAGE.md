@@ -76,8 +76,11 @@ ZIP files holding any of them.
 - Rename, reorder, lock and add separator lines, with undo
 - Check and repair damaged disks; the disk map shows which file owns each
   block
-- A sector editor, a hex editor and a BASIC editor
-- Start a disk in the VICE emulator with one click
+- Mend broken REL and GEOS files instead of losing them
+- A sector editor, a hex editor, and a BASIC editor with renumber, find and
+  replace
+- Start a disk in the VICE emulator with one click, or send it to a 1541
+  Ultimate, Ultimate 64 or C64 Ultimate over your network
 - Make an autostarting cartridge (CRT) or a tape image (TAP) from a program
 - Export a folder of disks for SD2IEC, Pi1541 or Kung Fu Flash, with names
   those devices take
