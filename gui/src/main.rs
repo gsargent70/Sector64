@@ -24,6 +24,7 @@ mod export_ui;
 mod files;
 mod frame;
 mod fullscreen;
+mod grow;
 mod hexedit;
 mod identify_ui;
 mod listing;
@@ -411,6 +412,8 @@ struct App {
     /// The colours of pictures and C64 screens, when they aren't the
     /// built-in ones (Settings; kept). APP-56.
     palette: Option<palette::Palette>,
+    /// The window widened for the preview or a second pane. APP-08.
+    grow: grow::Grow,
     full_screen: FullScreen,
     /// The `builtin_font` and `regular_font` the fonts were last loaded
     /// for, so a change reloads them.
@@ -843,6 +846,7 @@ impl eframe::App for App {
         eframe::set_value(storage, "theme", &self.theme.name());
         let palette = self.palette.as_ref().map(|p| (&p.name, p.colors));
         eframe::set_value(storage, "palette", &palette);
+        eframe::set_value(storage, "window_grown", &self.grown_to_keep());
         eframe::set_value(storage, "preview_mode", &self.preview_mode.name());
         self.save_updates(storage);
         let b = &self.basic;

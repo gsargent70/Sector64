@@ -69,13 +69,7 @@ pub(crate) fn preview_width(
     name: Option<&str>,
     cols: Cols,
 ) -> f32 {
-    let mono = egui::FontId::monospace(16.0);
-    let cw = ctx.fonts(|f| f.glyph_width(&mono, '0')).max(6.0);
-    let style = ctx.style();
-    let scroll = &style.spacing.scroll;
-    let bar = scroll.bar_width + scroll.bar_inner_margin + scroll.bar_outer_margin;
-    // Panel frame margins on both sides, plus a little slack.
-    let chrome = 2.0 * 8.0 + bar + 8.0;
+    let (cw, chrome) = preview_metrics(ctx);
 
     let content_chars = match mode {
         PreviewMode::Hex => preview
@@ -99,11 +93,39 @@ pub(crate) fn preview_width(
     // columns if possible, but keep at least ~20 characters of preview;
     // below that the list shortens names, then drops columns (`place_cols`).
     let screen = ctx.screen_rect().width();
-    let list_chrome = 2.0 * 8.0 + 2.0 * 8.0 + bar + 8.0;
-    let name = cols.name_chars.max(MIN_NAME_CHARS);
-    let list_full = cols.row_chars_with_name(name, true, true) as f32 * cw + list_chrome;
+    let list_full = list_width(ctx, cols);
     let floor = 20.0 * cw + chrome;
     want.min(screen - list_full).max(floor.min(want))
+}
+
+/// A character's width in the C64 font, and what the preview pane needs
+/// besides its text: the panel's margins, a scroll bar and a little slack.
+fn preview_metrics(ctx: &egui::Context) -> (f32, f32) {
+    let mono = egui::FontId::monospace(16.0);
+    let cw = ctx.fonts(|f| f.glyph_width(&mono, '0')).max(6.0);
+    let style = ctx.style();
+    let scroll = &style.spacing.scroll;
+    let bar = scroll.bar_width + scroll.bar_inner_margin + scroll.bar_outer_margin;
+    (cw, 2.0 * 8.0 + bar + 8.0)
+}
+
+/// The width that shows a listing's longest name and all its columns.
+pub(crate) fn list_width(ctx: &egui::Context, cols: Cols) -> f32 {
+    let (cw, chrome) = preview_metrics(ctx);
+    let name = cols.name_chars.max(MIN_NAME_CHARS);
+    cols.row_chars_with_name(name, true, true) as f32 * cw + chrome + 2.0 * 8.0
+}
+
+/// The width that shows a preview's lines whole: a full hex line, or 40
+/// columns of anything else. Its header shortens a long name instead.
+pub(crate) fn preview_whole(ctx: &egui::Context, mode: PreviewMode) -> f32 {
+    let (cw, chrome) = preview_metrics(ctx);
+    let chars = if mode == PreviewMode::Hex {
+        hexdump(&[0; 16], 16).trim_end().chars().count()
+    } else {
+        TEXT_PREVIEW_COLS
+    };
+    chars as f32 * cw + chrome
 }
 
 /// How many bytes the hex preview shows.

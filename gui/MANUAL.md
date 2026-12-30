@@ -450,6 +450,14 @@ bar to show it; the item lights up while the pane is open, and
 clicking it again hides the pane and returns the listing to the
 full window width.
 
+If the window is too narrow for the listing and the preview side
+by side, turning the preview on widens it, up to the width of the
+screen, and turning it off gives the width back. Dual Panes does
+the same. A window you've resized since, a maximized one and one
+that a tiling desktop sizes for you stay as they are. On Wayland,
+programs aren't told where their window is, so a wide one may run
+past the screen's right edge: move it left.
+
 When shown, the pane on the right shows the bytes of the selected
 file. Use the toggle in its header to switch views:
 

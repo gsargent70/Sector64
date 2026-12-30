@@ -91,6 +91,7 @@ impl App {
             {
                 app.theme = t;
             }
+            app.restore_grown(eframe::get_value(s, "window_grown").flatten());
             if let Some(Some((name, colors))) =
                 eframe::get_value::<Option<(String, palette::Rgb16)>>(s, "palette")
             {

@@ -59,6 +59,12 @@ You need: nothing but Sector64 and a few disks of your own.
       previews and the tool windows? The contrast is measured by a test;
       whether they're pleasant isn't. (APP-22, #187, unreleased)
 
+- [ ] **99.** On Windows, in a window that isn't maximized, turn the
+      preview on and off (View > Preview): the window should widen to show
+      both sides whole, stay on the screen, and go back. Try it on a second
+      monitor too. Only Linux desktops could be tried here. (APP-08, #189,
+      unreleased)
+
 ### At this PC: your desktop and shell
 
 You need: Sector64 installed with `packaging/install.sh`.

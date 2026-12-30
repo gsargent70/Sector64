@@ -83,6 +83,10 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   `palette::current()` in its key. The theme in use is a
   thread-local. `c64::accent()` fills carry `bg()` text; `select()` and
   `accent_dim()` fills carry `text()` or `bright()`.
+- **Window width (APP-08, `grow.rs`):** `fit_window`, at the end of each
+  frame, sees the preview or second pane go on or off, however it was done,
+  and resizes the window. `SECTOR64_DEBUG=grow=6` toggles the preview on
+  and off by itself for a live check (don't add `mode=`, which turns it on).
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
   `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating

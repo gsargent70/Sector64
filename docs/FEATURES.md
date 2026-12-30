@@ -228,7 +228,7 @@ Checking and inspecting a disk's structure.
 | APP-05 | File / Disk / Preview / Help menus with shortcut hints; disk logo | S | Done v1.0.8 | |
 | APP-06 | Dual-pane view: two disks side by side, Tab to switch | M | Done v1.0.9 | |
 | APP-07 | Background loading with a progress bar | M | Done v1.0.15 | Open, Open Recent, drops and the unsaved-changes prompt read and decode on a thread; an OPENING overlay (after 150 ms) shows bytes read, then Decoding, with Cancel; the result goes to the pane that asked; a failed open now keeps the pane |
-| APP-08 | Grow the window to fit the preview or long names | S | Planned | |
+| APP-08 | Grow the window to fit the preview or long names | S | Done (unreleased, #189) | the user's choice, 2026-12-30: turning the preview or Dual Panes on widens a window too narrow for both sides, never wider than the screen; turning it off gives the width back, also after a restart; it never moves while browsing, and a window resized by hand since is left alone; checked live on floating and tiled Wayland and on X11; Wayland doesn't say where a window is, so one near the right edge can run past it; `gui/src/grow.rs` |
 | APP-09 | macOS build: universal, unsigned Sector64.app and CLI tools in a zip | M | Done v1.0.11 | CI builds, tests and starts it; v1.0.11 (Intel) tried by hand on macOS 14, incl. Run in VICE: all worked; Apple Silicon not tried by hand |
 | APP-14 | Menus regrouped as File / Edit / View / Tools / Help; Quit, Select All (Ctrl+A), Preview (Ctrl+P), F1, Help pages for shortcuts and About | S | Done v1.0.13 | from the 2026-11 review: File held 19 items |
 | APP-15 | Retire the Copy window: Dual Panes does all it did | S | Done v1.0.13 | Copy window from EDIT-04 (v1.0.7) predates Dual Panes (APP-06, v1.0.9) |

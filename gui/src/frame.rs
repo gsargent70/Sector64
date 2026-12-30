@@ -1605,6 +1605,7 @@ impl App {
             self.asking_ui(ctx);
         }
         self.note_esc_taken(ctx);
+        self.fit_window(ctx);
     }
 }
 

@@ -917,3 +917,155 @@ fn the_start_screen_stays_clear_of_the_preview_pane() {
         }
     }
 }
+
+/// APP-08: turning the preview or Dual Panes on widens a window that's too
+/// narrow, to the screen's width at most; turning it off gives the width
+/// back; browsing never moves it.
+#[test]
+fn the_window_widens_for_the_preview_and_gives_the_width_back() {
+    /// A desktop: one screen, a window that does as it's asked.
+    struct Desk {
+        ctx: egui::Context,
+        at: egui::Pos2,
+        size: egui::Vec2,
+        screen: f32,
+        tells_place: bool,
+        maximized: bool,
+        obeys: bool,
+        asked: usize,
+    }
+    impl Desk {
+        fn frames(&mut self, app: &mut App) {
+            for _ in 0..3 {
+                let rect = egui::Rect::from_min_size(self.at, self.size);
+                let mut input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
+                    ..Default::default()
+                };
+                let info = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+                info.monitor_size = Some(egui::vec2(self.screen, 1080.0));
+                info.maximized = Some(self.maximized);
+                if self.tells_place {
+                    info.inner_rect = Some(rect);
+                    info.outer_rect = Some(rect.expand2(egui::vec2(4.0, 0.0)));
+                }
+                let out = self.ctx.run(input, |ctx| app.frame_ui(ctx));
+                for c in &out.viewport_output[&egui::ViewportId::ROOT].commands {
+                    match c {
+                        egui::ViewportCommand::InnerSize(s) => {
+                            self.asked += 1;
+                            if self.obeys {
+                                self.size = *s;
+                            }
+                        }
+                        egui::ViewportCommand::OuterPosition(p) => {
+                            self.at = *p + egui::vec2(4.0, 0.0);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    let desk = |screen: f32| {
+        let ctx = egui::Context::default();
+        load_c64_font(&ctx);
+        apply_c64_theme(&ctx);
+        Desk {
+            ctx,
+            at: egui::pos2(404.0, 50.0),
+            size: egui::vec2(700.0, 500.0),
+            screen,
+            tells_place: true,
+            maximized: false,
+            obeys: true,
+            asked: 0,
+        }
+    };
+
+    // A big screen: wide enough for both, and back.
+    let mut d = desk(4000.0);
+    let mut app = app_with_disk();
+    app.preview_mode = PreviewMode::Text;
+    d.frames(&mut app);
+    assert_eq!(d.asked, 0, "not as it starts");
+    app.toggle_preview();
+    d.frames(&mut app);
+    let text = d.size.x;
+    assert!(text > 1000.0 && text < 1700.0, "{text}");
+    assert_eq!((d.size.y, d.at.x), (500.0, 404.0));
+    // Browsing, and another mode, leave it alone.
+    app.pane.selected = Some(0);
+    app.preview_mode = PreviewMode::Hex;
+    d.frames(&mut app);
+    assert_eq!(d.asked, 1);
+    // From the preview to two panes, then off: the first width comes back.
+    app.toggle_dual();
+    d.frames(&mut app);
+    assert!(d.size.x >= text);
+    app.toggle_dual();
+    d.frames(&mut app);
+    assert_eq!(d.size.x, 700.0);
+
+    // Kept over a restart.
+    app.toggle_preview();
+    d.frames(&mut app);
+    assert!(d.size.x > 1500.0, "a hex line: {}", d.size.x);
+    let mut store = MemStorage::default();
+    eframe::App::save(&mut app, &mut store);
+    let mut app = App::new(&[], Some(&store));
+    let n = d.asked;
+    d.frames(&mut app);
+    assert_eq!(d.asked, n);
+    app.toggle_preview();
+    d.frames(&mut app);
+    assert_eq!(d.size.x, 700.0);
+
+    // Resized by hand meanwhile: left as it is.
+    app.toggle_preview();
+    d.frames(&mut app);
+    d.size.x = 1234.0;
+    app.toggle_preview();
+    d.frames(&mut app);
+    assert_eq!(d.size.x, 1234.0);
+
+    // A small screen: its whole width, moved left to fit, and back.
+    let mut d = desk(1280.0);
+    let mut app = app_with_disk();
+    d.frames(&mut app);
+    app.toggle_preview();
+    d.frames(&mut app);
+    assert_eq!((d.at.x, d.size.x), (4.0, 1272.0), "with its edges");
+    app.toggle_preview();
+    d.frames(&mut app);
+    assert_eq!((d.at.x, d.size.x), (404.0, 700.0));
+
+    // Wide enough already, maximized, or a desktop that doesn't obey.
+    let mut d = desk(4000.0);
+    d.size.x = 3000.0;
+    d.frames(&mut app);
+    app.toggle_preview();
+    d.frames(&mut app);
+    app.toggle_preview();
+    d.frames(&mut app);
+    d.size.x = 700.0;
+    d.maximized = true;
+    app.toggle_dual();
+    d.frames(&mut app);
+    app.toggle_dual();
+    d.frames(&mut app);
+    assert_eq!(d.asked, 0);
+    d.maximized = false;
+    d.obeys = false;
+    app.toggle_dual();
+    d.frames(&mut app);
+    app.toggle_dual();
+    d.frames(&mut app);
+    assert_eq!((d.asked, d.size.x), (1, 700.0));
+    // Where the desktop doesn't say where the window is (Wayland).
+    d.obeys = true;
+    d.tells_place = false;
+    app.toggle_dual();
+    d.frames(&mut app);
+    assert!(d.size.x > 1000.0 && d.at.x == 404.0);
+}

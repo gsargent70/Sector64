@@ -7,7 +7,8 @@
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
 //! · `show=open|drive|help|map|sector|find|basic|basiclist|compare|validate|health|identify|export|collection|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size)
-//! · `theme=Light` · `tab=N` (show that tab) · `fullscreen=N` (back to a window after N seconds).
+//! · `theme=Light` · `tab=N` (show that tab) · `fullscreen=N` (back to a window after N seconds)
+//! · `grow=N` (turn the preview on after N seconds and off after 2N).
 
 use crate::*;
 
@@ -17,6 +18,8 @@ pub(crate) struct DebugHooks {
     pending: Option<Vec<String>>,
     /// When to leave full screen again.
     windowed_at: Option<std::time::Instant>,
+    /// When to turn the preview on or off, the next one last.
+    preview_at: Vec<std::time::Instant>,
 }
 
 impl DebugHooks {
@@ -26,6 +29,7 @@ impl DebugHooks {
                 .ok()
                 .map(|v| v.split(';').map(|s| s.trim().to_string()).collect()),
             windowed_at: None,
+            preview_at: Vec::new(),
         }
     }
 }
@@ -38,6 +42,13 @@ impl App {
             if std::time::Instant::now() >= at {
                 self.debug.windowed_at = None;
                 self.toggle_full_screen(ctx);
+            }
+        }
+        if let Some(&at) = self.debug.preview_at.last() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            if std::time::Instant::now() >= at {
+                self.debug.preview_at.pop();
+                self.toggle_preview();
             }
         }
         if self.loading.is_some() {
@@ -85,6 +96,11 @@ impl App {
                     self.toggle_full_screen(ctx);
                     let after = std::time::Duration::from_secs(value.parse().unwrap_or(3600));
                     self.debug.windowed_at = Some(std::time::Instant::now() + after);
+                }
+                "grow" => {
+                    let n = std::time::Duration::from_secs(value.parse().unwrap_or(3));
+                    let now = std::time::Instant::now();
+                    self.debug.preview_at = vec![now + 2 * n, now + n];
                 }
                 "zoom" => {
                     if let Ok(z) = value.parse::<f32>() {
