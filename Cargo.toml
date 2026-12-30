@@ -2,8 +2,24 @@
 name = "sector64"
 version = "1.0.25"
 edition = "2021"
-description = "Clean-room reader for Commodore 1541 D64 disk images"
+rust-version = "1.90"
+description = "Read, write, check and convert Commodore disk images (D64, D71, D81, G64 and more) and archives"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/gsargent70/Sector64"
+readme = "docs/CRATE.md"
+keywords = ["commodore", "c64", "d64", "disk-image", "retrocomputing"]
+categories = ["parser-implementations", "filesystem", "command-line-utilities", "emulators"]
+# What crates.io gets: the library, the tools and three examples. The tests
+# need VICE, samples and files outside the crate.
+include = [
+    "/src",
+    "/docs/CRATE.md",
+    "/examples/list.rs",
+    "/examples/make_disk.rs",
+    "/examples/basic_listing.rs",
+    "/CLI.md",
+    "/LICENSE-*",
+]
 
 # No external dependencies: the crate builds offline and has no supply chain.
 [dependencies]

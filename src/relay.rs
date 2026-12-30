@@ -1,9 +1,9 @@
 //! Re-laying a disk: every file written again, in directory order, laid out
-//! as the drive lays out a new file (see [`crate::alloc`]). It undoes years
+//! as the drive lays out a new file (see `alloc.rs`). It undoes years
 //! of saving and scratching that leave a file's blocks scattered, and gives
 //! files another tool wrote one block after another the drive's own
 //! spacing, so the disk is as the drive itself would have written it. (A
-//! stock 1541 loads them about as fast either way; see [`crate::alloc`].)
+//! stock 1541 loads them about as fast either way; see `alloc.rs`.)
 //!
 //! Only the files move. Everything else stays exactly where it is: the
 //! header, the BAM's other bytes, a GEOS disk's border block, blocks marked

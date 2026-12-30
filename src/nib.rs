@@ -9,7 +9,7 @@
 //! scheme.
 //!
 //! The tracks are GCR like a [`G64`](crate::g64)'s, and decode the same way
-//! once the repeated part is cut off ([`one_turn`]). Every access is
+//! once the repeated part is cut off (`one_turn`). Every access is
 //! bounds-checked, so no malformed file can panic.
 
 use crate::error::{Error, Result};

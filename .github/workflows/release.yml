@@ -112,6 +112,17 @@ jobs:
           name: screenshot-${{ matrix.runner }}
           path: screenshots
 
+  # CLI-12: what crates.io and docs.rs would get. Nothing is published here.
+  crate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Check the crate
+        run: sh packaging/check-crate.sh
+
   # The signing script, tried on every untagged build with a throwaway
   # password-protected key, the way the publish job uses the real one.
   sign-check:

@@ -518,7 +518,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   on `ubuntu-24.04`: 22.04 has no `minisign` package.
 - **Releases go out every Friday** (from v1.0.21, the user's choice), with whatever is merged by then.
 - To cut a release:
-  1. In a PR, bump `version` in **both** `Cargo.toml` and `gui/Cargo.toml`.
+  1. In a PR, bump `version` in **both** `Cargo.toml` and `gui/Cargo.toml`,
+     and in `docs/CRATE.md`'s *Versions*.
   2. After merging, tag the merge commit `vX.Y.Z` and push the tag.
   3. Once the workflow finishes, replace the generated notes with
      hand-written ones (`gh release edit --notes-file`).
@@ -536,6 +537,13 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
      the page. `PAGE.md` also lists the theme colours and how the banner,
      cover (`make_art.py`) and screenshots (`make-screenshots.sh`, made-up
      disks from `make_demo.py`) are made.
+
+- **crates.io (CLI-12):** the core crate is `sector64`; the GUI has
+  `publish = false`. `docs/CRATE.md` is its front page there and on docs.rs
+  (`lib.rs` includes it, so its code runs as doc tests). `include` in
+  `Cargo.toml` lists what goes in; `sh packaging/check-crate.sh` checks it
+  and publishes nothing. `cargo publish` can't be undone and needs the
+  user's account: they run it, after the release, from the tag.
 
 ## Rules
 

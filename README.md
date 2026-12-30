@@ -24,6 +24,9 @@ job with those failure modes designed out:
   every link is bounds-checked.
 - `#![forbid(unsafe_code)]`, overflow checks on in release, zero dependencies.
 
+Using it from Rust: [docs/CRATE.md](docs/CRATE.md) has an overview, and
+`examples/` has three small programs.
+
 ## Supported
 
 - 35- and 40-track images, with or without the trailing per-block error map
