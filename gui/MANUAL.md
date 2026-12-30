@@ -179,8 +179,8 @@ the right and the listing makes room for it:
   Hover over one for its name and shortcut. View > Toolbar hides
   it.
 - Menu bar (top):
-    File     New, Open, Open Recent, Save, Save As, Convert
-             To, Add Files, Extract Selected, Extract as Text,
+    File     New, Open, Open Recent, New Tab, Close Tab, Save,
+             Save As, Convert To, Add Files, Extract Selected, Extract as Text,
              Extract All and Quit.
     Edit     Undo, Redo, Rename, Delete, Select All, Move Up,
              Move Down, Add Separator, Add Boot Menu, Type and
@@ -199,6 +199,9 @@ the right and the listing makes room for it:
     Help     this manual, its keyboard shortcuts on their own,
              About (the version you're running) and Check for
              Updates (see 19).
+- Tabs: with two or more disks or archives open, a row of tabs
+  above the listing, one for each (see 4). A dot marks one with
+  unsaved changes, and the cross closes it.
 - Header row: the disk/archive title and, for disks, blocks
   free. Shown as the first line of the listing.
 - Filter box: live name filter.
@@ -218,14 +221,36 @@ the right and the listing makes room for it:
 
 Five ways:
 
-  - Menu:  File > Open…  (or press Ctrl+O), then pick a file
-    (a .zip too; see "ZIP files" in section 2).
+  - Menu:  File > Open…  (or press Ctrl+O), then pick a file, or
+    several (a .zip too; see "ZIP files" in section 2).
   - Recent files:  File > Open Recent, or click a name under
     RECENT FILES on the start screen.
-  - Launch argument:  sector64-gui <path>
+  - Launch argument:  sector64-gui <path> …
   - Drag a disk image or archive onto the window.
   - Double-click it in your file manager (Linux and Windows; see
     "Opening files by double-clicking" below).
+
+TABS
+
+  Each file opens in a tab of its own, so opening one never
+  replaces what's open. The row of tabs shows above the listing
+  once there are two:
+
+    [ demo.d64 x ][ backup.d81 x ][ • games.d64 x ]
+
+  Click a tab to show it, or press Ctrl+Tab (Ctrl+Shift+Tab goes
+  the other way; on a Mac too it's Ctrl, not Cmd). Each keeps its
+  own selection, sort, filter, undo history and unsaved changes; a
+  dot marks one that has some. Hover over it for the full path.
+  The cross, a middle click or Ctrl+W closes it, asking first
+  about unsaved changes. File > New Tab (Ctrl+T) shows an empty
+  one, with the recent files.
+
+  Opening a file that's open already shows its tab. If the file
+  has changed since, and you haven't changed it here, it's read
+  again. A disk image opened from a ZIP's list gets a tab beside
+  the list. Up to 40 files open at once; if any can't be opened,
+  the status line says which and why.
 
 OPENING FILES BY DOUBLE-CLICKING
 
@@ -250,13 +275,13 @@ share a name, the folder each is in is shown after it. A file
 that has been moved or deleted is dropped from the list when you
 pick it. "Clear list", at the bottom of the menu, empties it.
 
-Dragging opens the file only when nothing editable is open (the
+Dragging opens the file only when nothing editable is showing (the
 start screen, or a read-only file such as an ARC or G64). With an
-editable disk or a new archive open, dropped files are added to
-it instead (see 8). If you drop several files, the first is
-opened and the rest are ignored. A dropped folder becomes a new
+editable disk or a new archive showing, dropped files are added to
+it instead (see 8). If you drop several files, each opens in a
+tab. A dropped folder becomes a new
 disk of its files (see "A DISK FROM A FOLDER" in 8), or, onto an
-open disk, adds them.
+editable disk, adds them.
 
 On Linux, drag-and-drop works only when Sector64 runs on X11; see
 "Drag-and-drop on Linux (Wayland)" in section 20.
@@ -706,7 +731,7 @@ CREATING A NEW DISK
 A DISK FROM A FOLDER
 
   File > New ▸ > Disk from Folder…, or dropping a folder on the
-  window with nothing editable open, makes a new disk of the
+  window with nothing editable showing, makes a new disk of the
   folder's files: in name order, each named and typed as Add
   Files does it (below), the disk named after the folder. It's a
   D64, or a D81 when they don't fit on one. Folders inside it,
@@ -837,14 +862,16 @@ UNDO AND REDO
 
 THE UNSAVED-CHANGES GUARD
 
-  If a disk has unsaved edits, or a new archive has files that
-  aren't saved, and you try to open another file, start a new
-  disk or archive, or close the window, Sector64 asks first:
+  Opening a file, or making a new disk or archive, never replaces
+  what's open: it gets a tab of its own (see 4). If a disk has
+  unsaved edits, or a new archive has files that aren't saved, and
+  you close its tab or the window, Sector64 asks first:
       Save first   — saves, then continues. A new archive asks
                      where to save it, as Save As… does.
       Discard      — throws the edits away and continues.
       Cancel       — stays where you are.
-  Closing the window is held until you answer. A new archive's
+  Closing the window is held until you answer, and asks about
+  every tab with unsaved changes at once, by name. A new archive's
   title says "(unsaved)" or "(saved)"; undoing back to what was
   saved counts as saved.
 
@@ -1338,7 +1365,7 @@ Files are copied between two disks with two panes side by side
 The pane you copy from can show any disk or archive, read-only
 ones included (G64, D2M, Zip-Code, T64, ARC...), so this is also
 how you put files from an archive onto a disk. Open other files
-in that pane one after another to gather files from several
+in that pane, each in its own tab, to gather files from several
 sources onto one disk. To copy the other way, focus the other
 pane and press F5 there.
 
@@ -1404,6 +1431,10 @@ can also start with two files open side by side:
 
     sector64-gui games.d64 blank.d64
 
+With three files or more, each opens in a tab of one pane. Each
+pane has its own tabs, and Ctrl+Tab goes through the focused
+one's.
+
 COPYING BETWEEN THE PANES
 
 Select files in the focused pane (Ctrl-click or Shift-click for
@@ -1461,8 +1492,8 @@ shows the focused pane's selection. Choosing Dual Panes again
 brings the other pane back and hides the preview.
 
 When you quit, Sector64 asks about unsaved changes in either
-pane. Turning Dual Panes off (or Preview on) hides the other
-pane but keeps its disk open, unsaved changes included, for when
+pane, in all their tabs. Turning Dual Panes off (or Preview on) hides the other
+pane but keeps its disks open, unsaved changes included, for when
 you turn Dual Panes back on.
 
 
@@ -1804,7 +1835,12 @@ early. The most recent few are shown at once.
 On a Mac, use Cmd for Ctrl (see "On a Mac" in section 20).
 
     Ctrl+N      New disk image (opens the New Disk dialog)
-    Ctrl+O      Open a file
+    Ctrl+O      Open files, each in a tab
+    Ctrl+T      New tab
+    Ctrl+W      Close this tab (asks about unsaved changes first)
+    Ctrl+Tab / Ctrl+Shift+Tab
+                The next tab / the one before (also Ctrl+PgDn
+                and Ctrl+PgUp; Ctrl, not Cmd, on a Mac)
     Ctrl+S      Save the open disk
     Ctrl+Q      Quit (asks about unsaved changes first)
     Ctrl+Z      Undo the last edit

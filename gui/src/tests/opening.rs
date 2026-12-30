@@ -180,7 +180,7 @@ fn a_slow_load_covers_the_window_with_its_progress() {
 }
 
 /// A ZIP of stored members, built from the ZIP layout.
-fn stored_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
+pub(super) fn stored_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     let crc = sector64::inflate::crc32;
     let (mut out, mut central) = (Vec::new(), Vec::new());
     for (name, data) in files {

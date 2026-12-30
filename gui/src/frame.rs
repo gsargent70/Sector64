@@ -48,7 +48,7 @@ impl App {
         let enter_in_field = ctx.wants_keyboard_input();
 
         // Guard the window close against unsaved disk edits.
-        let any_dirty = self.pane.is_dirty() || self.back.is_dirty();
+        let any_dirty = self.any_unsaved();
         #[cfg(target_os = "macos")]
         if mac::quit_refused(any_dirty) {
             if self.confirm.is_none() {
@@ -174,6 +174,8 @@ impl App {
         // Reordering works on directory order, so not while sorted.
         let in_dir_order = self.pane.sort.is_none();
         let back_editable = self.back.editable();
+        let many_tabs = self.tabs.count() > 1;
+        let can_close = many_tabs || !self.pane.nothing_open();
 
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             ui.add_space(2.0);
@@ -269,6 +271,26 @@ impl App {
                             },
                         );
                     });
+                    ui.separator();
+                    if menu_entry(
+                        ui,
+                        !self.pane.nothing_open(),
+                        entry(&ic.blank, "New Tab", "Ctrl+T"),
+                        "an empty tab beside what's open (opening a file makes \
+                         its own)",
+                        "this tab is empty already",
+                    ) {
+                        acts.push(Act::NewTab);
+                    }
+                    if menu_entry(
+                        ui,
+                        can_close,
+                        entry(&ic.blank, "Close Tab", "Ctrl+W"),
+                        "close this disk or archive, asking first about unsaved changes",
+                        "nothing is open to close",
+                    ) {
+                        acts.push(Act::CloseThisTab);
+                    }
                     ui.separator();
                     if menu_entry(
                         ui,
@@ -1191,6 +1213,7 @@ impl App {
         let mut back_rect = None;
         egui::CentralPanel::default().show(ctx, |ui| {
             let mut focused = |ui: &mut egui::Ui, acts: &mut Vec<Act>| {
+                self.tab_strip(ui, if self.focus_right { "right" } else { "left" }, acts);
                 pane_ui(
                     ui,
                     &ic,
@@ -1225,6 +1248,7 @@ impl App {
                                 }
                             } else {
                                 let side = if k == 1 { "right" } else { "left" };
+                                self.back_tab_strip(ui, side, &mut acts);
                                 pane_ui(
                                     ui,
                                     &ic,
@@ -1294,8 +1318,8 @@ impl App {
         self.unsaved_window(ctx);
 
         // Drag-and-drop. With an editable disk or a new archive open, dropped
-        // host files are added to it; otherwise the first dropped file is
-        // opened as a disk image or archive.
+        // host files are added to it; otherwise each is opened as a disk image
+        // or archive, in a tab.
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw
                 .dropped_files
@@ -1316,8 +1340,8 @@ impl App {
         }
         if drop_editable && !dropped.is_empty() {
             acts.push(Act::AddPaths(dropped));
-        } else if let Some(first) = dropped.first() {
-            acts.push(Act::OpenDropped(first.clone(), dropped.len() - 1));
+        } else if !dropped.is_empty() {
+            acts.push(Act::OpenFiles(dropped));
         }
 
         // Keyboard shortcuts. Single-key actions are suppressed while a text
@@ -1332,8 +1356,30 @@ impl App {
             .and_then(|s| self.pane.nodes.get(s))
             .map(|x| x.name.clone());
         let order = self.pane.sorted_order(&filter);
+        // Ctrl+Tab goes through this pane's tabs (Ctrl on a Mac too, as its
+        // Cmd+Tab changes programs), and so do Ctrl+PageDown and PageUp.
+        let step = ctx.input(|i| {
+            let tab = i.modifiers.ctrl && i.key_pressed(egui::Key::Tab);
+            let next = tab && !i.modifiers.shift
+                || i.modifiers.command && i.key_pressed(egui::Key::PageDown);
+            let last =
+                tab && i.modifiers.shift || i.modifiers.command && i.key_pressed(egui::Key::PageUp);
+            (next || last).then_some(next)
+        });
+        // Not while a question or a dialog is about the tab that's showing.
+        let tabs_held = self.confirm.is_some()
+            || self.loading.is_some()
+            || self.show_new_disk
+            || self.show_disk_name
+            || self.name_edit.is_some()
+            || self.file_props.is_some();
+        if let Some(right) = step.filter(|_| !tabs_held) {
+            acts.push(Act::StepTab(right));
+        }
         if tab_switch {
             acts.push(Act::FocusOther);
+        }
+        if tab_switch || step.is_some() {
             // Tab also moves egui's keyboard focus to the next widget; undo
             // that so the keys keep working on the list.
             ctx.memory_mut(|m| {
@@ -1345,6 +1391,18 @@ impl App {
         ctx.input(|i| {
             if i.modifiers.command && i.key_pressed(egui::Key::O) {
                 acts.push(Act::OpenDialog);
+            }
+            if i.modifiers.command && i.key_pressed(egui::Key::T) && !tabs_held {
+                acts.push(Act::NewTab);
+            }
+            // (In a text field Ctrl+W deletes the word before the cursor.)
+            if i.modifiers.command
+                && i.key_pressed(egui::Key::W)
+                && can_close
+                && !tabs_held
+                && !typing
+            {
+                acts.push(Act::CloseThisTab);
             }
             if i.modifiers.command && i.key_pressed(egui::Key::N) {
                 self.show_new_disk = true;

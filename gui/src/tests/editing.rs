@@ -633,12 +633,12 @@ fn undo_works_on_a_new_archive_and_opening_clears_history() {
     app.undo();
     assert_eq!(names(&app), ["A"]);
     app.apply(Act::NewArchive);
-    assert!(
-        matches!(app.confirm, Some(Confirm::NewArchive)),
-        "asks first"
-    );
-    app.new_archive(); // what Discard does
     assert!(app.pane.undo.is_empty() && app.pane.redo.is_empty());
+    // The first one is in its own tab, history and all.
+    app.apply(Act::ShowTab(0));
+    assert_eq!(names(&app), ["A"]);
+    app.redo();
+    assert_eq!(names(&app), ["A", "B"]);
 }
 
 #[test]
@@ -654,15 +654,10 @@ fn a_new_archive_with_files_counts_as_unsaved_until_saved() {
         "The new archive has unsaved changes."
     );
 
-    // Open, New disk and New archive all ask first.
-    app.apply(Act::OpenDropped(PathBuf::from("x.d64"), 0));
-    assert!(matches!(app.confirm, Some(Confirm::OpenFile(_))));
-    for act in [Act::Create, Act::NewArchive] {
-        app.confirm = None;
-        app.apply(act);
-        assert!(app.confirm.is_some());
-        assert_eq!(app.pane.nodes.len(), 1, "nothing replaced yet");
-    }
+    // Closing it asks first.
+    app.apply(Act::CloseThisTab);
+    assert!(matches!(app.confirm, Some(Confirm::CloseTab)));
+    assert_eq!(app.pane.nodes.len(), 1, "nothing closed yet");
     app.confirm = None;
 
     // Once saved (as save_archive records it), it's clean, until it
@@ -795,17 +790,17 @@ fn new_disk_formats_say_how_many_blocks_are_free() {
 }
 
 #[test]
-fn a_new_disk_or_archive_asks_before_replacing_unsaved_changes() {
+fn a_new_disk_or_archive_leaves_unsaved_changes_in_their_tab() {
     for act in [Act::Create, Act::NewArchive] {
         let mut app = app_with_disk();
         app.add("KEEP ME".into(), &[1, 8, 0]);
         assert!(app.pane.is_dirty());
         app.apply(act);
-        assert!(matches!(
-            app.confirm,
-            Some(Confirm::NewDisk | Confirm::NewArchive)
-        ));
-        assert_eq!(app.pane.nodes.len(), 1, "nothing replaced yet");
+        assert!(app.confirm.is_none(), "nothing is lost, so nothing to ask");
+        assert!(app.pane.nodes.is_empty());
+        app.apply(Act::ShowTab(0));
+        assert_eq!(names(&app), ["KEEP ME"]);
+        assert!(app.pane.is_dirty());
     }
 }
 
@@ -1211,7 +1206,7 @@ fn a_folder_becomes_a_disk_or_goes_onto_the_open_one() {
 
     // Dropped (or picked) with nothing open: a new, unsaved D64.
     let mut app = App::default();
-    app.apply(Act::OpenDropped(src.clone(), 0));
+    app.apply(Act::OpenFiles(vec![src.clone()]));
     assert_eq!(names(&app), ["NOTES", "PONG"]);
     let ed = app.pane.disk.as_ref().unwrap();
     assert!(ed.dirty && ed.path.is_none());
@@ -1242,7 +1237,7 @@ fn a_folder_becomes_a_disk_or_goes_onto_the_open_one() {
         std::fs::write(big.join(format!("part{i}.prg")), vec![0u8; 80_000]).unwrap();
     }
     let mut app = App::default();
-    app.apply(Act::OpenDropped(big, 0));
+    app.apply(Act::OpenFiles(vec![big]));
     assert!(app.status.starts_with("Made a D81"), "{}", app.status);
     let _ = std::fs::remove_dir_all(&dir);
 }

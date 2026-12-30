@@ -48,11 +48,9 @@ pub(crate) struct Asking {
 
 /// "Save first" in the unsaved-changes question, whose saves may each ask
 /// where to: how far it has got.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SaveFirst {
-    Pane,
-    Back,
-    Finish,
+pub(crate) struct SaveFirst {
+    /// The panes still to save.
+    left: std::collections::VecDeque<Slot>,
 }
 
 impl App {
@@ -199,12 +197,16 @@ impl App {
         }
     }
 
-    /// Do `f` with the other pane in the focused one's place, and the same
+    /// Do `f` with another pane in the focused one's place, and the same
     /// for what it does once its question is answered.
-    fn with_back(&mut self, f: impl FnOnce(&mut App)) {
-        fn swap(app: &mut App) {
-            std::mem::swap(&mut app.pane, &mut app.back);
-        }
+    fn with_slot(&mut self, slot: Slot, f: impl FnOnce(&mut App)) {
+        let swap = move |app: &mut App| {
+            let mut pane = std::mem::take(&mut app.pane);
+            if let Some(other) = app.slot(slot).filter(|_| slot != Slot::Here) {
+                std::mem::swap(&mut pane, other);
+            }
+            app.pane = pane;
+        };
         let asked_before = self.asking.is_some();
         swap(self);
         f(self);
@@ -225,40 +227,42 @@ impl App {
         }
     }
 
+    /// "Save first" was chosen: these are the panes to save.
+    pub(crate) fn start_save_first(&mut self, ctx: &egui::Context) {
+        let left = self.slots_at_risk().into();
+        self.save_first = Some(SaveFirst { left });
+        self.save_first(ctx);
+    }
+
+    /// The panes the unsaved-changes question is about: every one with
+    /// unsaved changes when quitting, else the showing one.
+    pub(crate) fn slots_at_risk(&self) -> Vec<Slot> {
+        let mut slots = self.unsaved_slots();
+        if !matches!(self.confirm, Some(Confirm::Quit)) {
+            slots.retain(|&s| s == Slot::Here);
+        }
+        slots
+    }
+
     /// "Save first": save each pane that needs it, one question at a time,
     /// then do what was waiting, if everything was saved.
     pub(crate) fn save_first(&mut self, ctx: &egui::Context) {
         while self.asking.is_none() {
-            let Some(stage) = self.save_first else {
+            let Some(saving) = &mut self.save_first else {
                 return;
             };
-            let quitting = matches!(self.confirm, Some(Confirm::Quit));
-            match stage {
-                SaveFirst::Pane => {
-                    self.save_first = Some(SaveFirst::Back);
-                    if self.pane.is_dirty() {
-                        self.save_pane();
-                    }
-                }
-                SaveFirst::Back => {
-                    self.save_first = Some(SaveFirst::Finish);
-                    if quitting && self.back.is_dirty() {
-                        self.with_back(App::save_pane);
-                    }
-                }
-                SaveFirst::Finish => {
-                    self.save_first = None;
-                    if self.pane.is_dirty() || quitting && self.back.is_dirty() {
-                        return;
-                    }
-                    match self.confirm.take() {
-                        Some(Confirm::OpenFile(p)) => self.start_open(p, None),
-                        Some(Confirm::NewDisk) => self.create_disk(),
-                        Some(Confirm::NewArchive) => self.new_archive(),
-                        Some(Confirm::Quit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
-                        None => {}
-                    }
-                }
+            if let Some(slot) = saving.left.pop_front() {
+                self.with_slot(slot, App::save_pane);
+                continue;
+            }
+            self.save_first = None;
+            if !self.slots_at_risk().is_empty() {
+                return;
+            }
+            match self.confirm.take() {
+                Some(Confirm::CloseTab) => self.drop_tab(),
+                Some(Confirm::Quit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                None => {}
             }
         }
     }

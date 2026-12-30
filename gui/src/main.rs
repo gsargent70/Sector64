@@ -32,14 +32,15 @@ mod mac;
 mod preview;
 mod sector;
 mod settings_ui;
+mod tabs;
 #[cfg(test)]
 mod test_temp;
 #[cfg(test)]
 mod tests;
 mod toolbar;
+mod tools;
 mod ultimate;
 mod ultimate_ui;
-mod tools;
 mod update;
 mod update_ui;
 mod vice;
@@ -55,6 +56,7 @@ use fullscreen::*;
 use hexedit::*;
 use listing::*;
 use preview::*;
+use tabs::*;
 use tools::*;
 use update_ui::*;
 use vice::*;
@@ -206,24 +208,25 @@ pub(crate) struct GalleryPic {
     tex: egui::TextureHandle,
 }
 
-/// A pending action blocked by unsaved changes.
+/// A pending action blocked by unsaved changes. (Opening and making things
+/// never are: they go in a tab of their own.)
 enum Confirm {
-    /// Open this file once the user discards changes.
-    OpenFile(PathBuf),
     /// Quit once the user discards changes.
     Quit,
-    /// Start the new disk set up in the New Disk dialog.
-    NewDisk,
-    /// Start a new, empty archive.
-    NewArchive,
+    /// Close the focused pane's showing tab.
+    CloseTab,
 }
 
 /// One open disk or archive and everything about how it's listed: the
 /// files, the selection, sort and filter, undo history and preview caches.
 #[derive(Default)]
 struct Pane {
+    /// Tells this tab from every other one opened since the start.
+    id: u64,
     /// Path of the open file (shown on the "Open:" line).
     opened_path: Option<String>,
+    /// The ZIP member this is, when it was opened from a ZIP's listing.
+    member: Option<String>,
     /// The listing's heading (disk name and ID, or what kind of archive).
     title: String,
     nodes: Vec<Node>,
@@ -284,6 +287,13 @@ struct App {
     pane: Pane,
     /// The other pane in dual-pane view. Focusing it swaps it with `pane`.
     back: Pane,
+    /// The focused side's tabs that aren't showing, and the other side's.
+    tabs: Tabs,
+    back_tabs: Tabs,
+    /// The last tab's `Pane::id`.
+    last_tab: u64,
+    /// Files still to open after the one that's loading.
+    opening: OpenQueue,
     /// Whether two panes show side by side.
     dual: bool,
     /// Whether the focused pane is the right-hand one.
@@ -486,9 +496,18 @@ enum Act {
     SetFileProps,
     /// Write the Name Characters dialog's name to its entry.
     SetNameRaw,
-    /// A file was dropped on the window with nothing editable open: open it.
-    /// The count is how many other dropped files were ignored.
-    OpenDropped(PathBuf, usize),
+    /// Open these files, each in a tab.
+    OpenFiles(Vec<PathBuf>),
+    /// Show an empty tab.
+    NewTab,
+    /// Show the focused pane's tab at this place.
+    ShowTab(usize),
+    /// Close it.
+    CloseTab(usize),
+    /// Close the showing tab.
+    CloseThisTab,
+    /// Show the next tab to the right (`true`) or the left.
+    StepTab(bool),
     /// File > New > Disk from Folder…: pick a folder.
     DiskFromFolder,
     /// Show a status message.
@@ -890,7 +909,7 @@ fn force_x11(v: Option<&std::ffi::OsStr>) -> bool {
 }
 
 fn main() -> eframe::Result<()> {
-    let initial: Vec<String> = std::env::args().skip(1).take(2).collect();
+    let initial: Vec<String> = std::env::args().skip(1).collect();
     // On a Mac the Dock shows the app bundle's icon, which a window icon
     // would replace; an empty one leaves it alone.
     let icon = if cfg!(target_os = "macos") {

@@ -51,6 +51,15 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   and opened files and drive results wait, so the panes can't change under
   the question. "Save first" is `App::save_first`, a step at a time, as
   each save may ask. Tests answer with `app.answer(paths)`.
+- **Tabs (APP-25, `tabs.rs`):** `App::pane` and `App::back` are the tabs
+  that show; each side's others wait in `App::tabs` and `App::back_tabs`.
+  Change sides with `swap_sides`, never by swapping `pane` and `back`
+  alone, and go through `panes()` or `unsaved_slots()` for anything about
+  every open disk. Whatever puts something new in a pane calls
+  `empty_tab()` first (opening does, in `tab_for`), so nothing open is ever
+  replaced. A window or dialog about the showing pane's contents is closed
+  in `leave_pane`. `Pane::id` tells two new, unnamed disks apart
+  (`sector_source`).
 - **Drag-and-drop on Linux:** winit 0.30 has no drag-and-drop on Wayland, so
   the GUI only receives drops on X11. `SECTOR64_X11=1` makes `main()` start
   the window on X11 (XWayland under Wayland) via `with_x11()`; that's why
@@ -71,7 +80,7 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   Modules `use crate::*`; shared items are `pub(crate)`. Tests are in
   `tests/`, one module per area (`asking`, `basic_editor`, `layout`,
   `previews`, `opening`, `editing`, `tool_windows`, `updating`,
-  `real_drive`, `preferences`);
+  `real_drive`, `preferences`, `several_tabs`);
   helpers more than one area uses are in `tests/mod.rs`. Test modules mustn't share a name
   with a crate module (`update`, `drive`, `preview`…): the test module
   would shadow it in every sibling's `use super::*`. Floating windows are

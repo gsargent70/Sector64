@@ -160,14 +160,18 @@ fn read_from_drive_saves_the_image_and_opens_it() {
         "temp folder removed"
     );
 
-    // With unsaved changes, it asks first.
+    // With unsaved changes, it opens beside them, asking nothing.
     let mut app = app_with_disk();
     app.add("GAME".into(), b"\x01\x08");
     app.drive.dir = tools.display().to_string();
     app.drive.temp_root = temp.clone();
     app.drive_read(to.clone(), None);
     finish_drive_job(&mut app);
-    assert!(matches!(&app.confirm, Some(Confirm::OpenFile(p)) if *p == to));
+    assert!(app.confirm.is_none());
+    finish_loading(&mut app);
+    assert_eq!(app.tabs.count(), 2);
+    assert_eq!(app.pane.opened_path.as_deref(), to.to_str());
+    assert!(app.tabs.others[0].is_dirty());
 }
 
 /// TOOL-11: in warp mode, d64copy waits forever for a track that isn't on

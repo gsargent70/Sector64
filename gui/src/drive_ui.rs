@@ -1136,11 +1136,7 @@ impl App {
                     self.drive_write_image(image, ctx.cloned());
                 }
                 let Some(path) = open else { return };
-                if self.pane.is_dirty() {
-                    self.confirm = Some(Confirm::OpenFile(path));
-                } else {
-                    self.start_open(path, None);
-                }
+                self.open_files(vec![path]);
             }
             Err(Failed::NotFormatted(image)) => {
                 self.status = format!("{title}: {}", Failed::NotFormatted(image.clone()));

@@ -95,8 +95,8 @@ fn no_input_is_taken_while_a_file_window_is_open() {
     assert!(i.events.is_empty());
 }
 
-/// A file that finishes opening doesn't replace the disk while the question
-/// is about that disk.
+/// A file that finishes opening doesn't take the disk's place while the
+/// question is about that disk.
 #[test]
 fn a_file_opening_waits_for_the_file_window() {
     let dir = crate::test_temp::dir("s64-ask-load");
@@ -131,7 +131,7 @@ fn save_first_waits_for_the_file_window() {
     let ctx = egui::Context::default();
     apply_c64_theme(&ctx);
     let mut app = unsaved(None);
-    app.confirm = Some(Confirm::NewArchive);
+    app.confirm = Some(Confirm::CloseTab);
     click_text(&ctx, &mut app, "💾 Save first");
     assert!(app.asking.is_some());
     frames(&mut app, &ctx);
@@ -140,13 +140,13 @@ fn save_first_waits_for_the_file_window() {
     app.answer(vec![]);
     frames(&mut app, &ctx);
     assert!(app.pane.is_dirty(), "cancelled: the disk is still there");
-    assert!(matches!(app.confirm, Some(Confirm::NewArchive)));
+    assert!(matches!(app.confirm, Some(Confirm::CloseTab)));
 
     click_text(&ctx, &mut app, "💾 Save first");
     app.answer(vec![path.clone()]);
     frames(&mut app, &ctx);
     assert!(path.exists());
-    assert!(app.confirm.is_none() && app.pane.archive.is_some());
+    assert!(app.confirm.is_none() && app.pane.nothing_open());
 }
 
 /// Quitting with a new disk in each pane asks for both in turn, each saved

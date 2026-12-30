@@ -420,7 +420,7 @@ impl App {
         if let Some((path, name)) = open {
             self.collection.show = false;
             self.collection.pick = Some((path.clone(), name));
-            acts.push(Act::OpenDropped(path, 0));
+            acts.push(Act::OpenFiles(vec![path]));
         } else if close {
             self.collection.show = false;
         } else if update {

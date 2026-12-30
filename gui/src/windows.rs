@@ -792,9 +792,11 @@ impl App {
         }
     }
 
-    /// Unsaved-changes confirmation (before opening another file or quitting).
+    /// Unsaved-changes confirmation (before closing a tab or quitting).
     pub(crate) fn unsaved_window(&mut self, ctx: &egui::Context) {
         if self.confirm.is_some() {
+            let slots = self.slots_at_risk();
+            let names = self.unsaved_names(&slots);
             let mut action: Option<u8> = None; // 0 discard, 1 cancel, 2 save
             egui::Window::new(
                 egui::RichText::new("UNSAVED CHANGES")
@@ -805,15 +807,8 @@ impl App {
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .show(ctx, |ui| {
-                let quitting = matches!(self.confirm, Some(Confirm::Quit));
-                let back_dirty = quitting && self.back.is_dirty();
-                let mut which = Vec::new();
-                if self.pane.is_dirty() {
-                    which.push(self.pane.unsaved_name(true, self.dual));
-                }
-                if back_dirty {
-                    which.push(self.back.unsaved_name(false, self.dual));
-                }
+                ui.set_max_width(520.0f32.min(ctx.screen_rect().width() - 60.0));
+                let which: Vec<&str> = names.iter().map(String::as_str).collect();
                 ui.label(unsaved_message(&which));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -830,11 +825,9 @@ impl App {
             });
             match action {
                 Some(0) => match self.confirm.take() {
-                    Some(Confirm::OpenFile(p)) => self.start_open(p, None),
-                    Some(Confirm::NewDisk) => self.create_disk(),
-                    Some(Confirm::NewArchive) => self.new_archive(),
+                    Some(Confirm::CloseTab) => self.drop_tab(),
                     Some(Confirm::Quit) => {
-                        for pane in [&mut self.pane, &mut self.back] {
+                        for pane in self.panes_mut() {
                             if let Some(ed) = &mut pane.disk {
                                 ed.dirty = false;
                             }
@@ -852,8 +845,7 @@ impl App {
                     self.confirm = None;
                 }
                 Some(2) => {
-                    self.save_first = Some(SaveFirst::Pane);
-                    self.save_first(ctx);
+                    self.start_save_first(ctx);
                 }
                 _ => {}
             }

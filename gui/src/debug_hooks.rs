@@ -7,7 +7,7 @@
 //! `dual` · `regular` (the interface font) · `preview` · `mode=hex|text|basic|gfx|dis|pic|sid` · `select=N`
 //! · `show=open|drive|help|map|sector|find|basic|basiclist|compare|validate|health|identify|export|collection|`
 //! `undelete|gallery|newdisk|updates|hex|settings` · `collection=TEXT` (its search) · `filter=TEXT` · `status=TEXT` · `zoom=1.3` (text size)
-//! · `fullscreen=N` (back to a window after N seconds).
+//! · `tab=N` (show that tab) · `fullscreen=N` (back to a window after N seconds).
 
 use crate::*;
 
@@ -67,6 +67,11 @@ impl App {
                 "select" => {
                     if let Ok(n) = value.parse::<usize>() {
                         self.apply(Act::Select(n));
+                    }
+                }
+                "tab" => {
+                    if let Ok(n) = value.parse::<usize>() {
+                        self.apply(Act::ShowTab(n));
                     }
                 }
                 "filter" => {

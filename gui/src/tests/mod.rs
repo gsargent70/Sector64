@@ -13,6 +13,7 @@ mod preferences;
 mod previews;
 mod real_drive;
 mod sending;
+mod several_tabs;
 mod tool_windows;
 mod updating;
 

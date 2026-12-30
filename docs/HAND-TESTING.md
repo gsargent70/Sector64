@@ -48,6 +48,12 @@ You need: nothing but Sector64 and a few disks of your own.
       Ctrl+F do what you'd expect? Only you can say how it reads and feels;
       what the buttons do is tested. (EDIT-09, #177, v1.0.25)
 
+- [ ] **96.** Work with four or five of your own disks open in tabs for a
+      while, in one pane and in two: is it always clear which disk you're
+      looking at, and do the tabs, their crosses and Ctrl+Tab behave as
+      you'd expect? What each does is tested; only you can say how it feels
+      in use. (APP-25, #185, unreleased)
+
 ### At this PC: your desktop and shell
 
 You need: Sector64 installed with `packaging/install.sh`.

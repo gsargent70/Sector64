@@ -3,8 +3,8 @@
 use crate::*;
 
 impl App {
-    /// `initial` is up to two files from the command line; two open side by
-    /// side in dual-pane view.
+    /// `initial` is the files from the command line: two open side by side
+    /// in dual-pane view, more each in a tab.
     pub(crate) fn new(initial: &[String], storage: Option<&dyn eframe::Storage>) -> Self {
         let mut app = App {
             new_name: "blank".into(),
@@ -94,14 +94,17 @@ impl App {
             }
         }
         app.init_updates(storage);
-        if let Some(p) = initial.first() {
-            app.open(Path::new(p));
-        }
-        if let Some(p) = initial.get(1) {
-            app.dual = true;
-            app.apply(Act::FocusOther);
-            app.open(Path::new(p));
-            app.apply(Act::FocusOther);
+        match initial {
+            [] => {}
+            [p] => app.open(Path::new(p)),
+            [left, right] => {
+                app.open(Path::new(left));
+                app.dual = true;
+                app.apply(Act::FocusOther);
+                app.open(Path::new(right));
+                app.apply(Act::FocusOther);
+            }
+            many => app.open_files(many.iter().map(PathBuf::from).collect()),
         }
         app
     }
@@ -114,8 +117,8 @@ impl App {
 
     /// Open `path` in this pane in the background: read and decode it on
     /// another thread while the window shows its progress, and put it in
-    /// the pane when it's done (`poll_loading`). Opening another file first
-    /// drops this one.
+    /// a tab of the pane when it's done (`poll_loading`). Opening another
+    /// file first drops this one.
     pub(crate) fn start_open(&mut self, path: PathBuf, note: Option<String>) {
         // A folder (dropped, or picked for File > New > Disk from Folder)
         // becomes a new disk of its files.
@@ -164,7 +167,7 @@ impl App {
         // In dual view the focus may have moved to the other pane meanwhile.
         let swap = self.dual && self.focus_right != l.right;
         if swap {
-            std::mem::swap(&mut self.pane, &mut self.back);
+            self.swap_sides();
         }
         self.finish_open(&l.path, opened);
         self.pick_from_collection(&l.path);
@@ -172,13 +175,15 @@ impl App {
             self.status = format!("{} {note}", self.status);
         }
         if swap {
-            std::mem::swap(&mut self.pane, &mut self.back);
+            self.swap_sides();
         }
-        false
+        self.count_opened();
+        self.open_next();
+        self.loading.is_some()
     }
 
     /// Enter or a double-click: a CMD subdirectory opens in the pane; in a
-    /// ZIP's listing, a disk image or archive member opens in this pane;
+    /// ZIP's listing, a disk image or archive member opens in a tab;
     /// anything else is extracted.
     pub(crate) fn activate(&mut self) {
         if let (Some(i), Some(ed)) = (self.pane.selected, &mut self.pane.disk) {
@@ -216,8 +221,9 @@ impl App {
         let zip_name = zip
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let opened = open_member(&node.name.clone(), data, &zip_name);
-        self.finish_open(&zip, opened);
+        let member = node.name.clone();
+        let opened = open_member(&member, data, &zip_name);
+        self.finish_open_as(&zip, Some(&member), opened);
     }
 
     /// Up out of the CMD subdirectory the pane shows, selecting the one it
@@ -249,7 +255,7 @@ impl App {
         self.pane.refresh();
     }
 
-    /// Put a new disk in the pane made of `dir`'s files, in name order,
+    /// Put a new disk in a tab, made of `dir`'s files, in name order,
     /// typed by their names as Add Files types them: a D64, or a D81 when
     /// they don't fit on one. Unsaved, named after the folder.
     pub(crate) fn disk_from_folder(&mut self, dir: &Path) {
@@ -271,6 +277,8 @@ impl App {
             });
         match made {
             Ok((built, kind)) => {
+                self.empty_tab();
+                self.pane.open_error = None;
                 self.sector.source.clear();
                 self.pane.clear_history();
                 self.pane.read_only_disk = false;
@@ -348,6 +356,7 @@ impl App {
 
     /// Stop waiting for a background load; the pane stays as it was.
     pub(crate) fn cancel_loading(&mut self) {
+        self.opening = OpenQueue::default();
         if let Some(l) = self.loading.take() {
             let shown = l
                 .path
@@ -358,15 +367,32 @@ impl App {
         }
     }
 
-    /// Put an opened (or failed) file in this pane. A file that fails
-    /// leaves what was open as it was; in an empty pane, the reason also
-    /// shows in the middle.
+    /// Put an opened (or failed) file in this pane, in a tab of its own. A
+    /// file that fails leaves the tabs as they were; in an empty pane, the
+    /// reason also shows in the middle.
     pub(crate) fn finish_open(&mut self, path: &Path, opened: Result<Opened, String>) {
-        if let Err(e) = opened {
-            self.status = format!("Error: {e}");
-            self.pane.open_error = Some(e);
+        self.finish_open_as(path, None, opened);
+    }
+
+    /// [`App::finish_open`], for `member` of the ZIP at `path`.
+    fn finish_open_as(
+        &mut self,
+        path: &Path,
+        member: Option<&str>,
+        opened: Result<Opened, String>,
+    ) {
+        let opened = match opened {
+            Ok(o) => o,
+            Err(e) => {
+                self.status = format!("Error: {e}");
+                self.pane.open_error = Some(e);
+                return;
+            }
+        };
+        if !self.tab_for(path, member, &opened) {
             return;
         }
+        self.pane.member = member.map(str::to_string);
         self.pane.clear_history();
         self.sector.source.clear();
         self.pane.nodes.clear();
@@ -382,7 +408,7 @@ impl App {
         self.pane.zip_listing = false;
         self.pane.open_error = None;
         match opened {
-            Ok(Opened::Disk(disk)) => {
+            Opened::Disk(disk) => {
                 self.pane.disk = Some(EditDisk {
                     disk,
                     path: Some(path.to_path_buf()),
@@ -391,25 +417,24 @@ impl App {
                 self.pane.refresh();
                 self.after_open(path);
             }
-            Ok(Opened::ZipList(title, nodes)) => {
+            Opened::ZipList(title, nodes) => {
                 self.pane.title = title;
                 self.pane.nodes = nodes;
                 self.pane.zip_listing = true;
                 self.after_open(path);
             }
-            Ok(Opened::List(title, nodes)) => {
+            Opened::List(title, nodes) => {
                 self.pane.title = title;
                 self.pane.nodes = nodes;
                 self.after_open(path);
             }
-            Ok(Opened::ReadOnlyDisk(title, nodes, disk)) => {
+            Opened::ReadOnlyDisk(title, nodes, disk) => {
                 self.pane.title = title;
                 self.pane.nodes = nodes;
                 self.pane.read_only_disk = true;
                 self.pane.ro_disk = Some(disk);
                 self.after_open(path);
             }
-            Err(e) => self.status = format!("Error: {e}"),
         }
     }
 
@@ -462,13 +487,7 @@ impl App {
                         "lnx", "wr3", "p00", "sid", "zip", "tap", "crt",
                     ],
                 );
-                self.ask(Pick::File, dlg, |app, p| {
-                    if app.pane.is_dirty() {
-                        app.confirm = Some(Confirm::OpenFile(p));
-                    } else {
-                        app.start_open(p, None);
-                    }
-                });
+                self.ask_many(Pick::Files, dlg, |app, paths| app.open_files(paths));
             }
             Act::Select(i) => {
                 self.pane.selected = Some(i);
@@ -511,26 +530,17 @@ impl App {
                 });
             }
             Act::CopiedPath => self.status = "Copied path to clipboard".into(),
-            // (Only drops on a pane with nothing editable open get here, but
-            // check anyway.)
             Act::DiskFromFolder => {
                 self.ask(Pick::Folder, rfd::FileDialog::new(), |app, d| {
-                    if app.pane.is_dirty() {
-                        app.confirm = Some(Confirm::OpenFile(d));
-                    } else {
-                        app.disk_from_folder(&d);
-                    }
+                    app.disk_from_folder(&d);
                 });
             }
-            Act::OpenDropped(p, _) if self.pane.is_dirty() => {
-                self.confirm = Some(Confirm::OpenFile(p))
-            }
-            Act::OpenDropped(p, ignored) => {
-                let note = (ignored > 0).then(|| {
-                    format!("(opened the first dropped file; {ignored} other(s) ignored)")
-                });
-                self.start_open(p, note);
-            }
+            Act::OpenFiles(paths) => self.open_files(paths),
+            Act::NewTab => self.empty_tab(),
+            Act::ShowTab(i) => self.show_tab(i),
+            Act::CloseTab(i) => self.close_tab(i),
+            Act::CloseThisTab => self.close_tab(self.tabs.at),
+            Act::StepTab(right) => self.step_tab(right),
             Act::OpenRecent(p) => {
                 if !p.exists() {
                     // Just the name: a full path would push the message
@@ -539,15 +549,13 @@ impl App {
                     self.status =
                         format!("Error: {shown} no longer exists (removed from recent files)");
                     self.recent.retain(|r| Path::new(r) != p);
-                } else if self.pane.is_dirty() {
-                    self.confirm = Some(Confirm::OpenFile(p));
                 } else {
                     self.start_open(p, None);
                 }
             }
             Act::FocusOther => {
                 if self.dual {
-                    std::mem::swap(&mut self.pane, &mut self.back);
+                    self.swap_sides();
                     self.back.renaming = None;
                     self.focus_right = !self.focus_right;
                     self.windows.set(Win::Validation, false);
@@ -603,7 +611,6 @@ impl App {
             Act::Partition(n) => self.show_partition(n),
             Act::ExtractSelected => self.extract_selected(),
             Act::ExtractAll => self.extract_all(),
-            Act::Create if self.pane.is_dirty() => self.confirm = Some(Confirm::NewDisk),
             Act::Create => self.create_disk(),
             Act::AddFile => {
                 self.ask_many(Pick::Files, rfd::FileDialog::new(), |app, paths| {
@@ -756,7 +763,6 @@ impl App {
                 self.dual = false;
             }
             Act::Repair => self.repair_disk(),
-            Act::NewArchive if self.pane.is_dirty() => self.confirm = Some(Confirm::NewArchive),
             Act::NewArchive => self.new_archive(),
             Act::SaveArchiveAs => self.save_archive(),
             Act::ConvertTo(to) => self.convert_to(to),
@@ -772,9 +778,11 @@ impl App {
         }
     }
 
-    /// Replace this pane's contents with a blank disk, set up in the New
+    /// Put a blank disk in a tab, set up in the New
     /// Disk dialog (`new_name`, `new_id`, `new_fmt`).
     pub(crate) fn create_disk(&mut self) {
+        self.empty_tab();
+        self.pane.open_error = None;
         self.sector.source.clear();
         let (disk, kind) = match self.new_fmt {
             1..=3 => {
@@ -803,8 +811,10 @@ impl App {
         self.status = format!("Created a blank {kind} image (unsaved); Save As… to keep it");
     }
 
-    /// Replace this pane's contents with a new, empty archive.
+    /// Put a new, empty archive in a tab.
     pub(crate) fn new_archive(&mut self) {
+        self.empty_tab();
+        self.pane.open_error = None;
         self.pane.clear_history();
         self.pane.disk = None;
         self.pane.read_only_disk = false;
@@ -1311,7 +1321,8 @@ impl App {
         // one partition are never written to another's.
         let partition = self.pane.map_disk().and_then(Disk::partition);
         format!(
-            "{}|{}|{}",
+            "{}|{}|{}|{}",
+            self.pane.id,
             self.pane.opened_path.as_deref().unwrap_or(""),
             self.focus_right,
             partition.unwrap_or(0)
