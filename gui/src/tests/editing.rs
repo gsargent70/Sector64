@@ -1276,3 +1276,76 @@ fn a_folder_becomes_a_disk_or_goes_onto_the_open_one() {
     assert!(app.status.starts_with("Made a D81"), "{}", app.status);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Extracting never replaces a file: names that come out the same, and
+/// files already there, get " (2)". The same file again is left as it is.
+#[test]
+fn extracting_never_replaces_a_file() {
+    let dir = scratch("extract-clash");
+    let mut app = app_with_disk();
+    app.out_dir = dir.display().to_string();
+    app.add("A/B".into(), b"\x01\x08one");
+    app.add("A:B".into(), b"\x01\x08two");
+    std::fs::write(dir.join("A_B"), b"mine").unwrap();
+    let read = |n: &str| std::fs::read(dir.join(n)).unwrap();
+    app.apply(Act::ExtractAll);
+    assert_eq!(
+        app.status,
+        format!(
+            "Extracted 2 file(s) to {}, 0 skipped; 2 numbered, as their names were taken",
+            dir.display()
+        )
+    );
+    assert_eq!(read("A_B"), b"mine");
+    assert_eq!(read("A_B (2)"), b"\x01\x08one");
+    assert_eq!(read("A_B (3)"), b"\x01\x08two");
+    // Again, marked and one at a time: they're there already.
+    app.pane.marked.extend([0, 1]);
+    app.extract_selected();
+    app.pane.marked.clear();
+    app.apply(Act::Select(1));
+    app.extract_selected();
+    assert!(app.status.contains("A_B (3)"), "{}", app.status);
+    app.extract_text();
+    app.apply(Act::Select(0));
+    app.extract_text();
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 5);
+    assert!(dir.join("A_B.txt").exists() && dir.join("A_B (2).txt").exists());
+}
+
+/// Type and Address and Name Characters are about one row: if the list
+/// changes while they're open (the mouse still works), they close rather
+/// than change whichever file is there now.
+#[test]
+fn a_dialog_about_a_file_never_changes_another() {
+    let mut app = app_with_disk();
+    for n in ["ONE", "TWO", "THREE"] {
+        app.add(n.into(), &[1, 8, 0]);
+    }
+    for (open, set) in [
+        (Act::OpenFileProps, Act::SetFileProps),
+        (Act::OpenNameChars, Act::SetNameRaw),
+    ] {
+        app.apply(Act::Select(1));
+        app.apply(open);
+        app.apply(Act::Select(0));
+        app.apply(Act::Delete);
+        let before = app.pane.disk.as_ref().unwrap().disk.as_bytes().to_vec();
+        app.apply(set);
+        let ed = app.pane.disk.as_ref().unwrap();
+        assert!(ed.disk.as_bytes() == before, "{}", app.status);
+        assert!(app.status.contains("list has changed"), "{}", app.status);
+        assert!(app.file_props.is_none() && app.name_edit.is_none());
+        app.apply(Act::Undo);
+    }
+    // And on screen, at the next frame.
+    let ctx = egui::Context::default();
+    app.apply(Act::Select(1));
+    app.apply(Act::OpenFileProps);
+    frames(&mut app, &ctx);
+    assert!(app.file_props.is_some());
+    app.apply(Act::Select(0));
+    app.apply(Act::Delete);
+    frames(&mut app, &ctx);
+    assert!(app.file_props.is_none());
+}

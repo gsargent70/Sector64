@@ -1310,6 +1310,7 @@ impl App {
 
         self.new_disk_window(ctx, &mut acts);
         self.disk_name_window(ctx, &mut acts, is_disk);
+        self.drop_stale_dialogs();
         self.file_props_window(ctx, &mut acts, editable);
         self.name_chars_window(ctx, &mut acts, is_disk);
         // Esc closes the window in front, one per press. The New Disk and

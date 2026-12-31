@@ -224,6 +224,15 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `name`, or with the first number that makes it none of `taken` (capitals
+/// don't count, as they don't on Windows and macOS).
+fn untaken(name: &str, taken: &[String]) -> String {
+    (1..)
+        .map(|n| sector64::listing::numbered(name, n))
+        .find(|n| !taken.iter().any(|t| t.eq_ignore_ascii_case(n)))
+        .expect("numbers don't run out")
+}
+
 /// `-d OUTDIR`: every file of each input (folders expanded) to
 /// `OUTDIR/<input name>/`, a name already taken there getting ` (2)`, ` (3)`
 /// and so on.
@@ -240,6 +249,7 @@ fn extract_all(
         }
     };
     let mut trouble = false;
+    let mut folders: Vec<String> = Vec::new();
     for input in &paths {
         let files = match common::load_chosen(input) {
             Ok(common::Loaded::Disk(d)) => match sector64::listing::disk_files(&d) {
@@ -261,7 +271,10 @@ fn extract_all(
             .file_name()
             .unwrap_or(input.as_os_str())
             .to_string_lossy();
-        let dir = outdir.join(sector64::listing::host_safe(&name));
+        // Two inputs can have the same name, in different folders.
+        let folder = untaken(&sector64::listing::host_safe(&name), &folders);
+        let dir = outdir.join(&folder);
+        folders.push(folder);
         if let Err(e) = std::fs::create_dir_all(&dir) {
             eprintln!("s64extract: cannot make {}: {e}", dir.display());
             return ExitCode::from(2);
@@ -277,13 +290,7 @@ fn extract_all(
                     continue;
                 }
             };
-            let base = sector64::listing::host_name(&f.name, data);
-            let mut host = base.clone();
-            let mut k = 2;
-            while taken.iter().any(|t| t.eq_ignore_ascii_case(&host)) {
-                host = format!("{base} ({k})");
-                k += 1;
-            }
+            let host = untaken(&sector64::listing::host_name(&f.name, data), &taken);
             if let Err(e) = std::fs::write(dir.join(&host), data) {
                 eprintln!(
                     "s64extract: cannot write {}: {e}",

@@ -241,6 +241,9 @@ struct Pane {
     /// The listing's heading (disk name and ID, or what kind of archive).
     title: String,
     nodes: Vec<Node>,
+    /// Counts the times the listing was made again, so what's about one row
+    /// can tell that the rows have changed.
+    list: u64,
     selected: Option<usize>,
     /// Extra rows marked for a multi-file extract (Ctrl/Shift-click).
     marked: std::collections::BTreeSet<usize>,
@@ -368,6 +371,8 @@ struct App {
     name_edit: Option<NameEdit>,
     /// The Type and Address dialog, when it's open.
     file_props: Option<FileProps>,
+    /// The pane and its list ([`Pane::list`]) those two were opened on.
+    dialog_list: (u64, u64),
     disk_name: String,
     disk_id: String,
     basic: BasicEditor,
@@ -735,6 +740,7 @@ impl Pane {
     /// pane's views, the disk map, the marks and any rename in progress
     /// (indices may have shifted, and the disk may have changed).
     fn forget_derived(&mut self) {
+        self.list += 1;
         self.drop_previews();
         self.map_cache = None;
         self.renaming = None;

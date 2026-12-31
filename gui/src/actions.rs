@@ -743,7 +743,10 @@ impl App {
                     Some(FileProps::new(i, &node.name, ft, data))
                 });
                 match props {
-                    Some(p) => self.file_props = Some(p),
+                    Some(p) => {
+                        self.dialog_list = (self.pane.id, self.pane.list);
+                        self.file_props = Some(p);
+                    }
                     None => self.status = "Select a file on a disk or new archive first".into(),
                 }
             }
@@ -754,11 +757,15 @@ impl App {
                     Some((i, d.directory().ok()?.get(i)?.name_raw))
                 });
                 match entry {
-                    Some((i, raw)) => self.name_edit = Some(NameEdit::new(i, raw)),
+                    Some((i, raw)) => {
+                        self.dialog_list = (self.pane.id, self.pane.list);
+                        self.name_edit = Some(NameEdit::new(i, raw));
+                    }
                     None => self.status = "Select a file on a disk first".into(),
                 }
             }
             Act::SetNameRaw => {
+                self.drop_stale_dialogs();
                 if let Some(ed) = self.name_edit.take() {
                     let (i, raw) = (ed.index, ed.raw());
                     let done = format!("Changed the name of entry #{}", i + 1);
@@ -2290,8 +2297,21 @@ impl App {
         }
     }
 
+    /// Type and Address and Name Characters are about one row of the list as
+    /// it was: close them once it has changed, as another file can be there.
+    pub(crate) fn drop_stale_dialogs(&mut self) {
+        let open = self.file_props.is_some() || self.name_edit.is_some();
+        if open && self.dialog_list != (self.pane.id, self.pane.list) {
+            self.file_props = None;
+            self.name_edit = None;
+            self.status += if self.status.is_empty() { "" } else { ". " };
+            self.status += "The list has changed, so the open dialog was closed";
+        }
+    }
+
     /// Apply the Type and Address dialog, as one undo step.
     pub(crate) fn set_file_props(&mut self) {
+        self.drop_stale_dialogs();
         let Some(p) = self.file_props.take() else {
             return;
         };
@@ -2368,11 +2388,10 @@ impl App {
                 failed += 1;
                 continue;
             };
-            let dest = dir.join(format!("{}.txt", sanitize(&node.name)));
+            let name = format!("{}.txt", sanitize(&node.name));
             let text = sector64::petscii::petscii_to_text(data);
-            match std::fs::write(&dest, text) {
-                Ok(()) => wrote.push(dest),
-                Err(_) => failed += 1,
+            if savefile::save_new(&dir, &name, text, &mut wrote).is_err() {
+                failed += 1;
             }
         }
         self.status = match (wrote.as_slice(), failed) {
@@ -2682,57 +2701,52 @@ impl App {
             } else {
                 self.out_dir.clone()
             };
-            let dest = PathBuf::from(&dir).join(extract_name(&name, &data));
-            match std::fs::write(&dest, &data) {
-                Ok(()) => self.status = format!("Wrote {} ({} bytes)", dest.display(), data.len()),
+            let host = extract_name(&name, &data);
+            match savefile::save_new(Path::new(&dir), &host, &data, &mut Vec::new()) {
+                Ok(dest) => {
+                    self.status = format!("Wrote {} ({} bytes)", dest.display(), data.len())
+                }
                 Err(e) => self.status = format!("Write failed: {e}"),
             }
             return;
         }
-        // Several files.
-        let dir = if self.out_dir.is_empty() {
-            ".".into()
-        } else {
-            self.out_dir.clone()
-        };
-        let (mut ok, mut skipped) = (0, 0);
-        for i in targets {
-            match &self.pane.nodes[i].data {
-                Ok(d) => {
-                    let dest = PathBuf::from(&dir).join(extract_name(&self.pane.nodes[i].name, d));
-                    if std::fs::write(&dest, d).is_ok() {
-                        ok += 1;
-                    } else {
-                        skipped += 1;
-                    }
-                }
-                Err(_) => skipped += 1,
-            }
-        }
-        self.status = format!("Extracted {ok} file(s) to {dir}, {skipped} skipped");
+        self.extract_rows(targets);
     }
 
     pub(crate) fn extract_all(&mut self) {
+        self.extract_rows((0..self.pane.nodes.len()).collect());
+    }
+
+    /// Extract several files to the output folder, never replacing one.
+    fn extract_rows(&mut self, rows: Vec<usize>) {
         let dir = if self.out_dir.is_empty() {
             ".".into()
         } else {
             self.out_dir.clone()
         };
-        let (mut ok, mut skipped) = (0, 0);
-        for node in &self.pane.nodes {
-            match &node.data {
-                Ok(d) => {
-                    let dest = PathBuf::from(&dir).join(extract_name(&node.name, d));
-                    if std::fs::write(&dest, d).is_ok() {
-                        ok += 1;
-                    } else {
-                        skipped += 1;
-                    }
-                }
+        let (mut skipped, mut numbered, mut wrote) = (0, 0, Vec::new());
+        for i in rows {
+            let node = &self.pane.nodes[i];
+            let Ok(data) = &node.data else {
+                skipped += 1;
+                continue;
+            };
+            let host = extract_name(&node.name, data);
+            match savefile::save_new(Path::new(&dir), &host, data, &mut wrote) {
+                Ok(to) if to.ends_with(&host) => {}
+                Ok(_) => numbered += 1,
                 Err(_) => skipped += 1,
             }
         }
-        self.status = format!("Extracted {ok} file(s) to {dir}, {skipped} skipped");
+        self.status = format!(
+            "Extracted {} file(s) to {dir}, {skipped} skipped",
+            wrote.len()
+        );
+        match numbered {
+            0 => {}
+            1 => self.status += "; 1 numbered, as its name was taken",
+            n => self.status += &format!("; {n} numbered, as their names were taken"),
+        }
     }
 
     /// Turn a new status line into a toast (once per change).

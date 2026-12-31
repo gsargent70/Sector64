@@ -66,7 +66,8 @@ pub fn host_name(name: &str, data: &[u8]) -> String {
 }
 
 /// `name` with every character but letters, digits, space, `.`, `-` and
-/// `_` made `_`, trimmed; `file` if nothing is left.
+/// `_` made `_`, trimmed; `file` if nothing is left. A name of dots alone,
+/// which can mean a folder (`..`), becomes that many `_`.
 pub fn host_safe(name: &str) -> String {
     let n: String = name
         .chars()
@@ -81,8 +82,27 @@ pub fn host_safe(name: &str) -> String {
     let n = n.trim();
     if n.is_empty() {
         "file".into()
+    } else if n.bytes().all(|b| b == b'.') {
+        "_".repeat(n.len())
     } else {
         n.to_string()
+    }
+}
+
+/// The `n`th name to try for a file called `name`: itself, then with ` (2)`,
+/// ` (3)`... after it, or before a `.cvt` or `.txt` it was given.
+pub fn numbered(name: &str, n: usize) -> String {
+    if n < 2 {
+        return name.to_string();
+    }
+    let given = [".cvt", ".txt"].into_iter().find_map(|ext| {
+        let at = name.len().checked_sub(ext.len()).filter(|&at| at > 0)?;
+        let end = name.get(at..)?;
+        end.eq_ignore_ascii_case(ext).then(|| (&name[..at], end))
+    });
+    match given {
+        Some((stem, ext)) => format!("{stem} ({n}){ext}"),
+        None => format!("{name} ({n})"),
     }
 }
 

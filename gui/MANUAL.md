@@ -687,9 +687,11 @@ Then extract:
   - From the right-click menu on a row: Extract.
 
 Each file is written into the output folder under a safe version
-of its Commodore name. The status line and a toast report how
-many files were written (and how many were skipped, if any could
-not be decoded).
+of its Commodore name. A file already there is never replaced: if
+the name is taken by a different file, the new one gets " (2)"
+after it, then " (3)" and so on. The status line and a toast
+report how many files were written (and how many were skipped, if
+any could not be decoded).
 
 GEOS VLIR files (most GEOS applications, fonts and documents)
 keep their data in separate records. They are listed at their

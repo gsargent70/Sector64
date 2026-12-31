@@ -4,7 +4,7 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Write `bytes` to `path`, replacing a file there only once the new one is
@@ -85,4 +85,50 @@ fn match_owner(file: &File, m: &fs::Metadata) -> bool {
 #[cfg(not(unix))]
 fn match_owner(_: &File, _: &fs::Metadata) -> bool {
     true
+}
+
+/// Write `bytes` into the folder `dir` as `name`, never replacing a file:
+/// a name that's taken gets ` (2)`, ` (3)` and so on
+/// ([`crate::listing::numbered`]). A file that holds just these bytes
+/// already is left and used, unless it's in `written`, what the same job
+/// has written so far. Returns where it is.
+pub fn save_new(
+    dir: &Path,
+    name: &str,
+    bytes: impl AsRef<[u8]>,
+    written: &mut Vec<PathBuf>,
+) -> io::Result<PathBuf> {
+    let bytes = bytes.as_ref();
+    let mut n = 1;
+    loop {
+        let to = dir.join(crate::listing::numbered(name, n));
+        n += 1;
+        if written.contains(&to) {
+            continue;
+        }
+        match OpenOptions::new().write(true).create_new(true).open(&to) {
+            Ok(mut file) => {
+                if let Err(e) = file.write_all(bytes) {
+                    drop(file);
+                    let _ = fs::remove_file(&to);
+                    return Err(e);
+                }
+            }
+            Err(_) if fs::symlink_metadata(&to).is_ok() => {
+                let same = fs::metadata(&to)
+                    .is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
+                    && fs::read(&to).is_ok_and(|old| old == bytes);
+                // Where capitals don't matter, this can be one just written.
+                let ours = |w: &PathBuf| {
+                    w.to_string_lossy().to_lowercase() == to.to_string_lossy().to_lowercase()
+                };
+                if !same || written.iter().any(ours) {
+                    continue;
+                }
+            }
+            Err(e) => return Err(e),
+        }
+        written.push(to.clone());
+        return Ok(to);
+    }
 }

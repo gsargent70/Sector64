@@ -228,3 +228,36 @@ fn s64conv_and_s64extract_write_many_to_a_folder() {
         b"\x01\x08tape"
     );
 }
+
+/// Two disks with the same name, from different folders, each get a folder
+/// of their own; a file called `..` or `.` is an ordinary one.
+#[test]
+fn s64extract_keeps_same_named_inputs_apart() {
+    let at = tmp("samename");
+    for (dir, data) in [("a", b"\x01\x08from a"), ("b", b"\x01\x08from b")] {
+        fs::create_dir_all(at.join(dir)).unwrap();
+        let mut d = Disk::format("SAME", "S1");
+        d.write_file("FILE", FileType::Prg, data).unwrap();
+        d.write_file("..", FileType::Prg, data).unwrap();
+        d.write_file(".", FileType::Prg, data).unwrap();
+        fs::write(at.join(dir).join("disk1.d64"), d.as_bytes()).unwrap();
+    }
+    let out = at.join("out");
+    let path = |p: &str| at.join(p).to_str().unwrap().to_string();
+    let (code, said, err) = run(
+        env!("CARGO_BIN_EXE_s64extract"),
+        &[
+            "-d",
+            &path("out"),
+            &path("a/disk1.d64"),
+            &path("b/disk1.d64"),
+        ],
+    );
+    assert_eq!(code, Some(0), "{err}");
+    let read = |p: &str| fs::read(out.join(p)).unwrap();
+    assert_eq!(read("disk1.d64/FILE"), b"\x01\x08from a");
+    assert_eq!(read("disk1.d64 (2)/FILE"), b"\x01\x08from b");
+    assert_eq!(read("disk1.d64/__"), b"\x01\x08from a");
+    assert_eq!(read("disk1.d64/_"), b"\x01\x08from a");
+    assert!(said.contains("disk1.d64 (2)"), "{said}");
+}
