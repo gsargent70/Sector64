@@ -91,6 +91,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   frame, sees the preview or second pane go on or off, however it was done,
   and resizes the window. `SECTOR64_DEBUG=grow=6` toggles the preview on
   and off by itself for a live check (don't add `mode=`, which turns it on).
+- **Changing a disk (DISK-25):** a core edit of more than one step runs in
+  `Disk::atomic`, which puts back every byte on an error; bytes change
+  only through `block_mut`, `bam_set` and `recount_track`, which tell it.
+  In the GUI, several core edits in one step go through `edit_disk`, which
+  does the same. A 1581 partition (`is_1581_partition`) isn't a file:
+  its blocks are a run, not a chain.
 - GUI layout: `gui/src/main.rs` holds the state types (`App`, `Pane`,
   `Act`…) and `main()`; `actions.rs` is `App::apply` and the operations,
   `frame.rs` is `App::frame_ui` (one frame), `windows.rs` the floating

@@ -198,6 +198,15 @@ impl Disk {
     /// it doesn't fit.
     fn write_geos(
         &mut self,
+        entry: [u8; SLOT_SIZE - 2],
+        info: &[u8],
+        body: &GeosBody,
+    ) -> Result<()> {
+        self.atomic(|d| d.write_geos_steps(entry, info, body))
+    }
+
+    fn write_geos_steps(
+        &mut self,
         mut entry: [u8; SLOT_SIZE - 2],
         info: &[u8],
         body: &GeosBody,

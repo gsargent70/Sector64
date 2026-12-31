@@ -99,9 +99,11 @@ impl Disk {
         let prg = tokenize(&text, Dialect::V2, Some(BASIC_START))
             .map_err(|_| Error::InvalidContainer)?
             .prg;
-        self.write_file(name, FileType::Prg, &prg)?;
-        let last = self.directory()?.len() - 1;
-        self.move_entry(last, 0)?;
+        self.atomic(|d| {
+            d.write_file(name, FileType::Prg, &prg)?;
+            let last = d.directory()?.len() - 1;
+            d.move_entry(last, 0)
+        })?;
         Ok(programs.len().min(MENU_MAX))
     }
 }

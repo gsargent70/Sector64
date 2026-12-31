@@ -34,6 +34,9 @@ impl Disk {
         if self.is_subdirectory(&e) {
             return refuse("a CMD subdirectory as a file");
         }
+        if self.is_1581_partition(&e) {
+            return refuse(crate::disk::PARTITION);
+        }
         if e.file_type == FileType::Rel {
             return refuse("REL files byte by byte");
         }

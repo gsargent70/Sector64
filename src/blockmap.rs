@@ -311,7 +311,7 @@ impl Disk {
                 faults.extend(fault);
             };
 
-            if e.file_type == FileType::Other(5) && matches!(geom, Geometry::Cbm1581) {
+            if self.is_1581_partition(&e) {
                 // A 1581 partition: `blocks` contiguous blocks from its start.
                 take(
                     &mut map,

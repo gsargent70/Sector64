@@ -604,6 +604,41 @@ fn failed_edits_are_not_recorded_and_history_is_capped() {
     assert_eq!(app.pane.undo.len(), UNDO_MAX);
 }
 
+/// A delete or a change of type and address that fails part way leaves the
+/// disk as it was: no change without an unsaved mark or an Undo step.
+#[test]
+fn an_edit_that_fails_part_way_changes_nothing() {
+    let mut app = app_with_disk();
+    app.add("PROG".into(), &[1; 1000]);
+    let ed = app.pane.disk.as_mut().unwrap();
+    ed.disk.write_rel("DATA", 100, &[5; 5000]).unwrap();
+    let dir = ed.disk.directory().unwrap();
+    let bad = |d: &mut Disk, t, s| d.block_mut(t, s).unwrap()[..2].copy_from_slice(&[99, 0]);
+    bad(&mut ed.disk, dir[0].first_track, dir[0].first_sector);
+    bad(&mut ed.disk, dir[1].side_track, dir[1].side_sector);
+    ed.dirty = false;
+    let before = ed.disk.as_bytes().to_vec();
+    app.pane.clear_history();
+    app.pane.refresh();
+
+    app.apply(Act::Select(1));
+    app.apply(Act::Delete);
+    assert!(app.status.starts_with("Delete failed"), "{}", app.status);
+    let same = |app: &App| {
+        let ed = app.pane.disk.as_ref().unwrap();
+        ed.disk.as_bytes() == before && !ed.dirty && app.pane.undo.is_empty()
+    };
+    assert!(same(&app));
+
+    let failed = app.edit_disk(|d| {
+        d.set_type(0, FileType::Seq)?;
+        d.set_load_address(0, 0xC000)?;
+        Ok(((), String::new()))
+    });
+    assert!(failed.is_none());
+    assert!(same(&app));
+}
+
 #[test]
 fn undo_after_save_marks_the_disk_unsaved() {
     let dir = crate::test_temp::dir("s64-undo");

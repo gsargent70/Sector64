@@ -2173,6 +2173,10 @@ impl App {
                 Some(out)
             }
             Err(e) => {
+                // `f` can be several changes, the first of them made.
+                if let Some(Snapshot::Disk(disk, _)) = before {
+                    ed.disk = disk;
+                }
                 self.status = format!("Couldn't change the directory: {e}");
                 None
             }

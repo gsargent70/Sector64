@@ -101,6 +101,10 @@ impl Disk {
     /// allows (six, on a disk without a super side sector), without changing
     /// the disk either way.
     pub fn write_rel(&mut self, name: &str, record_len: u8, data: &[u8]) -> Result<()> {
+        self.atomic(|d| d.write_rel_steps(name, record_len, data))
+    }
+
+    fn write_rel_steps(&mut self, name: &str, record_len: u8, data: &[u8]) -> Result<()> {
         if record_len == 0 {
             return Err(Error::InvalidRecordLength);
         }

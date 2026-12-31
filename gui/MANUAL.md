@@ -333,7 +333,8 @@ COLUMNS AND TYPE BADGES
              REL  relative        (yellow)
              DEL  deleted/scratched (grey)
              DIR  a CMD subdirectory
-             CBM  a 1581 partition
+             CBM  a 1581 partition (listed, but not
+                  opened, changed, copied or deleted)
   NAME   The Commodore file name (up to 16 characters).
   BLK    Size in 254-byte disk blocks (disk images only).
   SIZE   Size in bytes.

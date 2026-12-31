@@ -41,6 +41,10 @@ impl Disk {
     /// order), shifting the entries between them by one. Only the entries
     /// move: the slots they sit in, and the directory's blocks, stay put.
     pub fn move_entry(&mut self, from: usize, to: usize) -> Result<()> {
+        self.atomic(|d| d.move_entry_steps(from, to))
+    }
+
+    fn move_entry_steps(&mut self, from: usize, to: usize) -> Result<()> {
         let slots = self.slots()?;
         if from >= slots.len() || to >= slots.len() {
             return Err(Error::FileNotFound);
@@ -54,6 +58,7 @@ impl Disk {
         let (lo, hi) = (from.min(to), from.max(to));
         for i in lo..=hi {
             self.put_entry_bytes(slots[i], &entries[i])?;
+            self.tell_subdirectory(slots[i])?;
         }
         Ok(())
     }
@@ -78,6 +83,10 @@ impl Disk {
     /// the disk header, the usual form of "directory art": it owns no blocks,
     /// so nothing (the BAM, a validate, a copy) treats it as a file.
     pub fn add_separator(&mut self, name: [u8; 16], after: Option<usize>) -> Result<usize> {
+        self.atomic(|d| d.add_separator_steps(name, after))
+    }
+
+    fn add_separator_steps(&mut self, name: [u8; 16], after: Option<usize>) -> Result<usize> {
         let (dt, ds, slot) = self.find_dir_slot()?;
         let header = (self.dir_track(), self.geometry().header_sector());
         let b = self.block_mut(dt, ds)?;
@@ -113,6 +122,9 @@ impl Disk {
     pub fn set_type(&mut self, index: usize, file_type: FileType) -> Result<()> {
         let (at, mut b) = self.entry_bytes(index)?;
         let now = FileType::from_nibble(b[0]);
+        if matches!(now, FileType::Other(_)) {
+            return Err(Error::CannotEdit("the type of a partition or subdirectory"));
+        }
         if matches!(now, FileType::Rel) || matches!(file_type, FileType::Rel | FileType::Other(_)) {
             return Err(Error::CannotCopy("REL files"));
         }

@@ -205,14 +205,44 @@ impl Disk {
         let Some((t, s)) = self.cwd else { return };
         let Ok(h) = self.block(t, s) else { return };
         let (pt, ps, o) = (h[0x24], h[0x25], h[0x26] as usize & !(SLOT_SIZE - 1));
-        if pt == 0 {
+        // Where the header says, if that is its entry. (Before v1.0.26,
+        // moving an entry left its header as it was.)
+        let here = |(_, e): &(Slot, Entry)| (e.first_track, e.first_sector) == (t, s);
+        let place = self
+            .slots_from(pt, ps)
+            .into_iter()
+            .find(|x| x.0 == (pt, ps, o / SLOT_SIZE) && self.is_subdirectory(&x.1) && here(x))
+            .or_else(|| {
+                let parent = (h[0x22], h[0x23]);
+                let start = match self.block(parent.0, parent.1) {
+                    Ok(p) if self.is_subdirectory_header(parent) => (p[0], p[1]),
+                    _ => (self.dir_track(), self.dir_first()),
+                };
+                self.slots_from(start.0, start.1)
+                    .into_iter()
+                    .find(|x| self.is_subdirectory(&x.1) && here(x))
+            });
+        let Some(((pt, ps, slot), _)) = place else {
             return;
-        }
+        };
         if let Ok(b) = self.block_mut(pt, ps) {
-            let at = o + 0x1E;
+            let at = slot * SLOT_SIZE + 0x1E;
             let n = u16::from_le_bytes([b[at], b[at + 1]]).saturating_add(1);
             b[at..at + 2].copy_from_slice(&n.to_le_bytes());
         }
+    }
+
+    /// After an entry was put at `at`: if it's a subdirectory's, its header
+    /// says so.
+    pub(crate) fn tell_subdirectory(&mut self, at: Slot) -> Result<()> {
+        let raw = &self.block(at.0, at.1)?[at.2 * SLOT_SIZE..][..SLOT_SIZE];
+        let e = Entry::parse(raw.try_into().expect("a slot"));
+        let header = (e.first_track, e.first_sector);
+        if self.is_subdirectory(&e) && self.is_subdirectory_header(header) {
+            let h = self.block_mut(header.0, header.1)?;
+            (h[0x24], h[0x25], h[0x26]) = (at.0, at.1, (at.2 * SLOT_SIZE) as u8);
+        }
+        Ok(())
     }
 
     /// Make subdirectory `name` in the current directory, as CMD DOS's
@@ -220,6 +250,10 @@ impl Disk {
     /// subdirectory's name, where it is and where its parent is) and one
     /// empty directory block. CMD native disks only.
     pub fn make_subdirectory(&mut self, name: &str) -> Result<()> {
+        self.atomic(|d| d.make_subdirectory_steps(name))
+    }
+
+    fn make_subdirectory_steps(&mut self, name: &str) -> Result<()> {
         if !matches!(self.geometry(), Geometry::CmdNative { .. }) {
             return Err(Error::CannotCopy(
                 "a CMD subdirectory onto a disk that isn't CMD native",
@@ -668,6 +702,39 @@ pub(crate) mod tests {
         // The other files are as they were.
         let top = d.find_entry("TOP").unwrap().unwrap();
         assert_eq!(d.read_entry(&top).unwrap(), vec![1; 600]);
+    }
+
+    /// A subdirectory's header says where its entry is; the entry's block
+    /// count grows there with the directory, wherever it has been moved.
+    #[test]
+    fn a_moved_subdirectory_still_counts_its_own_blocks() {
+        let mut d = blank();
+        d.write_file("VICTIM", FileType::Prg, &[1, 8, 0]).unwrap();
+        d.make_subdirectory("SUB").unwrap();
+        d.move_entry(1, 0).unwrap();
+        let fill = |d: &mut Disk, from: usize| {
+            let sub = d.find_entry("SUB").unwrap().unwrap();
+            d.enter_subdirectory(&sub).unwrap();
+            for i in from..from + 20 {
+                d.write_file(&format!("F{i}"), FileType::Prg, &[1, 8])
+                    .unwrap();
+            }
+            d.leave_to_top();
+        };
+        let blocks = |d: &Disk| -> Vec<(String, u16)> {
+            let dir = d.directory().unwrap();
+            dir.into_iter().map(|e| (e.name, e.blocks)).collect()
+        };
+        fill(&mut d, 0);
+        assert_eq!(blocks(&d), [("SUB".into(), 4), ("VICTIM".into(), 1)]);
+
+        // A disk an earlier version moved it on: the header points at
+        // another entry, which isn't touched.
+        let h = d.find_entry("SUB").unwrap().unwrap();
+        let b = d.block_mut(h.first_track, h.first_sector).unwrap();
+        b[0x26] = 32;
+        fill(&mut d, 20);
+        assert_eq!(blocks(&d), [("SUB".into(), 6), ("VICTIM".into(), 1)]);
     }
 
     #[test]

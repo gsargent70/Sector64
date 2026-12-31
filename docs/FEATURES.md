@@ -179,6 +179,7 @@ Checking and inspecting a disk's structure.
 | DISK-22 | Fill the free blocks with a chosen byte (wipes what scratched files left), and a setting for the byte new disks are filled with | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; makes undelete impossible, so it has to say so; set N |
 | DISK-23 | GEOS: a command that makes the open disk a GEOS disk, and a window for a GEOS file's info (date, description, class) with the date and description editable | M | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; `Disk::make_geos` is in the core already (FMT-20 uses it); needs the GEOS boot disk to check, with set G; set G |
 | DISK-24 | A setting for the interleave new files are written with (the drive's own stays the default) | S | Planned | added 2026-12-28; from the 2026-12-28 audit against other Commodore disk editors; follow-up to EDIT-18; set N |
+| DISK-25 | Edits that fail change nothing, and 1581 partitions are never taken for files: a failed delete, write or copy leaves the disk byte for byte as it was; a 1581 partition can't be deleted, changed, copied or converted as a file; a CMD subdirectory that's moved keeps counting its own blocks | S | Done (unreleased, #194) | found 2026-12-31 by an independent review of the whole program (the user asked for it). `Disk::atomic` keeps what an edit overwrites and puts it back on an error. Deleting a partition could free another file's blocks, a REL file with broken side sectors was half deleted, and moving a subdirectory left its header pointing at another entry, whose block count then grew |
 | DISK-20 | Repair: when a REL file needs new side sectors and the disk is full, reuse its old side-sector blocks (today they only count as room when the file can still reach them, so removal is all that's offered; and old side sectors on the directory track count as room in the plan but are never handed out, so on a full disk the repair can be offered and then refused with nothing changed) | S | Planned | found 2026-12-27 while building DISK-07; a full disk whose directory lost the pointer is rare; set K |
 
 ## 5. Working with other tools (TOOL)
@@ -297,7 +298,7 @@ rest moves up. Dec 25 and Jan 1 are release weeks too (the user's choice, 2026-1
 | B | v1.0.24 (Dec 25) | Collections and more ways out | DISK-15, TOOL-06, TOOL-05, FMT-27, FMT-29, APP-47 |
 | C | v1.0.24 (Dec 25, with set B) | Previews | VIEW-14, VIEW-15, VIEW-16, APP-48 |
 | D | v1.0.25 (Dec 29) | Fix and edit, and the Ultimate | EDIT-09, DISK-07, FMT-25, TOOL-04 |
-| E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30, APP-55, APP-56 |
+| E | v1.0.26 (Jan 8) | Reach and polish | APP-24, APP-25, APP-22, APP-08, CLI-12, FMT-30, APP-55, APP-56; the fixes from the 2026-12-31 review: DISK-25, FMT-41, APP-60, APP-61, APP-62 |
 | F | v1.0.27 (Jan 15) | Unpacking | EDIT-21, VIEW-20, EDIT-24, EDIT-26, APP-52 |
 | G | v1.0.28 (Jan 22) | GEOS and more pictures | VIEW-08, VIEW-19 (the plain layouts), EDIT-23, DISK-23, VIEW-23 |
 | H | v1.0.29 (Jan 29) | Tapes | FMT-28, FMT-31 |

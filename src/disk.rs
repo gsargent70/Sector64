@@ -34,6 +34,9 @@ pub struct Disk {
     /// sets it: its header block. `None` for the top directory. See
     /// [`Disk::enter_subdirectory`].
     pub(crate) cwd: Option<(u8, u8)>,
+    /// While an edit runs ([`Disk::atomic`]): what each place it changed
+    /// held before, in order.
+    journal: Option<Vec<(usize, Vec<u8>)>>,
 }
 
 /// The signature an X64 file (an old VICE disk image: a 64-byte header, then
@@ -41,6 +44,8 @@ pub struct Disk {
 const X64_MAGIC: [u8; 4] = [0x43, 0x15, 0x41, 0x64];
 /// The X64 header's length.
 const X64_HEADER: usize = 64;
+/// What's refused, where a 1581 partition would be taken for a file.
+pub(crate) const PARTITION: &str = "a 1581 partition as a file";
 
 /// The disk header fields from track 18, sector 0.
 #[derive(Debug, Clone)]
@@ -174,6 +179,7 @@ impl Disk {
             g64,
             raw_format,
             cwd: None,
+            journal: None,
         };
         // For 1541 40- and 42-track images, guess the extended-BAM format
         // from the sector.
@@ -206,6 +212,7 @@ impl Disk {
             g64: None,
             raw_format: None,
             cwd: None,
+            journal: None,
             data,
         })
     }
@@ -241,6 +248,7 @@ impl Disk {
             g64: None,
             raw_format: None,
             cwd: None,
+            journal: None,
         };
 
         let bam_off = geometry::ts_to_offset(DIRECTORY_TRACK, 0, track_count).unwrap();
@@ -423,6 +431,7 @@ impl Disk {
             g64: None,
             raw_format: None,
             cwd: None,
+            journal: None,
         };
         let id_bytes = petscii::encode_field(id, 2);
 
@@ -504,6 +513,7 @@ impl Disk {
             g64: None,
             raw_format: None,
             cwd: None,
+            journal: None,
         };
         {
             let b = disk.block_mut(39, 0).unwrap();
@@ -568,6 +578,7 @@ impl Disk {
             g64: None,
             raw_format: None,
             cwd: None,
+            journal: None,
         };
 
         // Header / side-0 BAM sector (18/0).
@@ -812,12 +823,22 @@ impl Disk {
     ///
     /// Directory art (a separator: a 0-block entry that points at the
     /// directory itself) holds no data, so it reads as empty rather than as
-    /// the directory's blocks.
+    /// the directory's blocks. A 1581 partition isn't a file, and is refused.
     pub fn read_entry(&self, entry: &Entry) -> Result<Vec<u8>> {
         if self.is_placeholder(entry) {
             return Ok(Vec::new());
         }
+        if self.is_1581_partition(entry) {
+            return Err(Error::CannotCopy(PARTITION));
+        }
         self.read_file(entry.first_track, entry.first_sector)
+    }
+
+    /// Whether `e` is a 1581 partition: `e.blocks` blocks in a row from its
+    /// first, which hold files of their own and aren't linked as a file's
+    /// are. (On a CMD disk, partitions are the image's: [`Disk::partitions`].)
+    pub fn is_1581_partition(&self, e: &Entry) -> bool {
+        matches!(self.geom, Geometry::Cbm1581) && e.file_type == FileType::Other(5)
     }
 
     /// Find the first used directory entry whose display name matches `name`
@@ -850,7 +871,12 @@ impl Disk {
             if self.is_placeholder(&entry) {
                 continue;
             }
-            for bs in self.file_block_chain(entry.first_track, entry.first_sector)? {
+            let blocks = if self.is_1581_partition(&entry) {
+                self.run(entry.first_track, entry.first_sector, entry.blocks)
+            } else {
+                self.file_block_chain(entry.first_track, entry.first_sector)?
+            };
+            for bs in blocks {
                 if used.contains(&bs) {
                     if !report.cross_linked.contains(&bs) {
                         report.cross_linked.push(bs);
@@ -996,7 +1022,39 @@ impl Disk {
                 data_len: self.data_len,
             })?;
         let (offset, end) = (self.base + offset, self.base + end);
+        self.note(offset, BLOCK_SIZE);
         Ok(&mut self.data[offset..end])
+    }
+
+    /// Run the edit `f`: all of it happens or, if it fails, none of it. An
+    /// edit can hold others. Only the blocks it touches are kept meanwhile,
+    /// not a copy of the disk, so it costs little on a large image.
+    pub(crate) fn atomic<T>(&mut self, f: impl FnOnce(&mut Disk) -> Result<T>) -> Result<T> {
+        let outermost = self.journal.is_none();
+        let from = self.journal.get_or_insert_with(Vec::new).len();
+        let cwd = self.cwd;
+        let done = f(self);
+        if done.is_err() {
+            let undone = self
+                .journal
+                .as_mut()
+                .map_or_else(Vec::new, |j| j.split_off(from));
+            for (at, was) in undone.into_iter().rev() {
+                self.data[at..at + was.len()].copy_from_slice(&was);
+            }
+            self.cwd = cwd;
+        }
+        if outermost {
+            self.journal = None;
+        }
+        done
+    }
+
+    /// Before `len` bytes at `at` change: keep them, if an edit is running.
+    fn note(&mut self, at: usize, len: usize) {
+        if let Some(j) = &mut self.journal {
+            j.push((at, self.data[at..at + len].to_vec()));
+        }
     }
 
     /// Byte offsets of a track's BAM entry: (free-count byte, bitmap start,
@@ -1126,6 +1184,10 @@ impl Disk {
         let byte_idx = bitmap + (sector / 8) as usize;
         let bit = self.bam_bit(sector as usize);
         let currently_free = self.data[byte_idx] & bit != 0;
+        if allocated == currently_free {
+            self.note(byte_idx, 1);
+            self.note(count, 1);
+        }
         if allocated && currently_free {
             self.data[byte_idx] &= !bit;
             if has_count {
@@ -1175,6 +1237,7 @@ impl Disk {
     /// Set a track's free count from its bitmap.
     pub(crate) fn recount_track(&mut self, track: u8) {
         if let (Some(n), Some((count, ..))) = (self.track_free_bits(track), self.bam_cell(track)) {
+            self.note(count, 1);
             self.data[count] = n;
         }
     }
@@ -1287,6 +1350,10 @@ impl Disk {
     /// Returns [`Error::DiskFull`] (without modifying the disk) if there is not
     /// enough space for the data.
     pub fn write_file(&mut self, name: &str, file_type: FileType, data: &[u8]) -> Result<()> {
+        self.atomic(|d| d.write_file_steps(name, file_type, data))
+    }
+
+    fn write_file_steps(&mut self, name: &str, file_type: FileType, data: &[u8]) -> Result<()> {
         let n_blocks = data.len().div_ceil(254).max(1);
         if self.count_free_data_blocks() < n_blocks {
             return Err(Error::DiskFull);
@@ -1295,8 +1362,9 @@ impl Disk {
         // Reserve the directory slot first (may consume a directory-track block).
         let (dt, ds, slot) = self.find_dir_slot()?;
 
-        // Allocate the data blocks (guaranteed by the check above), as
-        // the drive lays them out.
+        // Allocate the data blocks, as the drive lays them out. (There can
+        // be fewer than the check above found: it goes by the free counts,
+        // which can be wrong.)
         let blocks = self.allocate_chain(n_blocks)?;
 
         self.write_chain(&blocks, data)?;
@@ -1382,6 +1450,9 @@ impl Disk {
     /// Delete a file: free its data blocks (and side sectors, for REL) in the
     /// BAM and mark its directory slot reusable. Returns the number of blocks
     /// freed. The directory itself is not shrunk, matching CBM DOS.
+    ///
+    /// Refuses ([`Error::CannotEdit`]) a 1581 partition: the files in it
+    /// would be lost. The disk is unchanged when it refuses or fails.
     pub fn scratch(&mut self, name: &str) -> Result<usize> {
         let at = self.entry_location(name)?.ok_or(Error::FileNotFound)?;
         self.scratch_at(at)
@@ -1394,7 +1465,11 @@ impl Disk {
         self.scratch_at(at)
     }
 
-    fn scratch_at(&mut self, (dt, ds, slot): (u8, u8, usize)) -> Result<usize> {
+    fn scratch_at(&mut self, at: (u8, u8, usize)) -> Result<usize> {
+        self.atomic(|d| d.scratch_steps(at))
+    }
+
+    fn scratch_steps(&mut self, (dt, ds, slot): (u8, u8, usize)) -> Result<usize> {
         let entry = {
             let b = self.block(dt, ds)?;
             let mut s = [0u8; SLOT_SIZE];
@@ -1405,6 +1480,9 @@ impl Disk {
         // blocks would be lost with it.
         if self.is_subdirectory(&entry) && !self.subdirectory(&entry).is_empty() {
             return Err(Error::SubdirectoryNotEmpty);
+        }
+        if self.is_1581_partition(&entry) {
+            return Err(Error::CannotEdit(PARTITION));
         }
 
         let mut freed = 0usize;
@@ -1446,8 +1524,15 @@ impl Disk {
     /// A CMD subdirectory isn't a file: [`Disk::copy_subdirectory_from`]
     /// copies one.
     pub fn copy_file_from(&mut self, src: &Disk, entry: &Entry) -> Result<()> {
+        self.atomic(|d| d.copy_file_steps(src, entry))
+    }
+
+    fn copy_file_steps(&mut self, src: &Disk, entry: &Entry) -> Result<()> {
         if src.is_subdirectory(entry) {
             return Err(Error::CannotCopy("a CMD subdirectory as a file"));
+        }
+        if src.is_1581_partition(entry) {
+            return Err(Error::CannotCopy(PARTITION));
         }
         // Directory art copies as directory art, at the end; its name can
         // repeat, as separators' names do.
