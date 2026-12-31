@@ -951,6 +951,22 @@ fn a_cmd_image_named_as_a_plain_disk_is_saved_whole() {
     assert!(!app.pane.is_dirty());
 }
 
+/// The same where the path isn't UTF-8.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_cmd_image_at_a_path_that_isnt_utf8_is_saved_whole() {
+    use std::os::unix::ffi::OsStrExt;
+    let path = scratch("cmd-not-utf8").join(std::ffi::OsStr::from_bytes(b"f\xffd.d81"));
+    let image = cmd_image(sector64::partition::ContainerKind::D4m);
+    std::fs::write(&path, &image).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    app.add("NEW".into(), &[7; 2000]);
+    app.apply(Act::Save);
+    assert_eq!(std::fs::read(&path).unwrap().len(), image.len());
+    assert!(!app.pane.is_dirty());
+}
+
 /// A CMD image under a name that isn't a CMD one (a backup, say) is still
 /// saved whole: only a plain disk's name gets the partition alone.
 #[test]

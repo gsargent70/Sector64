@@ -2616,10 +2616,13 @@ impl App {
         if self.open_elsewhere(&path) {
             return;
         }
-        let own = self.pane.is_of(&path);
+        let shown = self.pane.is_of(&path);
         let Some(ed) = &mut self.pane.disk else {
             return;
         };
+        // `is_of` goes by the path as it's shown, which isn't exact when it
+        // has bytes that aren't text.
+        let own = shown || ed.path.as_ref() == Some(&path);
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
@@ -2665,7 +2668,12 @@ impl App {
                 self.pane.opened_path = Some(path.display().to_string());
                 remember_recent(&mut self.recent, &path);
                 self.status = format!("Saved {}", path.display());
+                // No row changes, so a dialog about one stays open.
+                let current = self.dialog_list == (self.pane.id, self.pane.list);
                 self.pane.refresh();
+                if current {
+                    self.dialog_list.1 = self.pane.list;
+                }
             }
             Err(e) => self.status = format!("Save failed: {e}"),
         }

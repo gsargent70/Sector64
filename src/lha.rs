@@ -34,7 +34,7 @@ pub struct LhaEntry {
     /// Original (uncompressed) size.
     pub original_size: u32,
     /// The archive's stored CRC-16 of the original data.
-    pub crc16: u16,
+    pub crc16: Option<u16>,
     /// The raw compressed data for this entry (no header).
     pub packed: Vec<u8>,
 }
@@ -74,9 +74,11 @@ impl LhaEntry {
         }
     }
 
-    /// Whether the stored CRC-16 matches `data` (LHA's integrity check).
+    /// Whether the stored CRC-16 matches `data` (LHA's integrity check). With
+    /// none stored, there's nothing to fail.
     pub fn verify_crc(&self, data: &[u8]) -> bool {
-        crate::lzhuf::crc16(data) == self.crc16
+        self.crc16
+            .is_none_or(|crc| crate::lzhuf::crc16(data) == crc)
     }
 }
 
@@ -155,8 +157,7 @@ pub fn parse_lha(bytes: &[u8]) -> Result<Vec<LhaEntry>> {
         // CRC-16 follows the name.
         let crc16 = header
             .get(22 + name_len..24 + name_len)
-            .map(|c| u16::from_le_bytes([c[0], c[1]]))
-            .unwrap_or(0);
+            .map(|c| u16::from_le_bytes([c[0], c[1]]));
 
         // The C64 convention stores "<name>\0<type char>" in the name field.
         let (name_bytes, type_char) = match name_field.iter().position(|&b| b == 0) {

@@ -1349,3 +1349,27 @@ fn a_dialog_about_a_file_never_changes_another() {
     frames(&mut app, &ctx);
     assert!(app.file_props.is_none());
 }
+
+/// Saving changes no row, so what's typed in either dialog stays.
+#[test]
+fn saving_leaves_an_open_dialog_alone() {
+    let path = scratch("save-dialog").join("a.d64");
+    let mut app = app_with_disk();
+    app.add("ONE".into(), &[1, 8, 0]);
+    for open in [Act::OpenFileProps, Act::OpenNameChars] {
+        app.apply(Act::Select(0));
+        app.apply(open);
+        app.save_to(path.clone());
+        app.drop_stale_dialogs();
+        assert!(app.file_props.is_some() != app.name_edit.is_some());
+        assert_eq!(app.status, format!("Saved {}", path.display()));
+        app.file_props = None;
+        app.name_edit = None;
+        // One left from an older list still closes.
+        app.apply(Act::OpenFileProps);
+        app.pane.refresh();
+        app.save_to(path.clone());
+        app.drop_stale_dialogs();
+        assert!(app.file_props.is_none());
+    }
+}

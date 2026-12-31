@@ -222,6 +222,12 @@ fn a_damaged_lha_member_is_reported() {
     };
     assert_eq!(read(&good).unwrap(), data);
     assert!(read(&bad).unwrap_err().to_string().contains("CRC"));
+    // A header can end at the name, with no CRC to fail.
+    let mut none = lha(data, 0);
+    let end = 2 + usize::from(none[0]);
+    none.drain(end - 2..end);
+    none[0] -= 2;
+    assert_eq!(read(&none).unwrap(), data);
 
     // s64lha gives what's there, and says it's damaged.
     let dir = temp("lha");

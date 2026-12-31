@@ -256,8 +256,8 @@ fn s64extract_keeps_same_named_inputs_apart() {
     assert_eq!(code, Some(0), "{err}");
     let read = |p: &str| fs::read(out.join(p)).unwrap();
     assert_eq!(read("disk1.d64/FILE"), b"\x01\x08from a");
-    assert_eq!(read("disk1.d64 (2)/FILE"), b"\x01\x08from b");
+    assert_eq!(read("disk1 (2).d64/FILE"), b"\x01\x08from b");
     assert_eq!(read("disk1.d64/__"), b"\x01\x08from a");
     assert_eq!(read("disk1.d64/_"), b"\x01\x08from a");
-    assert!(said.contains("disk1.d64 (2)"), "{said}");
+    assert!(said.contains("disk1 (2).d64"), "{said}");
 }

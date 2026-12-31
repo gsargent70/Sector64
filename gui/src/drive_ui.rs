@@ -359,8 +359,9 @@ impl DriveState {
                 After::Nothing | After::Write(_) => None,
                 After::Open { read, to, .. } => match std::fs::metadata(read) {
                     Ok(m) if m.len() > 0 => Some(
-                        std::fs::copy(read, to)
-                            .map(|_| to.clone())
+                        std::fs::read(read)
+                            .and_then(|image| sector64::savefile::save(to, image))
+                            .map(|()| to.clone())
                             .map_err(|e| format!("can't save {}: {e}", to.display()))?,
                     ),
                     _ => return Err(Failed::Why("no disk image was made".into())),

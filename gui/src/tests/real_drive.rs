@@ -160,7 +160,11 @@ fn read_from_drive_saves_the_image_and_opens_it() {
         "temp folder removed"
     );
 
-    // With unsaved changes, it opens beside them, asking nothing.
+    // With unsaved changes, it opens beside them, asking nothing. A file
+    // that's there is replaced whole, not written over: one who has the old
+    // one open still reads all of it.
+    let mut old = std::fs::File::open(&to).unwrap();
+    std::fs::write(&blank, Disk::format("SECOND", "FD").image_bytes()).unwrap();
     let mut app = app_with_disk();
     app.add("GAME".into(), b"\x01\x08");
     app.drive.dir = tools.display().to_string();
@@ -172,6 +176,13 @@ fn read_from_drive_saves_the_image_and_opens_it() {
     assert_eq!(app.tabs.count(), 2);
     assert_eq!(app.pane.opened_path.as_deref(), to.to_str());
     assert!(app.tabs.others[0].is_dirty());
+    let mut was = Vec::new();
+    std::io::Read::read_to_end(&mut old, &mut was).unwrap();
+    assert!(was == Disk::format("FROM DRIVE", "FD").image_bytes());
+    assert_eq!(
+        app.pane.disk.as_ref().unwrap().disk.header().unwrap().name,
+        "SECOND"
+    );
 }
 
 /// TOOL-11: in warp mode, d64copy waits forever for a track that isn't on

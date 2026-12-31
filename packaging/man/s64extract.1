@@ -11,7 +11,7 @@ s64extract [\-\-partition=N] [\-r] \-d <outdir> <disk, archive or folder>...
 .PP
 \fB\-\-partition=N\fR reads partition N of a CMD image (see \fBs64ls \-\-partitions\fR) instead of its first.
 .PP
-With \fB\-d\fR, it writes every file of each disk or archive given (folders expanded) to \fB<outdir>/<the input's name>/\fR, each named as the window's Extract names it (unsafe characters made \fB_\fR, a GEOS VLIR file as \fBNAME.cvt\fR; a name already taken gets \fB (2)\fR), and says how many each gave. Two inputs with the same name get a folder each, the second with \fB (2)\fR. Run again, it writes over what it wrote before.
+With \fB\-d\fR, it writes every file of each disk or archive given (folders expanded) to \fB<outdir>/<the input's name>/\fR, each named as the window's Extract names it (unsafe characters made \fB_\fR, a GEOS VLIR file as \fBNAME.cvt\fR; a name already taken gets \fB (2)\fR), and says how many each gave. Two inputs with the same name get a folder each, the second with \fB (2)\fR (\fBgames (2).d64\fR). Run again, it writes over what it wrote before.
 .PP
 With \fB\-\-text\fR, a text file (a SEQ, say) is written as readable text instead of raw bytes, converted from PETSCII the way \fBpetcat \-text\fR does (lower and upper case, RETURN as a line break; codes with no text form as \fB{$xx}\fR).
 .PP

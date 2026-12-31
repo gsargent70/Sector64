@@ -689,7 +689,8 @@ Then extract:
 Each file is written into the output folder under a safe version
 of its Commodore name. A file already there is never replaced: if
 the name is taken by a different file, the new one gets " (2)"
-after it, then " (3)" and so on. The status line and a toast
+after it (before an ending such as .d64 or .prg), then " (3)"
+and so on. The status line and a toast
 report how many files were written (and how many were skipped, if
 any could not be decoded).
 

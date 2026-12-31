@@ -90,19 +90,18 @@ pub fn host_safe(name: &str) -> String {
 }
 
 /// The `n`th name to try for a file called `name`: itself, then with ` (2)`,
-/// ` (3)`... after it, or before a `.cvt` or `.txt` it was given.
+/// ` (3)`... after it, or before an extension that says what it is (`.d64`,
+/// `.prg`, `.cvt`), so it still opens as that.
 pub fn numbered(name: &str, n: usize) -> String {
     if n < 2 {
         return name.to_string();
     }
-    let given = [".cvt", ".txt"].into_iter().find_map(|ext| {
-        let at = name.len().checked_sub(ext.len()).filter(|&at| at > 0)?;
-        let end = name.get(at..)?;
-        end.eq_ignore_ascii_case(ext).then(|| (&name[..at], end))
-    });
-    match given {
-        Some((stem, ext)) => format!("{stem} ({n}){ext}"),
-        None => format!("{name} ({n})"),
+    let known = matches!(ext_of(name).as_str(), "cvt" | "txt")
+        || opens(name)
+        || !member_kind(name).is_empty();
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if known && !stem.is_empty() => format!("{stem} ({n}).{ext}"),
+        _ => format!("{name} ({n})"),
     }
 }
 
@@ -424,6 +423,12 @@ mod zip_tests {
     fn names_that_open_and_zip_badges() {
         assert!(opens("games/Elite.D64") && opens("x.lha") && opens("tune.sid") && opens("y.zip"));
         assert!(!opens("readme.txt") && !opens("d64") && !opens("prog.prg"));
+        assert_eq!(numbered("GAME.D64", 2), "GAME (2).D64");
+        assert_eq!(numbered("a.prg", 3), "a (3).prg");
+        assert_eq!(numbered("Font.cvt", 2), "Font (2).cvt");
+        assert_eq!(numbered("GAME V1.2", 2), "GAME V1.2 (2)");
+        assert_eq!(numbered(".d64", 2), ".d64 (2)");
+        assert_eq!(numbered("x", 1), "x");
         assert_eq!(member_kind("A/B.PRG"), "prg");
         assert_eq!(member_kind("disk.d81"), "d81");
         assert_eq!(member_kind("notes.txt"), "");

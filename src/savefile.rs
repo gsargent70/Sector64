@@ -41,7 +41,10 @@ pub fn save(path: &Path, bytes: impl AsRef<[u8]>) -> io::Result<()> {
     let Ok(mut file) = OpenOptions::new().write(true).create_new(true).open(&part) else {
         return fs::write(&target, bytes);
     };
-    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    let written = file.write_all(bytes).and_then(|()| match file.sync_all() {
+        Err(e) if cant_sync(&e) => Ok(()),
+        r => r,
+    });
     let same = written.is_ok() && old.is_none_or(|m| match_owner(&file, &m));
     drop(file);
     let placed = same && fs::rename(&part, &target).is_ok();
@@ -54,6 +57,24 @@ pub fn save(path: &Path, bytes: impl AsRef<[u8]>) -> io::Result<()> {
     } else {
         fs::write(&target, bytes)
     }
+}
+
+/// Whether a failed sync only means that this place has none (a Mac's
+/// network shares), so the file is as well written as it can be. A full
+/// disk or a fault can show up at the sync too: those are errors.
+fn cant_sync(e: &io::Error) -> bool {
+    // ENOTTY, and ENOTSUP and EOPNOTSUPP, which are numbered per system.
+    let codes: &[i32] = if cfg!(target_vendor = "apple") {
+        &[25, 45, 102]
+    } else if cfg!(unix) {
+        &[25, 95]
+    } else {
+        &[]
+    };
+    matches!(
+        e.kind(),
+        io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
+    ) || e.raw_os_error().is_some_and(|c| codes.contains(&c))
 }
 
 /// How many names (hard links) a file has.
@@ -130,5 +151,23 @@ pub fn save_new(
         }
         written.push(to.clone());
         return Ok(to);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_place_without_sync_is_no_error_but_a_full_disk_is() {
+        let os = io::Error::from_raw_os_error;
+        let none = if cfg!(target_vendor = "apple") {
+            45
+        } else {
+            95
+        };
+        assert!(cant_sync(&os(none)) && cant_sync(&os(22)) && cant_sync(&os(25)));
+        // EIO and ENOSPC.
+        assert!(!cant_sync(&os(5)) && !cant_sync(&os(28)));
     }
 }

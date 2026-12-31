@@ -157,7 +157,7 @@ expanded) to `<outdir>/<the input's name>/`, each named as the window's
 Extract names it (unsafe characters made `_`, a GEOS VLIR file as
 `NAME.cvt`; a name already taken gets ` (2)`), and says how many each
 gave. Two inputs with the same name get a folder each, the second with
-` (2)`. Run again, it writes over what it wrote before.
+` (2)` (`games (2).d64`). Run again, it writes over what it wrote before.
 
 With `--text`, a text file (a SEQ, say) is written as readable text
 instead of raw bytes, converted from PETSCII the way `petcat -text` does
