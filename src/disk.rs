@@ -155,7 +155,14 @@ impl Disk {
                     // track 1 / sector 2, byte 8 ("last available track"); the
                     // rest of the image (e.g. the D2M system partition) is not
                     // part of the filesystem.
-                    let tracks = data.get(2 * 256 + 8).copied().unwrap_or(25).max(1) as u32;
+                    // It can't have more than the image has room for.
+                    let room = (data.len() / (256 * BLOCK_SIZE)) as u32;
+                    let said = data.get(2 * 256 + 8).map_or(0, |&t| u32::from(t));
+                    let tracks = if (1..=room).contains(&said) {
+                        said
+                    } else {
+                        room
+                    };
                     Geometry::CmdNative {
                         blocks: tracks * 256,
                     }
@@ -641,7 +648,7 @@ impl Disk {
         let offset = self.geom.ts_to_offset(track, sector)?;
         let end = offset
             .checked_add(BLOCK_SIZE)
-            .filter(|&e| e <= self.data_len)
+            .filter(|&e| e <= self.data_len && self.base + e <= self.data.len())
             .ok_or(Error::Truncated {
                 track,
                 sector,
@@ -1014,7 +1021,7 @@ impl Disk {
         let offset = self.geom.ts_to_offset(track, sector)?;
         let end = offset
             .checked_add(BLOCK_SIZE)
-            .filter(|&e| e <= self.data_len)
+            .filter(|&e| e <= self.data_len && self.base + e <= self.data.len())
             .ok_or(Error::Truncated {
                 track,
                 sector,

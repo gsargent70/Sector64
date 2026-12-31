@@ -100,6 +100,15 @@ for n in names:
         for level in (0, 1, 6, 9):
             c = zlib.compressobj(level, zlib.DEFLATED, -15, 9, s)
             open(os.path.join(d, 'raw', f'{n}.{sname}.{level}'), 'wb').write(c.compress(data) + c.flush())
+    # Flushed part way, as programs that write a ZIP as they go do. Pieces
+    # that don't compress are then stored straight after compressed ones.
+    for fname, f in (('sync', zlib.Z_SYNC_FLUSH), ('full', zlib.Z_FULL_FLUSH)):
+        for level in (0, 1, 6, 9):
+            c = zlib.compressobj(level, zlib.DEFLATED, -15)
+            out = b''
+            for i in range(0, len(data), 7001):
+                out += c.compress(data[i:i + 7001]) + c.flush(f)
+            open(os.path.join(d, 'raw', f'{n}.{fname}.{level}'), 'wb').write(out + c.flush())
 for method, tag in ((zipfile.ZIP_STORED, 'stored'), (zipfile.ZIP_DEFLATED, 'deflated')):
     with zipfile.ZipFile(os.path.join(d, f'{tag}.zip'), 'w', method) as z:
         z.writestr('disks/', '')
@@ -116,7 +125,9 @@ for method, tag in ((zipfile.ZIP_STORED, 'stored'), (zipfile.ZIP_DEFLATED, 'defl
 
     let mut checked = 0;
     for (name, data) in &samples {
-        for s in ["default", "filtered", "huffman", "rle", "fixed"] {
+        for s in [
+            "default", "filtered", "huffman", "rle", "fixed", "sync", "full",
+        ] {
             for level in [0, 1, 6, 9] {
                 let raw = fs::read(dir.join("raw").join(format!("{name}.{s}.{level}"))).unwrap();
                 let back = inflate(&raw, data.len())
@@ -126,7 +137,7 @@ for method, tag in ((zipfile.ZIP_STORED, 'stored'), (zipfile.ZIP_DEFLATED, 'defl
             }
         }
     }
-    assert_eq!(checked, samples.len() * 20);
+    assert_eq!(checked, samples.len() * 28);
 
     for tag in ["stored", "deflated"] {
         let members = parse_zip(&fs::read(dir.join(format!("{tag}.zip"))).unwrap()).unwrap();

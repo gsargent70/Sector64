@@ -11,6 +11,7 @@ mod common;
 use std::path::Path;
 use std::process::ExitCode;
 
+use sector64::container::t64_refusal;
 use sector64::{write_lbr, write_lnx, write_p00, write_t64, FileType, ImportFile};
 
 const ABOUT: &str = "create an archive from host files";
@@ -48,6 +49,10 @@ fn main() -> ExitCode {
     };
 
     let bytes = if lower.ends_with(".t64") {
+        if let Some((f, why)) = files.iter().find_map(|f| Some((f, t64_refusal(f)?))) {
+            eprintln!("s64pack: \"{}\" can't go in a T64: {why}", f.name);
+            return ExitCode::FAILURE;
+        }
         write_t64(&files)
     } else if lower.ends_with(".lnx") {
         write_lnx(&files)

@@ -13,7 +13,7 @@
 //! member) are listed with the reason rather than stopping the conversion.
 
 use crate::cmddir::FlatNames;
-use crate::container::{write_lbr, write_lnx, write_t64, ImportFile};
+use crate::container::{t64_refusal, write_lbr, write_lnx, write_t64, ImportFile};
 use crate::directory::FileType;
 use crate::disk::Disk;
 use crate::error::{Error, Result};
@@ -153,8 +153,13 @@ impl Converted {
         mut skipped: Vec<(String, String)>,
         mut notes: Vec<(String, String)>,
     ) -> Converted {
-        if to == Target::Tap {
-            files.retain(|f| match tapwrite::refusal(f) {
+        let refusal: Option<fn(&ImportFile) -> Option<&'static str>> = match to {
+            Target::Tap => Some(tapwrite::refusal),
+            Target::T64 => Some(t64_refusal),
+            _ => None,
+        };
+        if let Some(refusal) = refusal {
+            files.retain(|f| match refusal(f) {
                 Some(why) => {
                     skipped.push((f.name.clone(), why.to_string()));
                     false

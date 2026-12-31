@@ -6,7 +6,8 @@
 //!
 //! A self-extracting `.sfx` is handled by locating the first archive header
 //! past its loader stub. Stored (`-lh0-`) and `-lh1-` entries decode; an entry
-//! using a method that is not implemented reports that method instead.
+//! using a method that is not implemented reports that method instead. A
+//! damaged entry is still written, with a warning and a failing exit code.
 
 #[macro_use]
 mod common;
@@ -75,6 +76,13 @@ fn run_extract(path: &str, name: &str) -> ExitCode {
     match entry.decode() {
         Ok(data) => {
             common::write_stdout(&data);
+            if !entry.verify_crc(&data) {
+                eprintln!(
+                    "s64lha: warning: \"{}\" is damaged: it fails its CRC check",
+                    entry.name
+                );
+                return ExitCode::FAILURE;
+            }
             ExitCode::SUCCESS
         }
         Err(e) => {

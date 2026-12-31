@@ -938,7 +938,9 @@ CONVERTING TO ANOTHER FORMAT
       can't be made into one: only its sectors were read, and
       its copy protection would be lost.
     - Separators are left out of an archive. A T64 stores
-      every file as PRG; use LNX or LBR to keep SEQ and USR.
+      every file as PRG; use LNX or LBR to keep SEQ and USR. A
+      program that reaches the end of memory ($FFFF) can't go
+      in a T64.
     - A TAP holds the programs the way a C64 saves them to
       tape, for TAPuino, a real datasette or an emulator. Only
       PRG files go on it. It loads at the C64's own tape speed:

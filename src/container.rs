@@ -35,6 +35,12 @@ fn name_trimmed(field: &[u8]) -> String {
     field[..end].iter().map(|&b| petscii::char_of(b)).collect()
 }
 
+/// The most a T64's files can come to: far past any real one (64 MB).
+const T64_LIMIT: usize = 64 << 20;
+/// The most blocks a Lynx file (or header) can say it has: a full directory
+/// entry's worth.
+const LNX_BLOCKS: usize = 0xFFFF;
+
 /// Parse a **T64** tape archive.
 ///
 /// The 64-byte header holds the entry count; each 32-byte directory entry gives
@@ -47,6 +53,7 @@ pub fn parse_t64(bytes: &[u8]) -> Result<Vec<ImportFile>> {
     let max_entries = u16::from_le_bytes([bytes[0x22], bytes[0x23]]) as usize;
 
     let mut files = Vec::new();
+    let mut total = 0;
     for i in 0..max_entries {
         let eo = 0x40 + i * 0x20;
         let Some(e) = bytes.get(eo..eo + 0x20) else {
@@ -67,6 +74,11 @@ pub fn parse_t64(bytes: &[u8]) -> Result<Vec<ImportFile>> {
         let claimed = end.saturating_sub(start) as usize;
         let avail = bytes.len().saturating_sub(data_off);
         let len = claimed.min(avail);
+        // Entries can all name the same data, and there can be 65,535.
+        total += len;
+        if total > T64_LIMIT {
+            return Err(Error::InvalidContainer);
+        }
         let data = bytes
             .get(data_off..data_off + len)
             .ok_or(Error::InvalidContainer)?;
@@ -119,7 +131,7 @@ pub fn parse_lnx(bytes: &[u8]) -> Result<Vec<ImportFile>> {
         + 1; // point at the "L"
     let line_start = bytes[..sig].iter().rposition(|&b| b == 0x0D).map_or(0, |i| i + 1);
     let dir_blocks = parse_uint(&bytes[line_start..sig]);
-    if dir_blocks == 0 {
+    if dir_blocks == 0 || dir_blocks > LNX_BLOCKS {
         return Err(Error::InvalidContainer);
     }
 
@@ -145,6 +157,9 @@ pub fn parse_lnx(bytes: &[u8]) -> Result<Vec<ImportFile>> {
         let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
         cur = nc;
         let blocks = parse_uint(seg);
+        if blocks > LNX_BLOCKS {
+            return Err(Error::InvalidContainer);
+        }
         let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
         cur = nc;
         let type_char = seg.iter().copied().find(|b| !b.is_ascii_whitespace()).unwrap_or(b'P');
@@ -164,13 +179,14 @@ pub fn parse_lnx(bytes: &[u8]) -> Result<Vec<ImportFile>> {
         }
         let (seg, nc) = read_line(bytes, cur).ok_or(Error::InvalidContainer)?;
         cur = nc;
-        let last_bytes = parse_uint(seg);
+        let last_bytes = parse_uint(seg).min(255);
 
         // A REL file's side sectors come first, counted in its blocks: one
         // for each 120 blocks of records.
         let data_blocks = if file_type == FileType::Rel {
-            (0..=blocks)
-                .find(|&d| d + d.div_ceil(120) == blocks)
+            // d blocks of records take d / 120 side sectors, rounded up.
+            Some(blocks - blocks.div_ceil(121))
+                .filter(|&d| d + d.div_ceil(120) == blocks)
                 .unwrap_or(blocks)
         } else {
             blocks
@@ -309,10 +325,24 @@ fn cbm_field(name: &str, width: usize, pad: u8) -> Vec<u8> {
     v
 }
 
+/// Why `f` can't go in a T64, if it can't: an entry keeps the address after
+/// the file's last byte in 16 bits, and readers work its size out from that.
+pub fn t64_refusal(f: &ImportFile) -> Option<&'static str> {
+    let (load, body) = match f.data.split_first_chunk::<2>() {
+        Some((load, body)) => (usize::from(u16::from_le_bytes(*load)), body.len()),
+        None => (0, f.data.len()),
+    };
+    (load + body > 0xFFFF).then_some(
+        "it reaches the end of the C64's memory ($FFFF), which a T64 can't record; \
+         an LNX or a disk keeps it",
+    )
+}
+
 /// Write a **T64** tape archive holding `files` (each a PRG: load address then
 /// data). The bytes read back identically by [`parse_t64`] and by `c1541`'s
-/// `tape` reader.
+/// `tape` reader. Those [`t64_refusal`] turns down are left out.
 pub fn write_t64(files: &[ImportFile]) -> Vec<u8> {
+    let files: Vec<&ImportFile> = files.iter().filter(|f| t64_refusal(f).is_none()).collect();
     let n = files.len();
     let mut hdr = b"C64S tape image file\0".to_vec();
     hdr.resize(0x20, 0);

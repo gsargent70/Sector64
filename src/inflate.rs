@@ -76,8 +76,10 @@ impl Bits<'_> {
         }
     }
 
-    /// Drop the bits left in the current byte (before a stored block).
+    /// Drop the bits left in the current byte (before a stored block), and
+    /// give back the whole bytes [`Bits::fill`] read ahead.
     fn align(&mut self) {
+        self.pos -= (self.nbits / 8) as usize;
         self.bit = 0;
         self.nbits = 0;
     }

@@ -326,7 +326,7 @@ fn lha_files(bytes: &[u8]) -> Result<Vec<ListedFile>> {
         .into_iter()
         .map(|e| ListedFile {
             kind: "",
-            data: e.decode(),
+            data: e.decode_checked(),
             packed: Some((e.compressed_size as usize, e.method_str().to_string())),
             record_len: 0,
             name: e.name,

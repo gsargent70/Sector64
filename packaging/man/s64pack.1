@@ -8,7 +8,7 @@ s64pack <out.t64|.lnx|.lbr|.p00> <file>...
 .fi
 .SH DESCRIPTION
 .PP
-Packs one or more host files into a Commodore container. The output format is chosen by the extension you give the output file. Each input becomes a member whose CBM name is the upper\-cased file stem (\[u2264]16 characters) and whose type is PRG. A \fB.p00\fR holds exactly one file.
+Packs one or more host files into a Commodore container. The output format is chosen by the extension you give the output file. Each input becomes a member whose CBM name is the upper\-cased file stem (\[u2264]16 characters) and whose type is PRG. A \fB.p00\fR holds exactly one file. A \fB.t64\fR can't hold a program that reaches the end of memory (\fB$FFFF\fR), since it records where each one ends in 16 bits: \fBs64pack\fR says so and writes nothing.
 .PP
 .RS 4
 .nf

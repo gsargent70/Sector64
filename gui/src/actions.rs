@@ -1219,6 +1219,13 @@ impl App {
             );
             return;
         }
+        if ext == "t64" {
+            let refused = |f: &ImportFile| Some((f.name.clone(), t64_refusal(f)?));
+            if let Some((name, why)) = stage.iter().find_map(refused) {
+                self.status = format!("\"{name}\" can't go in a T64: {why}");
+                return;
+            }
+        }
         let bytes = match ext.as_str() {
             "t64" => write_t64(stage),
             "lnx" => write_lnx(stage),

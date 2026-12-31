@@ -642,7 +642,8 @@ one program would.
   files.
 - Separators are left out of an archive, and a T64 records every file as
   PRG (VICE reads them that way); `s64conv` says so on stderr. LNX and
-  LBR keep the types.
+  LBR keep the types. A program that reaches the end of memory (`$FFFF`)
+  can't go in a T64 and is left out, with a note.
 - Disk to disk, a REL file comes along with side sectors built for the new
   disk. So does a REL file from an LNX or `.R00`, which records its record
   length; from an archive that doesn't, it's left out with the reason.
@@ -905,7 +906,10 @@ s64pack <out.t64|.lnx|.lbr|.p00> <file>...
 Packs one or more host files into a Commodore container. The output
 format is chosen by the extension you give the output file. Each input
 becomes a member whose CBM name is the upper-cased file stem (≤16
-characters) and whose type is PRG. A `.p00` holds exactly one file.
+characters) and whose type is PRG. A `.p00` holds exactly one file. A
+`.t64` can't hold a program that reaches the end of memory (`$FFFF`),
+since it records where each one ends in 16 bits: `s64pack` says so and
+writes nothing.
 
 ```sh
 s64pack demos.t64 part1.prg part2.prg part3.prg
@@ -941,7 +945,9 @@ s64lha extract <archive.lzh|.sfx> <name>
 Reads a Commodore **LHA** archive (`.lzh`), or a self-extracting `.sfx`
 (the first archive header past its loader stub is located automatically).
 `list` shows the members; `extract` decompresses one to stdout
-(`-lh0-` stored and `-lh1-` members decode).
+(`-lh0-` stored and `-lh1-` members decode). A damaged member, one that
+fails its CRC check, is still written, with a warning and exit code 1;
+the other tools and the GUI list it as damaged.
 
 ```sh
 s64lha list    pack.lzh

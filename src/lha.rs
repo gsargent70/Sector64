@@ -61,6 +61,19 @@ impl LhaEntry {
         }
     }
 
+    /// [`LhaEntry::decode`], refusing data that fails the CRC check
+    /// ([`Error::BadMember`]).
+    pub fn decode_checked(&self) -> Result<Vec<u8>> {
+        let data = self.decode()?;
+        if self.verify_crc(&data) {
+            Ok(data)
+        } else {
+            Err(Error::BadMember(
+                "it's damaged: it fails its CRC check (s64lha extract gives what's there)".into(),
+            ))
+        }
+    }
+
     /// Whether the stored CRC-16 matches `data` (LHA's integrity check).
     pub fn verify_crc(&self, data: &[u8]) -> bool {
         crate::lzhuf::crc16(data) == self.crc16

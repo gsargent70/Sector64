@@ -22,7 +22,7 @@ Disk to disk keeps each entry exactly: its name, type and lock flag, separator l
 .IP \(bu 2
 An archive made into a disk is named after the archive, with ID \fB01\fR. Members of LHA and Wraptor archives, which record no type, become PRG files.
 .IP \(bu 2
-Separators are left out of an archive, and a T64 records every file as PRG (VICE reads them that way); \fBs64conv\fR says so on stderr. LNX and LBR keep the types.
+Separators are left out of an archive, and a T64 records every file as PRG (VICE reads them that way); \fBs64conv\fR says so on stderr. LNX and LBR keep the types. A program that reaches the end of memory (\fB$FFFF\fR) can't go in a T64 and is left out, with a note.
 .IP \(bu 2
 Disk to disk, a REL file comes along with side sectors built for the new disk. So does a REL file from an LNX or \fB.R00\fR, which records its record length; from an archive that doesn't, it's left out with the reason.
 .IP \(bu 2

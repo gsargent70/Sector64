@@ -13,6 +13,8 @@ use crate::inflate::{crc32, inflate};
 /// The most one member may expand to (a few bytes of DEFLATE can claim to
 /// make gigabytes).
 const MEMBER_LIMIT: usize = 64 * 1024 * 1024;
+/// The most all of them can unpack to, when all are read.
+const TOTAL_LIMIT: usize = 1024 * 1024 * 1024;
 
 /// One member of a ZIP file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,11 +50,17 @@ pub fn is_zip(bytes: &[u8]) -> bool {
 
 /// Read every member of a ZIP file, folders left out, in directory order.
 pub fn parse_zip(bytes: &[u8]) -> Result<Vec<ZipMember>> {
+    let mut room = TOTAL_LIMIT;
     Ok(directory(bytes)?
         .into_iter()
-        .map(|e| ZipMember {
-            data: e.data(bytes),
-            name: e.name,
+        .map(|e| {
+            let data = if e.size > room {
+                Err("this ZIP holds more than 1 GB; unpack it first".into())
+            } else {
+                e.data(bytes)
+            };
+            room -= data.as_ref().map_or(0, Vec::len);
+            ZipMember { data, name: e.name }
         })
         .collect())
 }
@@ -82,10 +90,15 @@ struct Entry {
     packed: usize,
     size: usize,
     local: usize,
+    /// It starts inside a member before it in the file.
+    overlaps: bool,
 }
 
 impl Entry {
     fn data(&self, bytes: &[u8]) -> std::result::Result<Vec<u8>, String> {
+        if self.overlaps {
+            return Err("it overlaps another file in the ZIP".into());
+        }
         member_data(
             bytes,
             self.flags,
@@ -144,7 +157,20 @@ fn directory(bytes: &[u8]) -> Result<Vec<Entry>> {
             packed,
             size,
             local,
+            overlaps: false,
         });
+    }
+    // Members that share their data make a small file huge when read; no
+    // real ZIP has them. The first at a place keeps it.
+    let mut order: Vec<usize> = (0..members.len()).collect();
+    order.sort_by_key(|&i| members[i].local);
+    let mut end = 0;
+    for i in order {
+        let m = &mut members[i];
+        m.overlaps = m.local < end;
+        if !m.overlaps {
+            end = m.local.saturating_add(30).saturating_add(m.packed);
+        }
     }
     Ok(members)
 }

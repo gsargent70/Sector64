@@ -9,7 +9,7 @@ s64lha extract <archive.lzh|.sfx> <name>
 .fi
 .SH DESCRIPTION
 .PP
-Reads a Commodore \fBLHA\fR archive (\fB.lzh\fR), or a self\-extracting \fB.sfx\fR (the first archive header past its loader stub is located automatically). \fBlist\fR shows the members; \fBextract\fR decompresses one to stdout (\fB\-lh0\-\fR stored and \fB\-lh1\-\fR members decode).
+Reads a Commodore \fBLHA\fR archive (\fB.lzh\fR), or a self\-extracting \fB.sfx\fR (the first archive header past its loader stub is located automatically). \fBlist\fR shows the members; \fBextract\fR decompresses one to stdout (\fB\-lh0\-\fR stored and \fB\-lh1\-\fR members decode). A damaged member, one that fails its CRC check, is still written, with a warning and exit code 1; the other tools and the GUI list it as damaged.
 .PP
 .RS 4
 .nf

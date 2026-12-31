@@ -73,6 +73,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use egui::Color32;
 use sector64::compare::{Item as CompareItem, Row as CompareRow, Status as CompareStatus};
+use sector64::container::t64_refusal;
 use sector64::repair::{Fix, RepairPlan};
 use sector64::tokenize::{tokenize, TextProblem, Tokenized};
 use sector64::{
