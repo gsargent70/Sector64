@@ -885,6 +885,8 @@ impl eframe::App for App {
                 eprintln!("couldn't start {}: {e}", program.display());
             }
         }
+        // An update that's replacing this copy's files is left to finish.
+        self.finish_update();
         // A drive job is stopped as Cancel stops it, so the bus is reset.
         if self.drive.busy() {
             self.drive.cancel();

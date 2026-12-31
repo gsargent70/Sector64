@@ -163,6 +163,18 @@ impl App {
         u.job = Some((progress, rx));
     }
 
+    /// Sector64 is closing: wait for an update that has begun to replace its
+    /// files (it takes a second or so), as half a copy may not start. One
+    /// that's still downloading just stops.
+    pub(crate) fn finish_update(&mut self) {
+        let Some((progress, rx)) = self.updates.job.take() else {
+            return;
+        };
+        if progress.leave() {
+            let _ = rx.recv_timeout(std::time::Duration::from_secs(60));
+        }
+    }
+
     /// Take the results of finished background jobs. Returns whether any is
     /// still running.
     pub(crate) fn poll_updates(&mut self) -> bool {

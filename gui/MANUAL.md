@@ -2026,7 +2026,8 @@ CHECKING FOR UPDATES
     checks its signature (see the README: every release is signed
     with minisign), and replaces the files in that folder. Files
     of your own in the folder are left alone. If anything goes
-    wrong, every file is put back as it was. Restart Now closes
+    wrong, every file is put back as it was (or, if one can't be,
+    the window says where it's kept). Restart Now closes
     Sector64 (asking about unsaved changes first) and starts the
     new version. A Mac app moved out of its folder, into
     Applications say, is updated where it is.

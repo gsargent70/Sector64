@@ -11,7 +11,7 @@
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 /// The GitHub API's answer for the newest release.
@@ -33,6 +33,9 @@ pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Folders inside the install folder that an update uses while it works.
 const NEW_DIR: &str = ".sector64-update-new";
 const OLD_DIR: &str = ".sector64-update-old";
+/// In an old folder that has the only copy of files that couldn't be put
+/// back: it's never cleared.
+const KEPT: &str = "KEPT - old Sector64 files.txt";
 
 /// What [`unpack`] calls an AppImage, the one file in its package.
 const APPIMAGE: &str = "Sector64.AppImage";
@@ -693,7 +696,8 @@ fn destinations(files: &[PackageFile], root: &Path, app: Option<&str>) -> Vec<(u
 /// Replace the installed copy with `files`. Every file is written to a
 /// folder beside it first; then each old file is moved aside and the new
 /// one moved in. If any move fails, the ones already done are put back, so
-/// a failed update leaves the old copy as it was. Old files are deleted at
+/// a failed update leaves the old copy as it was; any that can't be are kept
+/// in the old folder, and the error says where. Old files are deleted at
 /// the end, or at the next start where the system won't let a running
 /// program go (Windows). Returns the program to start.
 pub(crate) fn install(
@@ -701,6 +705,19 @@ pub(crate) fn install(
     platform: Platform,
     root: &Path,
     app: Option<&str>,
+) -> Result<PathBuf, String> {
+    install_with(files, platform, root, app, &|from, to| {
+        std::fs::rename(from, to)
+    })
+}
+
+/// [`install`], moving files with `rename`, so tests can make a move fail.
+fn install_with(
+    files: &[PackageFile],
+    platform: Platform,
+    root: &Path,
+    app: Option<&str>,
+    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
 ) -> Result<PathBuf, String> {
     let new_dir = root.join(NEW_DIR);
     let old_dir = root.join(OLD_DIR);
@@ -739,14 +756,14 @@ pub(crate) fn install(
                 if let Some(d) = backup.parent() {
                     std::fs::create_dir_all(d).map_err(|e| fail("make", d, e))?;
                 }
-                std::fs::rename(dest, &backup).map_err(|e| fail("move aside", dest, e))?;
+                rename(dest, &backup).map_err(|e| fail("move aside", dest, e))?;
                 moved = Some(backup.clone());
             }
             done.push((dest.clone(), moved));
             if let Some(d) = dest.parent() {
                 std::fs::create_dir_all(d).map_err(|e| fail("make", d, e))?;
             }
-            std::fs::rename(&staged, dest).map_err(|e| fail("move in", dest, e))
+            rename(&staged, dest).map_err(|e| fail("move in", dest, e))
         })();
         if let Err(e) = step {
             result = Err(e);
@@ -755,13 +772,38 @@ pub(crate) fn install(
     }
     if let Err(e) = result {
         // 3. Put back what was moved, newest first.
+        let mut lost = Vec::new();
         for (dest, backup) in done.into_iter().rev() {
             let _ = std::fs::remove_file(&dest);
             if let Some(b) = backup {
-                let _ = std::fs::rename(&b, &dest);
+                // Copied, where it can't be moved.
+                if rename(&b, &dest).is_err() && std::fs::copy(&b, &dest).is_err() {
+                    lost.push(dest);
+                }
             }
         }
         let _ = std::fs::remove_dir_all(&new_dir);
+        if !lost.is_empty() {
+            let names: Vec<String> = lost
+                .iter()
+                .map(|p| p.strip_prefix(root).unwrap_or(p).display().to_string())
+                .collect();
+            let _ = std::fs::write(
+                old_dir.join(KEPT),
+                format!(
+                    "An update of Sector64 failed, and these files of the old copy \
+                     couldn't be put back:\n\n{}\n\nThey're in this folder. Move them \
+                     back beside it, or install Sector64 again; then this folder can go.\n",
+                    names.join("\n")
+                ),
+            );
+            return Err(format!(
+                "{e}. Some of the old files couldn't be put back ({}), so this copy may \
+                 not start again: they're in {}. Installing Sector64 again mends it",
+                names.join(", "),
+                old_dir.display()
+            ));
+        }
         let _ = std::fs::remove_dir_all(&old_dir);
         return Err(format!("{e}. The installed copy wasn't changed."));
     }
@@ -776,14 +818,16 @@ pub(crate) fn install(
     })
 }
 
-/// Remove what an earlier update left behind (best effort).
+/// Remove what an earlier update left behind (best effort), but for old
+/// files it couldn't put back.
 pub(crate) fn clean_up(root: &Path) {
     let Ok(list) = std::fs::read_dir(root) else {
         return;
     };
     for e in list.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        if name == NEW_DIR || name.starts_with(OLD_DIR) {
+        let kept = e.path().join(KEPT).exists();
+        if name == NEW_DIR || (name.starts_with(OLD_DIR) && !kept) {
             let _ = std::fs::remove_dir_all(e.path());
         }
     }
@@ -974,6 +1018,9 @@ pub(crate) fn download_and_install(
     verify(&data, &sig, key, &release.tag, &name).map_err(|e| format!("{name}: {e}"))?;
     let files = unpack(&data, *platform, release.version())?;
     progress.set_stage(Stage::Installing);
+    if progress.leaving.load(Ordering::SeqCst) {
+        return Err("Sector64 was closed before it was installed".into());
+    }
     install(&files, *platform, root, app.as_deref())
 }
 
@@ -983,6 +1030,8 @@ pub(crate) struct Progress {
     pub(crate) got: AtomicU64,
     pub(crate) total: AtomicU64,
     stage: AtomicU64,
+    /// Sector64 is closing: don't start replacing its files.
+    leaving: AtomicBool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -994,11 +1043,18 @@ pub(crate) enum Stage {
 
 impl Progress {
     fn set_stage(&self, s: Stage) {
-        self.stage.store(s as u64, Ordering::Relaxed);
+        self.stage.store(s as u64, Ordering::SeqCst);
+    }
+
+    /// Sector64 is closing: an install that hasn't begun won't. Returns
+    /// whether one has, and must be left to finish.
+    pub(crate) fn leave(&self) -> bool {
+        self.leaving.store(true, Ordering::SeqCst);
+        self.stage() == Stage::Installing
     }
 
     pub(crate) fn stage(&self) -> Stage {
-        match self.stage.load(Ordering::Relaxed) {
+        match self.stage.load(Ordering::SeqCst) {
             1 => Stage::Checking,
             2 => Stage::Installing,
             _ => Stage::Downloading,
@@ -1714,6 +1770,57 @@ pub(crate) mod tests {
         );
         assert!(!root.join(NEW_DIR).exists() && !root.join(OLD_DIR).exists());
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// When an old file can't be put back either, it's kept, the message says
+    /// where, and the next start doesn't clear it.
+    #[test]
+    fn old_files_that_cant_be_put_back_are_kept_and_named() {
+        let root = installed_linux("stuck");
+        let files = unpack(
+            &linux_package("1.0.21", b"new gui"),
+            Platform::Linux,
+            "1.0.21",
+        )
+        .unwrap();
+        // The program is moved aside, then its folder takes nothing.
+        let program = root.join("bin/sector64-gui");
+        let err = install_with(&files, Platform::Linux, &root, None, &|from, to| {
+            if to == program {
+                // Not even a copy.
+                let _ = std::fs::create_dir(to);
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+            std::fs::rename(from, to)
+        })
+        .unwrap_err();
+        assert!(!err.contains("wasn't changed"), "{err}");
+        assert!(err.contains("bin/sector64-gui"), "{err}");
+        let old = root.join(OLD_DIR);
+        assert!(err.contains(&old.display().to_string()), "{err}");
+        clean_up(&root);
+        assert_eq!(
+            std::fs::read(old.join("bin/sector64-gui")).unwrap(),
+            b"old gui"
+        );
+        assert!(old.join(KEPT).exists());
+        assert_eq!(
+            std::fs::read(root.join("INSTALL.txt")).unwrap(),
+            b"old install"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Closing Sector64 stops an install that hasn't begun, and waits for
+    /// one that has.
+    #[test]
+    fn leaving_stops_an_install_only_before_it_begins() {
+        let p = Progress::default();
+        p.set_stage(Stage::Checking);
+        assert!(!p.leave());
+        assert!(p.leaving.load(Ordering::SeqCst));
+        p.set_stage(Stage::Installing);
+        assert!(p.leave());
     }
 
     #[test]
