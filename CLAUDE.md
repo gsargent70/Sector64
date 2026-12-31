@@ -91,6 +91,9 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   frame, sees the preview or second pane go on or off, however it was done,
   and resizes the window. `SECTOR64_DEBUG=grow=6` toggles the preview on
   and off by itself for a live check (don't add `mode=`, which turns it on).
+- **Saving (APP-60):** write a file the user chose with `savefile::save`,
+  never `std::fs::write`, which cuts the old one short when the disk is
+  full. (`device.rs` and `catalog.rs` have their own `.part` files.)
 - **Changing a disk (DISK-25):** a core edit of more than one step runs in
   `Disk::atomic`, which puts back every byte on an error; bytes change
   only through `block_mut`, `bam_set` and `recount_track`, which tell it.

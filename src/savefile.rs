@@ -1,0 +1,88 @@
+//! Saving over a file without risking it: the new one is written whole
+//! beside it, then takes its place. A disk that fills up, or a crash part
+//! way, leaves the old file as it was.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Write `bytes` to `path`, replacing a file there only once the new one is
+/// whole. The file keeps its permissions, its owner and any links to it.
+///
+/// Where it can't be done that way (a folder no new file can go in, a file
+/// with several names, a device), it's written in place, as
+/// [`std::fs::write`] does.
+pub fn save(path: &Path, bytes: impl AsRef<[u8]>) -> io::Result<()> {
+    let bytes = bytes.as_ref();
+    // Through a link, to the file it names.
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let old = match fs::metadata(&target) {
+        Ok(m) => {
+            // Refused here if the file can't be written: a rename wouldn't
+            // ask.
+            OpenOptions::new().write(true).open(&target)?;
+            if !m.is_file() || names(&m) > 1 {
+                return fs::write(&target, bytes);
+            }
+            Some(m)
+        }
+        // A link to nothing, or nothing.
+        Err(_) if fs::symlink_metadata(path).is_ok() => return fs::write(path, bytes),
+        Err(_) => None,
+    };
+
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    let part = target.with_file_name(format!(
+        ".sector64-{}-{}.part",
+        std::process::id(),
+        COUNT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let Ok(mut file) = OpenOptions::new().write(true).create_new(true).open(&part) else {
+        return fs::write(&target, bytes);
+    };
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    let same = written.is_ok() && old.is_none_or(|m| match_owner(&file, &m));
+    drop(file);
+    let placed = same && fs::rename(&part, &target).is_ok();
+    if !placed {
+        let _ = fs::remove_file(&part);
+    }
+    written?;
+    if placed {
+        Ok(())
+    } else {
+        fs::write(&target, bytes)
+    }
+}
+
+/// How many names (hard links) a file has.
+#[cfg(unix)]
+fn names(m: &fs::Metadata) -> u64 {
+    std::os::unix::fs::MetadataExt::nlink(m)
+}
+
+#[cfg(not(unix))]
+fn names(_: &fs::Metadata) -> u64 {
+    1
+}
+
+/// Give `file` the owner and permissions of `m`; whether it could.
+#[cfg(unix)]
+fn match_owner(file: &File, m: &fs::Metadata) -> bool {
+    use std::os::unix::fs::{fchown, MetadataExt};
+    let Ok(now) = file.metadata() else {
+        return false;
+    };
+    let differs = |new: u32, old: u32| (new != old).then_some(new);
+    let (uid, gid) = (differs(m.uid(), now.uid()), differs(m.gid(), now.gid()));
+    if (uid.is_some() || gid.is_some()) && fchown(file, uid, gid).is_err() {
+        return false;
+    }
+    file.set_permissions(m.permissions()).is_ok()
+}
+
+#[cfg(not(unix))]
+fn match_owner(_: &File, _: &fs::Metadata) -> bool {
+    true
+}

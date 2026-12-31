@@ -350,9 +350,10 @@ looking at (its number, name and kind) and switches to another.
 Print buffers, CP/M and foreign partitions are listed but can't be
 opened. What you change in one partition stays in the image while
 you look at another, and Save writes the whole image back. Save As
-with a plain disk's name (.d64, .d71, .d81, .dnp) saves just the
-partition shown, as a disk of its own; under any other name it
-saves the whole image. With unwritten changes in the Sector
+with a plain disk's name (.d64, .d71, .d81, .dnp) writes a copy of
+just the partition shown, as a disk of its own; the image stays
+open, with its unsaved changes. Under any other name it saves the
+whole image. With unwritten changes in the Sector
 Editor, Sector64 won't show another tab or open anything until
 you write or revert them (files you double-click wait). Unwritten changes in the Sector Editor or
 Hex Editor are dropped when you show another partition. A

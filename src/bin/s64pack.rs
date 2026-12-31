@@ -69,7 +69,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
 
-    match std::fs::write(out, &bytes) {
+    match sector64::savefile::save(out.as_ref(), &bytes) {
         Ok(()) => {
             outln!("wrote {out} ({} file(s), {} bytes)", files.len(), bytes.len());
             ExitCode::SUCCESS

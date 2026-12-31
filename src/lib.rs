@@ -52,6 +52,7 @@ pub mod relwrite;
 pub mod renumber;
 pub mod repair;
 pub mod rewrite;
+pub mod savefile;
 pub mod screendump;
 pub mod search;
 pub mod sid;

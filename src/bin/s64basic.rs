@@ -150,7 +150,7 @@ fn main() -> ExitCode {
             }
         }
     }
-    if let Err(e) = std::fs::write(out, &prg) {
+    if let Err(e) = sector64::savefile::save(out.as_ref(), &prg) {
         eprintln!("s64basic: cannot write {}: {e}", out.to_string_lossy());
         return ExitCode::FAILURE;
     }

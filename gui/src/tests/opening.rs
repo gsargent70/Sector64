@@ -833,7 +833,7 @@ fn a_cmd_images_partitions_are_shown_edited_and_saved_one_at_a_time() {
         assert!(d.partition().is_none());
 
         // A partition that isn't there changes nothing.
-        app.open(&path);
+        app.apply(Act::Partition(1));
         app.apply(Act::Partition(9));
         assert_eq!(
             app.status,
@@ -898,6 +898,57 @@ fn a_large_hard_drive_image_opens_read_only_and_still_switches() {
         app.pane.title
     );
     assert!(app.pane.read_only_disk);
+}
+
+/// Save As under a plain disk's name writes the partition shown to a file of
+/// its own; the image stays open, unsaved changes and all.
+#[test]
+fn saving_a_partition_alone_leaves_the_image_open_and_unsaved() {
+    let dir = scratch("cmd-alone");
+    let path = dir.join("fd.d4m");
+    let image = cmd_image(sector64::partition::ContainerKind::D4m);
+    std::fs::write(&path, &image).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    app.add("NEW".into(), &[7; 2000]);
+    app.apply(Act::Partition(3));
+    let alone = dir.join("big.d81");
+    app.save_to(alone.clone());
+    let d81 = std::fs::read(&alone).unwrap();
+    assert_eq!(d81.len(), 819_200);
+    assert_eq!(
+        app.status,
+        format!(
+            "Saved partition 3 as {}; fd.d4m still has unsaved changes",
+            alone.display()
+        )
+    );
+    assert!(app.pane.is_dirty());
+    assert_eq!(app.pane.undo.len(), 1);
+
+    // Save goes to the image, whichever partition shows.
+    app.apply(Act::Partition(1));
+    app.apply(Act::Save);
+    assert!(std::fs::read(&alone).unwrap() == d81);
+    assert!(!app.pane.is_dirty());
+    let saved = std::fs::read(&path).unwrap();
+    assert_eq!(saved.len(), image.len());
+    let one = Disk::load_partition(saved, 1).unwrap();
+    assert!(one.find_entry("NEW").unwrap().is_some());
+}
+
+/// A CMD image that already has a plain disk's name is saved whole.
+#[test]
+fn a_cmd_image_named_as_a_plain_disk_is_saved_whole() {
+    let path = scratch("cmd-as-d81").join("fd.d81");
+    let image = cmd_image(sector64::partition::ContainerKind::D4m);
+    std::fs::write(&path, &image).unwrap();
+    let mut app = App::default();
+    app.open(&path);
+    app.add("NEW".into(), &[7; 2000]);
+    app.apply(Act::Save);
+    assert_eq!(std::fs::read(&path).unwrap().len(), image.len());
+    assert!(!app.pane.is_dirty());
 }
 
 /// A CMD image under a name that isn't a CMD one (a backup, say) is still

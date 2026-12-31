@@ -75,6 +75,7 @@ use egui::Color32;
 use sector64::compare::{Item as CompareItem, Row as CompareRow, Status as CompareStatus};
 use sector64::container::t64_refusal;
 use sector64::repair::{Fix, RepairPlan};
+use sector64::savefile;
 use sector64::tokenize::{tokenize, TextProblem, Tokenized};
 use sector64::{
     write_lbr, write_lnx, write_p00, write_t64, BamState, BasicDialect, BlockMap, BlockStatus,

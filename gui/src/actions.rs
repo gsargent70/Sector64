@@ -368,7 +368,7 @@ impl App {
                 }
             }
         };
-        match std::fs::write(path, bytes) {
+        match savefile::save(path, bytes) {
             Ok(()) => self.status = format!("Exported the directory to {}", path.display()),
             Err(e) => self.status = format!("Export failed: {e}"),
         }
@@ -1242,7 +1242,7 @@ impl App {
                 return;
             }
         };
-        match std::fs::write(path, &bytes) {
+        match savefile::save(path, &bytes) {
             Ok(()) => {
                 self.pane.archive_saved = self.pane.archive.clone();
                 self.pane.refresh();
@@ -1572,7 +1572,7 @@ impl App {
             return;
         };
         let bytes = dump.to_petscii(self.screen_lower);
-        self.status = match std::fs::write(path, bytes) {
+        self.status = match savefile::save(path, bytes) {
             Ok(()) => format!("Saved the screen as PETSCII to {}", path.display()),
             Err(e) => format!("Couldn't save {}: {e}", path.display()),
         };
@@ -1599,7 +1599,7 @@ impl App {
                 return;
             }
         };
-        self.status = match std::fs::write(path, src) {
+        self.status = match savefile::save(path, src) {
             Ok(()) => format!(
                 "Saved \"{}\" as {} source to {}",
                 node.name,
@@ -1923,7 +1923,7 @@ impl App {
             .add_filter("BASIC text", &["txt", "bas"])
             .set_file_name(format!("{}.txt", sanitize(name)));
         self.ask(Pick::Save, dlg, |app, path| {
-            match std::fs::write(&path, &app.basic.text) {
+            match savefile::save(&path, &app.basic.text) {
                 Ok(()) => {
                     app.basic.modified = false;
                     app.status = format!("Saved {}", path.display());
@@ -2028,7 +2028,7 @@ impl App {
             let Some(path) = app.with_ending(path, ext) else {
                 return;
             };
-            match std::fs::write(&path, &converted.bytes) {
+            match savefile::save(&path, &converted.bytes) {
                 Ok(()) => {
                     let shown = path.file_name().map_or_else(
                         || path.display().to_string(),
@@ -2084,7 +2084,7 @@ impl App {
             let Some(path) = app.with_ending(path, "crt") else {
                 return;
             };
-            app.status = match std::fs::write(&path, &made.crt) {
+            app.status = match savefile::save(&path, &made.crt) {
                 Ok(()) => format!(
                     "Wrote {}: \"{name}\" in {} {}K cartridge, {}",
                     path.file_name().unwrap_or_default().to_string_lossy(),
@@ -2139,7 +2139,7 @@ impl App {
             let Some(path) = app.with_ending(path, "crt") else {
                 return;
             };
-            app.status = match std::fs::write(&path, &made.crt) {
+            app.status = match savefile::save(&path, &made.crt) {
                 Ok(()) => {
                     let n = made.programs.len();
                     let mut s = format!(
@@ -2597,6 +2597,7 @@ impl App {
         if self.open_elsewhere(&path) {
             return;
         }
+        let own = self.pane.is_of(&path);
         let Some(ed) = &mut self.pane.disk else {
             return;
         };
@@ -2605,22 +2606,34 @@ impl App {
             .and_then(|e| e.to_str())
             .map(str::to_ascii_lowercase)
             .unwrap_or_default();
-        // A partition is saved with the rest of its image, unless it's
-        // saved as a disk of its own (a .d81, say): under any other name
-        // the file would otherwise lose its other partitions.
-        let bytes = if ed.disk.partition().is_some() {
-            if matches!(ext.as_str(), "d64" | "d71" | "d81" | "dnp" | "x64") {
-                ed.disk.image_bytes()
-            } else {
-                ed.disk.as_bytes()
-            }
-        } else if ext == "x64" {
-            // An X64 keeps its header only when it's saved as an X64.
+        // Under a plain disk's name (a .d81, say), a partition is written
+        // alone, as a disk of its own; the image it's in stays the open
+        // file, with its other partitions and what isn't saved. Saving the
+        // image itself, whatever it's called, writes all of it.
+        let plain = matches!(ext.as_str(), "d64" | "d71" | "d81" | "dnp" | "x64");
+        if let (Some(n), true, false) = (ed.disk.partition(), plain, own) {
+            self.status = match savefile::save(&path, ed.disk.image_bytes()) {
+                Ok(()) => {
+                    let image = ed.path.as_deref().and_then(Path::file_name);
+                    let image = image.map_or("the image".into(), |f| f.to_string_lossy());
+                    let left = if ed.dirty {
+                        format!("; {image} still has unsaved changes")
+                    } else {
+                        String::new()
+                    };
+                    format!("Saved partition {n} as {}{left}", path.display())
+                }
+                Err(e) => format!("Save failed: {e}"),
+            };
+            return;
+        }
+        // An X64 keeps its header only when it's saved as an X64.
+        let bytes = if ed.disk.partition().is_some() || ext == "x64" {
             ed.disk.as_bytes()
         } else {
             ed.disk.image_bytes()
         };
-        match std::fs::write(&path, bytes) {
+        match savefile::save(&path, bytes) {
             Ok(()) => {
                 ed.path = Some(path.clone());
                 ed.dirty = false;

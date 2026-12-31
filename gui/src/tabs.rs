@@ -97,7 +97,7 @@ impl Pane {
 
     /// Whether this pane's file is the one at `path`, whatever each is
     /// called: relative, or through a link.
-    fn is_of(&self, path: &Path) -> bool {
+    pub(crate) fn is_of(&self, path: &Path) -> bool {
         let Some(mine) = self.opened_path.as_deref().map(Path::new) else {
             return false;
         };

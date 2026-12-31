@@ -217,7 +217,7 @@ fn main() -> ExitCode {
             return ExitCode::from(TROUBLE);
         }
     };
-    if let Err(e) = std::fs::write(output, &converted.bytes) {
+    if let Err(e) = sector64::savefile::save(output, &converted.bytes) {
         eprintln!("s64conv: cannot write {}: {e}", output.display());
         return ExitCode::from(TROUBLE);
     }
@@ -321,7 +321,7 @@ fn cartridge(
                 output.display()
             ));
         }
-        std::fs::write(output, &c.crt)
+        sector64::savefile::save(output, &c.crt)
             .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
         Ok((name, c))
     });
@@ -394,7 +394,7 @@ fn easyflash_of(
         let mut c = sector64::easyflash::make(&title, &programs)?;
         skipped.append(&mut c.skipped);
         c.skipped = skipped;
-        std::fs::write(output, &c.crt)
+        sector64::savefile::save(output, &c.crt)
             .map_err(|e| format!("cannot write {}: {e}", output.display()))?;
         Ok(c)
     })();
@@ -538,7 +538,7 @@ fn batch(
                 continue;
             }
         };
-        if let Err(e) = std::fs::write(&output, &converted.bytes) {
+        if let Err(e) = sector64::savefile::save(&output, &converted.bytes) {
             eprintln!("s64conv: cannot write {}: {e}", output.display());
             partial = true;
             continue;

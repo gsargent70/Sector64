@@ -516,7 +516,7 @@ fn run_repair(
     }
     let written = applied > 0;
     if written {
-        if let Err(e) = std::fs::write(target, disk.as_bytes()) {
+        if let Err(e) = sector64::savefile::save(target.as_ref(), disk.as_bytes()) {
             eprintln!("s64val: cannot write {}: {e}", target.to_string_lossy());
             return 1;
         }
@@ -618,7 +618,7 @@ fn run_relay(disk: &Disk, dry_run: bool, target: &std::ffi::OsStr) -> u8 {
         outln!("Dry run: nothing written.");
         return 0;
     }
-    if let Err(e) = std::fs::write(target, relaid.disk.as_bytes()) {
+    if let Err(e) = sector64::savefile::save(target.as_ref(), relaid.disk.as_bytes()) {
         eprintln!("s64val: cannot write {}: {e}", target.to_string_lossy());
         return 1;
     }

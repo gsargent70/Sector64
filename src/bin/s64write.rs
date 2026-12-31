@@ -159,7 +159,8 @@ fn save(image: &str, disk: &Disk) -> Result<(), String> {
              (s64conv <image> <output.d64>)"
         ));
     }
-    std::fs::write(image, disk.as_bytes()).map_err(|e| format!("cannot write {image}: {e}"))
+    sector64::savefile::save(image.as_ref(), disk.as_bytes())
+        .map_err(|e| format!("cannot write {image}: {e}"))
 }
 
 fn cmd_format(image: &str, name: &str, id: &str, kind: Option<&str>) -> Result<String, String> {
@@ -365,7 +366,8 @@ fn cmd_unzip(out_image: &str, base: &str) -> Result<String, String> {
     }
     let d64 = sector64::parse_zipcode([&data[0], &data[1], &data[2], &data[3]])
         .map_err(|e| format!("decoding zipcode '{base}': {e}"))?;
-    std::fs::write(out_image, &d64).map_err(|e| format!("cannot write {out_image}: {e}"))?;
+    sector64::savefile::save(out_image.as_ref(), &d64)
+        .map_err(|e| format!("cannot write {out_image}: {e}"))?;
     Ok(format!(
         "unzipped {base} to {out_image} ({} bytes)",
         d64.len()
