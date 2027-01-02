@@ -2,41 +2,43 @@
 //! written to their disk (APP-63): quitting asks about them, and Save first
 //! writes them before it saves.
 
-use crate::actions::source_of;
+use crate::actions::{hex_source_of, pane_mark, source_of};
 use crate::tabs::Slot;
 use crate::*;
 
 impl App {
-    /// The pane an editor was opened from, if it still shows the same disk
-    /// and partition.
-    fn slot_of(&self, source: &str) -> Option<Slot> {
+    /// The pane an editor was opened from, if it's still open.
+    fn slot_of(&self, source: &str) -> Option<(Slot, bool)> {
         let right = self.focus_right;
-        let is = |pane: &Pane, right| source_of(pane, right) == source;
+        let is = |pane: &Pane, right| source.starts_with(&pane_mark(pane, right));
         let tab = |tabs: &Tabs, right| tabs.others.iter().position(|p| is(p, right));
         if is(&self.pane, right) {
-            return Some(Slot::Here);
+            return Some((Slot::Here, right));
         }
         if is(&self.back, !right) {
-            return Some(Slot::Back);
+            return Some((Slot::Back, !right));
         }
         tab(&self.tabs, right)
-            .map(Slot::Tab)
-            .or_else(|| tab(&self.back_tabs, !right).map(Slot::BackTab))
+            .map(|i| (Slot::Tab(i), right))
+            .or_else(|| tab(&self.back_tabs, !right).map(|i| (Slot::BackTab(i), !right)))
     }
 
-    /// The pane whose disk the Sector Editor has unwritten changes for.
-    /// Changes for a disk that's been closed have nowhere to go.
-    fn sector_unwritten(&self) -> Option<Slot> {
+    /// The pane whose disk the Sector Editor has unwritten changes for, and
+    /// whether it shows that disk (or the same partition of it) now. Changes
+    /// for a disk that's been closed have nowhere to go.
+    fn sector_unwritten(&self) -> Option<(Slot, bool)> {
         let source = &self.sector.source;
-        self.sector.modified().then(|| self.slot_of(source))?
+        let (slot, right) = self.sector.modified().then(|| self.slot_of(source))??;
+        Some((slot, source_of(self.slot_ref(slot)?, right) == *source))
     }
 
-    /// The same for the Hex Editor, whose file has to be there still.
-    fn hex_unwritten(&self) -> Option<Slot> {
+    /// The same for the Hex Editor, whose file has to be listed.
+    fn hex_unwritten(&self) -> Option<(Slot, bool)> {
         let h = self.hex.as_ref().filter(|h| h.modified())?;
-        let slot = self.slot_of(&h.source)?;
-        let node = self.slot_ref(slot)?.nodes.get(h.index)?;
-        (node.name == h.name).then_some(slot)
+        let (slot, right) = self.slot_of(&h.source)?;
+        let pane = self.slot_ref(slot)?;
+        let listed = pane.nodes.get(h.index).is_some_and(|n| n.name == h.name);
+        Some((slot, listed && hex_source_of(pane, right) == h.source))
     }
 
     /// What quitting would lose from the two editors, a sentence each.
@@ -60,19 +62,32 @@ impl App {
     /// Write both editors' changes to their disks, as their Write buttons
     /// do. False if one couldn't be, and the status line says why.
     pub(crate) fn write_unwritten(&mut self) -> bool {
-        if let Some(slot) = self.sector_unwritten() {
+        if let Some((slot, showing)) = self.sector_unwritten() {
+            if !showing {
+                self.status = "The disk the Sector Editor's changes are for isn't showing: \
+                               go back to it, then write or revert them"
+                    .into();
+                return false;
+            }
             self.with_slot(slot, App::sector_write);
             if self.sector.modified() {
                 return false;
             }
         }
-        if let Some(slot) = self.hex_unwritten() {
+        if let Some((slot, showing)) = self.hex_unwritten() {
             // The Sector Editor may just have changed this very file.
             let (i, name) = self
                 .hex
                 .as_ref()
                 .map(|h| (h.index, h.name.clone()))
                 .unwrap_or_default();
+            if !showing {
+                self.status = format!(
+                    "\"{name}\" isn't showing where the Hex Editor opened it: \
+                     go back to it, then write or revert its changes"
+                );
+                return false;
+            }
             let now = self.slot_ref(slot).and_then(|p| p.nodes.get(i));
             let was = self.hex.as_ref().map(|h| &h.original);
             if now.and_then(|n| n.data.as_ref().ok()) != was {

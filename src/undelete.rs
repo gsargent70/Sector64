@@ -103,6 +103,7 @@ impl Disk {
                 .copied()
                 .collect::<Vec<_>>(),
         );
+        let geos = self.geos_blocks_in_use(&map.files);
         for &(t, s) in &chain {
             let block = &map.tracks[usize::from(t) - 1][usize::from(s)];
             match block.owner {
@@ -114,6 +115,11 @@ impl Disk {
                 }
                 Owner::System => {
                     return Err(format!("track {t}, sector {s} is the directory's now"))
+                }
+                Owner::None if geos.contains(&(t, s)) => {
+                    return Err(format!(
+                        "track {t}, sector {s} belongs to another GEOS file"
+                    ))
                 }
                 Owner::None => {}
             }

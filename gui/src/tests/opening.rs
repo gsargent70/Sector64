@@ -1018,3 +1018,44 @@ fn unwritten_block_edits_dont_follow_to_another_partition() {
         "partition 2's header block was written over"
     );
 }
+
+/// A file of the same name, place and contents in another CMD directory
+/// isn't the one the Hex Editor has open, so nothing is written to it.
+#[test]
+fn the_hex_editor_knows_which_directory_its_file_is_in() {
+    let mut app = App::default();
+    app.pane.disk = Some(EditDisk {
+        disk: cmd_disk_with_subdirectories(),
+        path: None,
+        dirty: false,
+    });
+    app.pane.refresh();
+    let data = app.pane.nodes[0].data.clone().unwrap();
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    let h = app.hex.as_mut().unwrap();
+    h.place(2);
+    h.type_digit(0xE);
+    h.type_digit(0xA);
+
+    // Into TOOLS, whose first file is made the very same.
+    app.apply(Act::Select(1));
+    app.apply(Act::Activate);
+    let disk = &mut app.pane.disk.as_mut().unwrap().disk;
+    disk.rewrite_entry(0, &data).unwrap();
+    disk.rename("EDIT", "TOP").unwrap();
+    app.pane.refresh();
+    assert_eq!(app.pane.nodes[0].name, "TOP");
+    app.hex_sync();
+    assert!(app.hex.as_ref().unwrap().lost);
+    assert!(!app.write_unwritten(), "{}", app.status);
+    assert_eq!(app.pane.nodes[0].data.as_ref(), Ok(&data));
+
+    // Back where it is, it can be.
+    app.pane.disk.as_mut().unwrap().disk.leave_to_top();
+    app.pane.refresh();
+    app.hex_sync();
+    assert!(!app.hex.as_ref().unwrap().lost);
+    assert!(app.write_unwritten(), "{}", app.status);
+    assert_eq!(app.pane.nodes[0].data.as_ref().unwrap()[2], 0xEA);
+}

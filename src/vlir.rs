@@ -193,6 +193,26 @@ impl Disk {
         (out, fault)
     }
 
+    /// The GEOS blocks of `files`, and every block of the files on the
+    /// border: ones the block map doesn't show as theirs. It knows records
+    /// and info blocks only on a disk with the GEOS signature (never a CMD
+    /// native one), and nothing of the border's files.
+    pub(crate) fn geos_blocks_in_use(
+        &self,
+        files: &[Entry],
+    ) -> std::collections::HashSet<(u8, u8)> {
+        let border = self.border_files();
+        let chains = border
+            .iter()
+            .flat_map(|e| self.walk(e.first_track, e.first_sector).0);
+        files
+            .iter()
+            .chain(&border)
+            .flat_map(|e| self.geos_extra_blocks(e).0)
+            .chain(chains)
+            .collect()
+    }
+
     /// Copy the GEOS file `e` from `src`: its info block, and its data or
     /// every VLIR record, each to new blocks, under its own directory entry
     /// (name, type, lock flag, GEOS type and date). Only onto a GEOS disk.
@@ -636,6 +656,48 @@ mod tests {
         let found = d.scratched().unwrap();
         assert_eq!(found.len(), 1);
         assert!(found[0].recoverable(), "{:?}", found[0].chain);
+    }
+
+    /// The block map doesn't know every GEOS file: not its records on a disk
+    /// without the GEOS signature, nor a file on the border. Their blocks are
+    /// theirs all the same.
+    #[test]
+    fn a_geos_file_the_map_doesnt_know_keeps_its_blocks() {
+        for border in [false, true] {
+            let (mut d, _) = vlir_disk();
+            for name in ["R0", "R2", "INFO"] {
+                let (t, s, i) = d.entry_location(name).unwrap().unwrap();
+                d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 2] = 0;
+                d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 3] = 0;
+            }
+            // A second file, with an index and info block of its own and the
+            // first one's records.
+            let at = d.entry_location("MYVLIR").unwrap().unwrap();
+            let o = at.2 * SLOT_SIZE;
+            let mut slot = d.block(at.0, at.1).unwrap()[o..o + SLOT_SIZE].to_vec();
+            let index = d.block(slot[3], slot[4]).unwrap().to_vec();
+            let info = d.block(slot[21], slot[22]).unwrap().to_vec();
+            for (k, block) in [(3, index), (21, info)] {
+                let (t, s) = d.allocate_chain(1).unwrap()[0];
+                d.block_mut(t, s).unwrap().copy_from_slice(&block);
+                (slot[k], slot[k + 1]) = (t, s);
+            }
+            slot[5] = b'X';
+            let (t, s, i) = if border {
+                d.make_geos(false).unwrap();
+                let (t, s) = d.geos_border().unwrap();
+                (t, s, 0)
+            } else {
+                (at.0, at.1, 7)
+            };
+            slot[0] = d.block(t, s).unwrap()[i * SLOT_SIZE];
+            slot[1] = d.block(t, s).unwrap()[i * SLOT_SIZE + 1];
+            d.block_mut(t, s).unwrap()[i * SLOT_SIZE..][..SLOT_SIZE].copy_from_slice(&slot);
+
+            assert_eq!(d.scratch("MYVLIR").unwrap(), 2, "its index and info block");
+            let why = d.scratched().unwrap()[0].chain.clone().unwrap_err();
+            assert!(why.contains("another GEOS file"), "{border}: {why}");
+        }
     }
 
     /// A damaged VLIR file can still be deleted. Blocks another file uses,
