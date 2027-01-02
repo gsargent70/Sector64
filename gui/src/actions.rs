@@ -299,7 +299,7 @@ impl App {
             Ok((built, kind)) => {
                 self.empty_tab();
                 self.pane.open_error = None;
-                self.sector.source.clear();
+                self.sector_reload();
                 self.pane.clear_history();
                 self.pane.read_only_disk = false;
                 self.pane.ro_disk = None;
@@ -414,7 +414,7 @@ impl App {
         }
         self.pane.member = member.map(str::to_string);
         self.pane.clear_history();
-        self.sector.source.clear();
+        self.sector_reload();
         self.pane.nodes.clear();
         self.pane.selected = None;
         self.pane.filter.clear();
@@ -824,7 +824,7 @@ impl App {
     pub(crate) fn create_disk(&mut self) {
         self.empty_tab();
         self.pane.open_error = None;
-        self.sector.source.clear();
+        self.sector_reload();
         let (disk, kind) = match self.new_fmt {
             1..=3 => {
                 let dos = [DosFormat::Speed, DosFormat::Dolphin, DosFormat::Cbm][self.new_fmt - 1];
@@ -1375,6 +1375,37 @@ impl App {
         source_of(&self.pane, self.focus_right)
     }
 
+    /// Which listing the Hex Editor's file is in.
+    pub(crate) fn hex_source(&self) -> String {
+        hex_source_of(&self.pane, self.focus_right)
+    }
+
+    /// The pane is getting another disk: the Sector Editor reads its block
+    /// afresh. Unwritten changes are some other tab's, and stay that one's.
+    fn sector_reload(&mut self) {
+        if !self.sector.modified() {
+            self.sector.source.clear();
+        }
+    }
+
+    /// The focused pane's disk is now the file at `path`, and what the
+    /// editors have open in it stays open.
+    fn now_saved_as(&mut self, path: &Path) {
+        let sources = |pane: &Pane| {
+            [false, true].map(|right| (source_of(pane, right), hex_source_of(pane, right)))
+        };
+        let before = sources(&self.pane);
+        self.pane.opened_path = Some(path.display().to_string());
+        for ((was, hex_was), (now, hex_now)) in before.into_iter().zip(sources(&self.pane)) {
+            if self.sector.source == was {
+                self.sector.source = now;
+            }
+            if let Some(h) = self.hex.as_mut().filter(|h| h.source == hex_was) {
+                h.source = hex_now;
+            }
+        }
+    }
+
     /// Keep the Sector Editor on the focused pane's disk: when that changes,
     /// show the same block of the new disk (or its header) and drop any
     /// unwritten edits; otherwise re-read the block unless edits are staged.
@@ -1544,6 +1575,13 @@ impl App {
             self.status = "This disk is read-only, so its blocks can't be changed".into();
             return;
         };
+        if self.sector.stale(&ed.disk) {
+            self.status = format!(
+                "Not written: track {t}, sector {s} has changed since you began \
+                 (revert, then make the change again)"
+            );
+            return;
+        }
         match self.sector.write(&mut ed.disk) {
             Ok(()) => {
                 ed.dirty = true;
@@ -1616,7 +1654,7 @@ impl App {
             return;
         };
         let node = &self.pane.nodes[i];
-        let source = self.sector_source();
+        let source = self.hex_source();
         if let Some(h) = &self.hex {
             let other = h.source != source || h.index != i || h.name != node.name;
             if h.modified() && other {
@@ -1651,7 +1689,7 @@ impl App {
     /// longer has it, and show it afresh when it changed underneath with
     /// nothing edited here (the main Undo, say).
     pub(crate) fn hex_sync(&mut self) {
-        let source = self.sector_source();
+        let source = self.hex_source();
         let Some(h) = &mut self.hex else {
             return;
         };
@@ -2656,7 +2694,7 @@ impl App {
                         *dirty = true;
                     }
                 }
-                self.pane.opened_path = Some(path.display().to_string());
+                self.now_saved_as(&path);
                 remember_recent(&mut self.recent, &path);
                 self.status = format!("Saved {}", path.display());
                 // No row changes, so a dialog about one stays open.
@@ -2831,16 +2869,27 @@ impl App {
 }
 
 /// What [`App::sector_source`] is while `pane` has the focus, on the right
-/// or the left.
+/// or the left. It begins with [`pane_mark`].
 pub(crate) fn source_of(pane: &Pane, right: bool) -> String {
     // With the partition shown, so unwritten changes to a block of one
     // partition are never written to another's.
     let partition = pane.map_disk().and_then(Disk::partition);
     format!(
-        "{}|{}|{}|{}",
-        pane.id,
-        pane.opened_path.as_deref().unwrap_or(""),
-        right,
-        partition.unwrap_or(0)
+        "{}{}|{}",
+        pane_mark(pane, right),
+        partition.unwrap_or(0),
+        pane.opened_path.as_deref().unwrap_or("")
     )
+}
+
+/// What [`App::hex_source`] is, likewise: the files listed are those of one
+/// CMD subdirectory.
+pub(crate) fn hex_source_of(pane: &Pane, right: bool) -> String {
+    let dir = pane.map_disk().map(Disk::current_path).unwrap_or_default();
+    format!("{}|{}", source_of(pane, right), dir.join("/"))
+}
+
+/// The pane and its side, which a source begins with.
+pub(crate) fn pane_mark(pane: &Pane, right: bool) -> String {
+    format!("{}|{right}|", pane.id)
 }

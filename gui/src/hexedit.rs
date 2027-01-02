@@ -20,7 +20,7 @@ enum Step {
 /// edited, the cursor, and the edits made.
 #[derive(Default)]
 pub(crate) struct HexEditor {
-    /// The pane it was opened from ([`App::sector_source`]) and the file's
+    /// The pane it was opened from ([`App::hex_source`]) and the file's
     /// index and name there.
     pub(crate) source: String,
     pub(crate) index: usize,

@@ -1522,8 +1522,10 @@ impl Disk {
         let (extra, _) = self.geos_extra_blocks(&entry);
         if !extra.is_empty() {
             let map = self.block_map();
+            let others = self.geos_blocks_in_use(&map.files);
             for (t, s) in extra {
-                let unused = map.get(t, s).is_some_and(|b| b.owner == Owner::None);
+                let unused = map.get(t, s).is_some_and(|b| b.owner == Owner::None)
+                    && !others.contains(&(t, s));
                 if unused && self.bam_is_allocated(t, s) == Ok(true) {
                     self.bam_set(t, s, false);
                     freed += 1;

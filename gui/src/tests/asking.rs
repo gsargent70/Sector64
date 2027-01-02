@@ -512,3 +512,59 @@ fn only_changes_that_can_still_be_written_are_asked_about() {
     click_text(&ctx, &mut app, "💾 Save first");
     assert_eq!(on_file(&paths[0]).0, [1, 8, 0xEA], "{}", app.status);
 }
+
+/// Save first doesn't put a block back as it was before something else
+/// changed it: here, the BAM from before a file was added.
+#[test]
+fn a_block_that_has_changed_since_isnt_written_over() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let (mut app, paths) = unwritten_edits("quit-stale");
+    app.hex = None;
+    app.windows.set(Win::Sector, false);
+    app.add("NEW".into(), &[1, 8, 9]);
+    assert!(close_frame(&mut app, &ctx, true).1);
+    click_text(&ctx, &mut app, "💾 Save first");
+    assert!(app.status.contains("has changed since"), "{}", app.status);
+    assert!(app.sector.modified() && app.pane.is_dirty());
+    let d = &app.pane.disk.as_ref().unwrap().disk;
+    assert!(d.validate().unwrap().is_clean(), "the BAM has the new file");
+    assert_eq!(on_file(&paths[1]).1, 'Q', "nothing was saved");
+}
+
+/// The question comes up whatever has happened to the pane since, as long
+/// as it's open.
+#[test]
+fn unwritten_changes_arent_forgotten_while_their_pane_is_open() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+
+    // Another disk made, and this one saved under another name.
+    let (mut app, paths) = unwritten_edits("quit-moved");
+    app.windows.set(Win::Sector, false);
+    app.apply(Act::Create);
+    assert_eq!(app.unwritten().len(), 2, "after New Disk");
+    app.apply(Act::ShowTab(1));
+    let to = paths[1].with_file_name("c.d64");
+    app.save_to(to);
+    assert_eq!(app.unwritten().len(), 2, "after Save As: {}", app.status);
+    assert!(app.write_unwritten(), "{}", app.status);
+    let d = &app.pane.disk.as_ref().unwrap().disk;
+    assert!(d.header().unwrap().name.starts_with('Z'));
+
+    // The file renamed: asked about, but not to be written by guesswork.
+    let (mut app, _) = unwritten_edits("quit-renamed");
+    app.sector.revert();
+    app.apply(Act::ShowTab(0));
+    let disk = &mut app.pane.disk.as_mut().unwrap().disk;
+    disk.rename("GAME", "OTHER").unwrap();
+    app.pane.refresh();
+    assert!(close_frame(&mut app, &ctx, true).1);
+    click_text(&ctx, &mut app, "💾 Save first");
+    assert!(app.status.contains("isn't showing"), "{}", app.status);
+    assert!(app.hex.as_ref().unwrap().modified());
+    // Discard always gets out.
+    assert!(close_frame(&mut app, &ctx, true).1);
+    click_text(&ctx, &mut app, "Discard");
+    assert!(!close_frame(&mut app, &ctx, true).1);
+}

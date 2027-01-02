@@ -68,7 +68,8 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   changes of their own, apart from the pane's. `App::unwritten` is what
   quitting would lose from them; another editor that holds changes back
   goes there too. `Save first` writes them with `with_slot`, so each goes
-  to the pane it came from. A frame holds the Hex Editor apart from
+  to the pane it came from. `source_of` and `hex_source_of` name that pane
+  (and its partition and CMD directory); Save As carries them over. A frame holds the Hex Editor apart from
   `self`, so a window that needs it takes it as an argument.
 - **One running copy (APP-55, `one_copy.rs`):** `main()` looks for a
   running copy before eframe starts and hands it the files. The settings

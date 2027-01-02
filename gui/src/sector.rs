@@ -345,6 +345,13 @@ impl SectorEditor {
         self.low_nibble = false;
     }
 
+    /// Whether the block on `disk` isn't what the staged edits were made to,
+    /// so writing them would undo whatever changed it.
+    pub fn stale(&self, disk: &Disk) -> bool {
+        disk.block(self.track, self.sector)
+            .is_ok_and(|b| b != self.orig)
+    }
+
     /// Write the staged edits to `disk`. The caller records the undo step.
     pub fn write(&mut self, disk: &mut Disk) -> Result<(), String> {
         if self.buf.len() != SIZE {

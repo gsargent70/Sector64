@@ -1334,7 +1334,10 @@ keys move the cursor; Home and End go to the start and end of a
 line. Changed bytes are shown in amber and nothing
 is written yet. Write puts them on the disk as one edit, which
 Undo takes back; Revert forgets them. Until you do one or the
-other, the other blocks can't be opened. As with every edit, the
+other, the other blocks can't be opened. If something else has
+changed the block meanwhile (adding a file changes the BAM, say),
+Write refuses rather than put the old bytes back: Revert, then
+make the change again. As with every edit, the
 disk file itself only changes when you Save.
 
 Find looks through the whole disk, block by block in disk order,
