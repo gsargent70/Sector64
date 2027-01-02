@@ -344,3 +344,171 @@ fn an_added_ending_never_replaces_a_file() {
         assert_ne!(std::fs::read(&there).unwrap(), b"mine", "{}", app.status);
     }
 }
+
+/// One frame, with the window asked to close or not: whether it goes on to
+/// close, and whether that was refused.
+fn close_frame(app: &mut App, ctx: &egui::Context, close: bool) -> (bool, bool) {
+    let mut input = egui::RawInput::default();
+    if close {
+        let root = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+        root.events.push(egui::ViewportEvent::Close);
+    }
+    let out = ctx.run(input, |ctx| app.frame_ui(ctx));
+    let sent = |c| {
+        out.viewport_output
+            .values()
+            .any(|v| v.commands.contains(&c))
+    };
+    (
+        sent(egui::ViewportCommand::Close),
+        sent(egui::ViewportCommand::CancelClose),
+    )
+}
+
+/// Two disks in files of their own, in two tabs, the second one showing.
+/// The first file's "GAME" has a change in the Hex Editor, and the second's
+/// header block one in the Sector Editor; neither is written.
+fn unwritten_edits(tag: &str) -> (App, [PathBuf; 2]) {
+    let dir = scratch(tag);
+    let paths = ["a.d64", "b.d64"].map(|n| dir.join(n));
+    let mut app = App::default();
+    for p in &paths {
+        let mut d = Disk::format("QUIT", "QT");
+        d.write_file("GAME", FileType::Prg, &[1, 8, 0x11]).unwrap();
+        std::fs::write(p, d.image_bytes()).unwrap();
+        app.apply(Act::OpenFiles(vec![p.clone()]));
+        finish_loading(&mut app);
+    }
+    app.apply(Act::ShowTab(0));
+    app.apply(Act::Select(0));
+    app.apply(Act::HexEdit);
+    type_ea(&mut app);
+    // Closed, the Hex Editor keeps its changes.
+    app.windows.set(Win::Hex, false);
+    app.apply(Act::ShowTab(1));
+    app.apply(Act::SectorOpen(18, 0));
+    app.sector.place(0x90);
+    app.sector.type_char('Z');
+    assert!(!app.any_unsaved(), "only the editors know");
+    (app, paths)
+}
+
+/// Make the Hex Editor's third byte $EA.
+fn type_ea(app: &mut App) {
+    let h = app.hex.as_mut().unwrap();
+    h.place(2);
+    h.type_digit(0xE);
+    h.type_digit(0xA);
+}
+
+/// What the file at `p` has for "GAME", and the first letter of its name.
+fn on_file(p: &Path) -> (Vec<u8>, char) {
+    let d = Disk::load(std::fs::read(p).unwrap()).unwrap();
+    let e = d.find_entry("GAME").unwrap().unwrap();
+    let name = d.header().unwrap().name;
+    (d.read_entry(&e).unwrap(), name.chars().next().unwrap())
+}
+
+/// APP-63: quitting asks about changes typed in the Sector and Hex Editors
+/// and not written, in a hidden tab too. Save first writes each to its own
+/// disk and saves it.
+#[test]
+fn quitting_asks_about_the_editors_unwritten_changes() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let (old, new) = (vec![1, 8, 0x11], vec![1, 8, 0xEA]);
+    for (button, closes, want) in [
+        ("Cancel", false, [(&old, 'Q'), (&old, 'Q')]),
+        ("Discard", true, [(&old, 'Q'), (&old, 'Q')]),
+        ("💾 Save first", true, [(&new, 'Q'), (&old, 'Z')]),
+    ] {
+        let (mut app, paths) = unwritten_edits("quit-editors");
+        assert_eq!(close_frame(&mut app, &ctx, true), (false, true), "{button}");
+        let texts: Vec<String> = drawn_texts(&frames(&mut app, &ctx))
+            .into_iter()
+            .map(|(t, _)| t)
+            .collect();
+        for line in [
+            "The Sector Editor's changes to track 18, sector 0 haven't been written.",
+            "The Hex Editor's changes to \"GAME\" haven't been written.",
+        ] {
+            assert!(texts.iter().any(|t| t == line), "{button}: {texts:?}");
+        }
+        assert!(!texts.iter().any(|t| t.contains("Nothing has")));
+        click_text(&ctx, &mut app, button);
+        assert!(app.confirm.is_none(), "{button}: {}", app.status);
+        for (p, (data, letter)) in paths.iter().zip(want) {
+            assert_eq!(on_file(p), (data.clone(), letter), "{button}");
+        }
+        // The close that follows goes through, or is asked about again.
+        let refused = close_frame(&mut app, &ctx, true).1;
+        assert_eq!(refused, !closes, "{button}");
+        assert_eq!(
+            app.pane.tab_label(),
+            "b.d64",
+            "the tabs are where they were"
+        );
+    }
+}
+
+/// Changes that can't be written stop Save first before it saves anything,
+/// and the question goes, so that the editor can be got at.
+#[test]
+fn save_first_stops_when_an_editors_changes_cant_be_written() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+
+    // The Sector Editor changes the block the Hex Editor's file is in.
+    let (mut app, paths) = unwritten_edits("quit-clash");
+    app.sector.revert();
+    app.apply(Act::ShowTab(0));
+    let e = app.pane.disk.as_ref().unwrap().disk.directory().unwrap()[0].clone();
+    app.apply(Act::SectorOpen(e.first_track, e.first_sector));
+    app.sector.place(3);
+    app.sector.type_char('A');
+    assert!(close_frame(&mut app, &ctx, true).1);
+    click_text(&ctx, &mut app, "💾 Save first");
+    assert!(app.status.contains("has changed since"), "{}", app.status);
+    assert!(app.confirm.is_none());
+    assert!(app.hex.as_ref().unwrap().modified(), "still there");
+    assert_eq!(on_file(&paths[0]).0, [1, 8, 0x11], "nothing was saved");
+
+    // A locked file.
+    let (mut app, paths) = unwritten_edits("quit-locked");
+    app.sector.revert();
+    app.apply(Act::ShowTab(0));
+    let disk = &mut app.pane.disk.as_mut().unwrap().disk;
+    disk.set_locked(0, true).unwrap();
+    app.pane.refresh();
+    assert!(close_frame(&mut app, &ctx, true).1);
+    click_text(&ctx, &mut app, "💾 Save first");
+    assert!(app.status.contains("locked"), "{}", app.status);
+    assert!(app.hex.as_ref().unwrap().modified());
+    assert_eq!(on_file(&paths[0]).0, [1, 8, 0x11]);
+}
+
+/// A change for a disk that has been closed has nowhere to go, so quitting
+/// says nothing about it; closing a tab asks only about that disk.
+#[test]
+fn only_changes_that_can_still_be_written_are_asked_about() {
+    let ctx = egui::Context::default();
+    apply_c64_theme(&ctx);
+    let (mut app, _) = unwritten_edits("quit-closed");
+    app.sector.revert();
+    app.apply(Act::CloseTab(0));
+    assert_eq!(app.tabs.count(), 1);
+    assert!(app.unwritten().is_empty());
+    assert!(!close_frame(&mut app, &ctx, true).1);
+
+    // In the other pane, with the focus gone from it, they're still asked
+    // about and written there.
+    let (mut app, paths) = unwritten_edits("quit-other-side");
+    app.sector.revert();
+    app.apply(Act::ShowTab(0));
+    app.dual = true;
+    app.apply(Act::FocusOther);
+    assert_eq!(app.unwritten().len(), 1);
+    assert!(close_frame(&mut app, &ctx, true).1);
+    click_text(&ctx, &mut app, "💾 Save first");
+    assert_eq!(on_file(&paths[0]).0, [1, 8, 0xEA], "{}", app.status);
+}

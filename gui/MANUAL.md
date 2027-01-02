@@ -1545,6 +1545,11 @@ pane, in all their tabs. Turning Dual Panes off (or Preview on) hides the other
 pane but keeps its disks open, unsaved changes included, for when
 you turn Dual Panes back on.
 
+It also asks about changes you've typed in the Sector Editor or the
+Hex Editor and not written. Save first writes them to their disk
+and saves it. If one can't be written (the file is locked, say),
+nothing is saved, Sector64 stays open and the status line says why.
+
 
 ----------------------------------------------------------------
  14. RUNNING IN VICE

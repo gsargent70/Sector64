@@ -814,8 +814,21 @@ impl App {
     }
 
     /// Unsaved-changes confirmation (before closing a tab or quitting).
-    pub(crate) fn unsaved_window(&mut self, ctx: &egui::Context) {
+    /// `hex` is the Hex Editor, which a frame holds apart from `self`.
+    pub(crate) fn unsaved_window(&mut self, ctx: &egui::Context, hex: &mut Option<HexEditor>) {
+        self.hex = hex.take();
+        self.unsaved_question(ctx);
+        *hex = self.hex.take();
+    }
+
+    fn unsaved_question(&mut self, ctx: &egui::Context) {
         if self.confirm.is_some() {
+            let quitting = matches!(self.confirm, Some(Confirm::Quit));
+            let unwritten = if quitting {
+                self.unwritten()
+            } else {
+                Vec::new()
+            };
             let slots = self.slots_at_risk();
             let names = self.unsaved_names(&slots);
             let mut action: Option<u8> = None; // 0 discard, 1 cancel, 2 save
@@ -830,7 +843,15 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_max_width(520.0f32.min(ctx.screen_rect().width() - 60.0));
                 let which: Vec<&str> = names.iter().map(String::as_str).collect();
-                ui.label(unsaved_message(&which));
+                if !which.is_empty() || unwritten.is_empty() {
+                    ui.label(unsaved_message(&which));
+                }
+                for line in &unwritten {
+                    ui.label(line);
+                }
+                if !unwritten.is_empty() {
+                    ui.label("Save first writes them to the disk and saves it.");
+                }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui.button("💾 Save first").clicked() {
@@ -854,6 +875,7 @@ impl App {
                             }
                             pane.archive_saved = pane.archive.clone();
                         }
+                        self.drop_unwritten();
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                     None => {}

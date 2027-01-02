@@ -64,6 +64,12 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   shows. A file is open once: `tab_with` looks on both sides by the real
   path, and `save_to` asks `open_elsewhere` first, or one tab's Save would
   undo the other's.
+- **Quitting (APP-63, `unwritten.rs`):** the Sector and Hex Editors hold
+  changes of their own, apart from the pane's. `App::unwritten` is what
+  quitting would lose from them; another editor that holds changes back
+  goes there too. `Save first` writes them with `with_slot`, so each goes
+  to the pane it came from. A frame holds the Hex Editor apart from
+  `self`, so a window that needs it takes it as an argument.
 - **One running copy (APP-55, `one_copy.rs`):** `main()` looks for a
   running copy before eframe starts and hands it the files. The settings
   folder holds `running.lock` (locked while one listens) and
