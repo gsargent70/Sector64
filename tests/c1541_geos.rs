@@ -193,6 +193,32 @@ fn geos_files_copy_whole_between_geos_disks() {
         );
         assert!(to.repair_plan().choices.is_empty(), "{name}");
 
+        // Deleted (DISK-26): every block comes back, so validate, which
+        // rebuilds the BAM from the files left, finds nothing more to free.
+        let mut gone = to.clone();
+        let was = gone.blocks_free().unwrap();
+        assert_eq!(gone.scratch(name).unwrap(), usize::from(e.blocks), "{name}");
+        assert_eq!(gone.blocks_free().unwrap(), was + e.blocks, "{name}");
+        let del = dir.join(format!("deleted{i}.d64"));
+        let del_s = del.to_str().unwrap();
+        std::fs::write(&del, gone.as_bytes()).unwrap();
+        c1541(&[del_s, "-validate"]);
+        assert!(
+            std::fs::read(&del).unwrap() == gone.as_bytes(),
+            "{name}: c1541 -validate changed the disk it was deleted from"
+        );
+        gone.undelete(0, sector64::FileType::Usr).unwrap();
+        // All but the type byte, as deleting forgets the lock flag.
+        let differ: Vec<(u8, u8)> = (gone.as_bytes().iter().zip(to.as_bytes()))
+            .filter(|(a, b)| a != b)
+            .map(|(&a, &b)| (a, b))
+            .collect();
+        let locked = (0x83, 0xC3);
+        assert!(
+            differ.is_empty() || (c.locked && differ == [locked]),
+            "{name}: undeleted: {differ:02X?}"
+        );
+
         // Scratch AFTER and re-lay the disk (DISK-11): the GEOS file reads
         // the same again, and c1541's validate still changes nothing.
         to.scratch("AFTER").unwrap();

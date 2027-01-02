@@ -1,6 +1,7 @@
 //! The in-memory D64 image and its safe accessors.
 
 use crate::bam::{self, Bam, DosFormat};
+use crate::blockmap::Owner;
 use crate::directory::{Entry, FileType, SLOTS_PER_SECTOR, SLOT_SIZE};
 use crate::error::{Error, Result};
 use crate::geometry::{self, Geometry, BLOCK_SIZE, DIRECTORY_FIRST_SECTOR, DIRECTORY_TRACK};
@@ -1454,8 +1455,9 @@ impl Disk {
         }
     }
 
-    /// Delete a file: free its data blocks (and side sectors, for REL) in the
-    /// BAM and mark its directory slot reusable. Returns the number of blocks
+    /// Delete a file: free its data blocks (and side sectors, for REL, or the
+    /// info block and every VLIR record, for GEOS) in the BAM and mark its
+    /// directory slot reusable. Returns the number of blocks
     /// freed. The directory itself is not shrunk, matching CBM DOS.
     ///
     /// Refuses ([`Error::CannotEdit`]) a 1581 partition: the files in it
@@ -1513,6 +1515,21 @@ impl Disk {
 
         // Clear the file-type byte, which marks the slot free for reuse.
         self.block_mut(dt, ds)?[slot * SLOT_SIZE + 2] = 0;
+
+        // A GEOS file's info block and records. A record whose chain is
+        // broken keeps its blocks, and so does anything another file or the
+        // DOS uses, which the map shows now that this entry is gone.
+        let (extra, _) = self.geos_extra_blocks(&entry);
+        if !extra.is_empty() {
+            let map = self.block_map();
+            for (t, s) in extra {
+                let unused = map.get(t, s).is_some_and(|b| b.owner == Owner::None);
+                if unused && self.bam_is_allocated(t, s) == Ok(true) {
+                    self.bam_set(t, s, false);
+                    freed += 1;
+                }
+            }
+        }
         Ok(freed)
     }
 

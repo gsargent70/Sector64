@@ -26,7 +26,8 @@ pub struct Scratched {
     pub name_raw: [u8; 16],
     /// The block count the entry recorded.
     pub blocks: u16,
-    /// Its blocks, if they can all be had back; else why not.
+    /// Its blocks (a GEOS file's info block and records too), if they can
+    /// all be had back; else why not.
     pub chain: std::result::Result<Vec<(u8, u8)>, String>,
 }
 
@@ -78,13 +79,30 @@ impl Disk {
         map: &crate::blockmap::BlockMap,
         e: &Entry,
     ) -> std::result::Result<Vec<(u8, u8)>, String> {
-        let (chain, fault) = self.walk(e.first_track, e.first_sector);
+        let (mut chain, fault) = self.walk(e.first_track, e.first_sector);
         if let Some(fault) = fault {
             return Err(format!("its blocks no longer form a chain ({fault})"));
         }
         if chain.is_empty() {
             return Err("it has no blocks".into());
         }
+        // A GEOS file's info block and records come back with it. Its type is
+        // gone, and DEL files have neither.
+        let typed = Entry {
+            file_type: FileType::Usr,
+            ..e.clone()
+        };
+        let (extra, fault) = self.geos_extra_blocks(&typed);
+        if let Some(fault) = fault {
+            return Err(fault);
+        }
+        chain.extend(
+            extra
+                .iter()
+                .filter(|b| !chain.contains(b))
+                .copied()
+                .collect::<Vec<_>>(),
+        );
         for &(t, s) in &chain {
             let block = &map.tracks[usize::from(t) - 1][usize::from(s)];
             match block.owner {
@@ -99,7 +117,10 @@ impl Disk {
                 }
                 Owner::None => {}
             }
-            if self.bam_is_allocated(t, s).unwrap_or(true) {
+            // A drive's own scratch frees only what the entry's chain and its
+            // info block take, so a GEOS file's records may still be marked
+            // used. With no owner, they're still its own.
+            if !extra.contains(&(t, s)) && self.bam_is_allocated(t, s).unwrap_or(true) {
                 return Err(format!("track {t}, sector {s} is in use again"));
             }
         }
