@@ -1237,6 +1237,8 @@ blocks, it can come back.
     back as above the list: PRG (the usual), SEQ or USR.
   - Undelete marks its blocks used again and gives it back its
     slot; Undo scratches it again. Save to keep it.
+  - A GEOS file comes back whole, with its info block and all its
+    records, or not at all. Choose USR for it.
 
 The sooner you undelete, the better: any file you add can take
 the freed blocks. s64write's deleted and undelete commands do

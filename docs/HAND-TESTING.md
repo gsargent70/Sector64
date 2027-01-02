@@ -383,7 +383,7 @@ You need: a real one: CI only builds it and takes a screenshot.
       and once moved to Applications. macOS may ask again whether to open it.
       (APP-26, #122, v1.0.21)
 
-Next free number: 96.
+Next free number: 102.
 
 ## Done
 

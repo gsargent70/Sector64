@@ -159,6 +159,40 @@ impl Disk {
             && (self.is_vlir(e) || (self.is_geos() && (e.side_track != 0 || e.rel_record_len != 0)))
     }
 
+    /// The blocks a GEOS file has besides the chain its entry starts: its
+    /// info block and, for VLIR, every record's, each block once. Then what's
+    /// wrong, if a record's chain is broken; its blocks are left out. Empty
+    /// for any other file.
+    pub(crate) fn geos_extra_blocks(&self, e: &Entry) -> (Vec<(u8, u8)>, Option<String>) {
+        let (mut out, mut fault) = (Vec::new(), None);
+        if !self.is_geos_file(e) || self.is_subdirectory(e) {
+            return (out, fault);
+        }
+        if e.side_track != 0 {
+            match self.block(e.side_track, e.side_sector) {
+                Ok(_) => out.push((e.side_track, e.side_sector)),
+                Err(_) => fault = Some("its info block is off the disk".into()),
+            }
+        }
+        let index = self
+            .block(e.first_track, e.first_sector)
+            .ok()
+            .filter(|b| e.rel_record_len == 1 && b[0] == 0);
+        for pair in index.into_iter().flat_map(|b| b[2..].chunks_exact(2)) {
+            match (pair[0], pair[1]) {
+                (0, 0) => break,    // past the last record
+                (0, _) => continue, // no record here
+                (t, s) => match self.walk(t, s) {
+                    (chain, None) => out.extend(chain),
+                    (_, Some(why)) => fault = Some(format!("one of its records is broken: {why}")),
+                },
+            }
+        }
+        let mut seen = std::collections::HashSet::from([(e.first_track, e.first_sector)]);
+        out.retain(|&b| seen.insert(b));
+        (out, fault)
+    }
+
     /// Copy the GEOS file `e` from `src`: its info block, and its data or
     /// every VLIR record, each to new blocks, under its own directory entry
     /// (name, type, lock flag, GEOS type and date). Only onto a GEOS disk.
@@ -543,6 +577,85 @@ mod tests {
         dir[slot + 23] = 1;
         dir[slot + 24] = 7;
         (d, recs)
+    }
+
+    /// Deleting a VLIR file gives back every block it had, and undeleting it
+    /// takes them all again, whatever the disk's header says.
+    #[test]
+    fn deleting_a_vlir_file_frees_all_of_it_and_undelete_takes_it_back() {
+        for geos in [false, true] {
+            let (mut d, _) = vlir_disk();
+            // Its records are mapped as its own only once R0, R2 and INFO,
+            // which laid them out, are gone.
+            for name in ["R0", "R2", "INFO"] {
+                let (t, s, i) = d.entry_location(name).unwrap().unwrap();
+                d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 2] = 0;
+                d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 3] = 0;
+            }
+            if geos {
+                d.block_mut(18, 0).unwrap()[0xAD..0xBD].copy_from_slice(b"GEOS format V1.0");
+            }
+            assert_eq!(d.is_geos(), geos);
+            let whole = d.as_bytes().to_vec();
+            let empty = Disk::format("GEOS", "G1").blocks_free().unwrap();
+
+            // The index, the info block, and records of two blocks and one.
+            assert_eq!(d.scratch("MYVLIR").unwrap(), 5);
+            assert_eq!(d.blocks_free().unwrap(), empty);
+            assert!(d.repair_plan().choices.is_empty());
+
+            let found = d.scratched().unwrap();
+            assert_eq!(found[0].chain.as_ref().unwrap().len(), 5);
+            d.undelete(0, FileType::Usr).unwrap();
+            assert!(d.as_bytes() == whole, "the disk as it was");
+        }
+    }
+
+    /// As a 1541 leaves it: the index and info block freed, the records not.
+    /// It still comes back; but not once a record is another file's.
+    #[test]
+    fn a_vlir_file_a_drive_scratched_comes_back_unless_a_record_is_taken() {
+        let (mut d, _) = vlir_disk();
+        let e = d.find_entry("MYVLIR").unwrap().unwrap();
+        let r0 = d.find_entry("R0").unwrap().unwrap();
+        let (t, s, i) = d.entry_location("MYVLIR").unwrap().unwrap();
+        d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 2] = 0;
+        d.bam_set(e.first_track, e.first_sector, false);
+        d.bam_set(e.side_track, e.side_sector, false);
+        let why = d.scratched().unwrap()[0].chain.clone().unwrap_err();
+        assert!(why.contains("now belongs to"), "{why}");
+        for name in ["R0", "R2", "INFO"] {
+            let (t, s, i) = d.entry_location(name).unwrap().unwrap();
+            d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 2] = 0;
+            d.block_mut(t, s).unwrap()[i * SLOT_SIZE + 3] = 0;
+        }
+        assert_eq!(
+            d.bam_is_allocated(r0.first_track, r0.first_sector),
+            Ok(true)
+        );
+        let found = d.scratched().unwrap();
+        assert_eq!(found.len(), 1);
+        assert!(found[0].recoverable(), "{:?}", found[0].chain);
+    }
+
+    /// A damaged VLIR file can still be deleted. Blocks another file uses,
+    /// and a record that runs off the disk, aren't touched.
+    #[test]
+    fn deleting_a_damaged_vlir_file_leaves_other_files_blocks() {
+        let (mut d, recs) = vlir_disk();
+        let e = d.find_entry("MYVLIR").unwrap().unwrap();
+        // R0, R2 and INFO are still files of their own here.
+        let b = d.block_mut(e.first_track, e.first_sector).unwrap();
+        (b[8], b[9]) = (99, 0);
+        assert_eq!(d.scratch("MYVLIR").unwrap(), 1, "only its index");
+        let r0 = d.find_entry("R0").unwrap().unwrap();
+        assert_eq!(d.read_entry(&r0).unwrap(), recs[0]);
+        assert!(d.repair_plan().choices.is_empty());
+        let why = d.scratched().unwrap()[0].chain.clone().unwrap_err();
+        assert!(
+            why.contains("record is broken") || why.contains("records is broken"),
+            "{why}"
+        );
     }
 
     #[test]
