@@ -1,6 +1,6 @@
 [package]
 name = "sector64"
-version = "1.0.25"
+version = "1.0.26"
 edition = "2021"
 rust-version = "1.90"
 description = "Read, write, check and convert Commodore disk images (D64, D71, D81, G64 and more) and archives"

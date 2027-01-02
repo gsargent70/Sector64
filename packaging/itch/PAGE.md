@@ -73,7 +73,8 @@ ZIP files holding any of them.
 
 ### Edit and repair
 
-- Make new disks, drag files in, and copy between two disks side by side
+- Make new disks, drag files in, and copy between two disks side by side,
+  with several disks open in tabs
 - Rename, reorder, lock and add separator lines, with undo
 - Check and repair damaged disks; the disk map shows which file owns each
   block
@@ -82,12 +83,14 @@ ZIP files holding any of them.
   replace
 - Start a disk in the VICE emulator with one click, or send it to a 1541
   Ultimate, Ultimate 64 or C64 Ultimate over your network
-- Make an autostarting cartridge (CRT) or a tape image (TAP) from a program
+- Make an autostarting cartridge (CRT) or a tape image (TAP) from a program,
+  or an EasyFlash cartridge with a start menu from many
 - Export a folder of disks for SD2IEC, Pi1541 or Kung Fu Flash, with names
   those devices take
 - Catalog a whole collection: search every disk at once and find duplicate
   files
-- Menus in the C64 font or an ordinary one, and full screen with F11
+- Menus in the C64 font or an ordinary one, C64 blue, light and
+  high-contrast colours, and full screen with F11
 
 ### Real drives
 
@@ -107,7 +110,7 @@ damaged or crafted disk image can't crash it.
 - **Windows:** unzip it and run `Sector64.exe`. Nothing to install.
 - **Linux:** unzip it and run `bin/sector64-gui`; `INSTALL.txt` shows how
   to add it to your menu. Needs glibc 2.35 or newer (Ubuntu 22.04 and
-  later).
+  later). There's also an AppImage and a Flatpak on GitHub.
 - **Mac** (Apple Silicon and Intel): experimental, and not signed by Apple,
   so macOS blocks it until you allow it; `README-MACOS.txt` explains how.
   The Intel version has been tried by hand on macOS 14; please tell us how

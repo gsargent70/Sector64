@@ -52,18 +52,18 @@ You need: nothing but Sector64 and a few disks of your own.
       while, in one pane and in two: is it always clear which disk you're
       looking at, and do the tabs, their crosses and Ctrl+Tab behave as
       you'd expect? What each does is tested; only you can say how it feels
-      in use. (APP-25, #185, unreleased)
+      in use. (APP-25, #185, v1.0.26)
 
 - [ ] **98.** Use the Light and High contrast themes for a while each
       (Settings > Colours): do they look right to you, in the listing, the
       previews and the tool windows? The contrast is measured by a test;
-      whether they're pleasant isn't. (APP-22, #187, unreleased)
+      whether they're pleasant isn't. (APP-22, #187, v1.0.26)
 
 - [ ] **99.** On Windows, in a window that isn't maximized, turn the
       preview on and off (View > Preview): the window should widen to show
       both sides whole, stay on the screen, and go back. Try it on a second
       monitor too. Only Linux desktops could be tried here. (APP-08, #189,
-      unreleased)
+      v1.0.26)
 
 ### At this PC: your desktop and shell
 
@@ -74,7 +74,7 @@ You need: Sector64 installed with `packaging/install.sh`.
       disk with File > Open…, save it elsewhere, Run in VICE, and Detect a
       drive in Tools > Real Drive. The tests run inside its sandbox, but
       not with your desktop's own file windows or a real drive. (APP-24,
-      #192, unreleased)
+      #192, v1.0.26)
 
 - [ ] **33.** On your own desktop after `install.sh`: double-clicking a
       `.d64`, `.t64`, `.crt` and `.sid` opens Sector64. A `.crt` certificate
@@ -98,7 +98,7 @@ You need: Sector64 installed with `packaging/install.sh`.
       workspace: the file should open as a tab, and you should be able to
       tell where it went. How your desktop shows a window that wants
       attention is its own setting, so only you can say if it's enough.
-      (APP-55, #186, unreleased)
+      (APP-55, #186, v1.0.26)
 
 ### Your collection
 
@@ -265,7 +265,7 @@ datasette and a way to record one.
       Ultimate: pick programs with the keys and a joystick in port 2. Hold
       RUN/STOP, then C=, while switching on: each should go straight to
       BASIC. It has only been tried in VICE, which can't be told to hold a
-      key. (FMT-30, #190, unreleased)
+      key. (FMT-30, #190, v1.0.26)
 You need: a C64 with an EasyFlash, Kung Fu Flash, Ultimate or similar.
 
 - [ ] **85.** File > Make Cartridge… on a small BASIC program and on a
