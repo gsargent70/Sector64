@@ -199,7 +199,7 @@ impl App {
 
     /// Do `f` with another pane in the focused one's place, and the same
     /// for what it does once its question is answered.
-    fn with_slot(&mut self, slot: Slot, f: impl FnOnce(&mut App)) {
+    pub(crate) fn with_slot(&mut self, slot: Slot, f: impl FnOnce(&mut App)) {
         let swap = move |app: &mut App| {
             let mut pane = std::mem::take(&mut app.pane);
             if let Some(other) = app.slot(slot).filter(|_| slot != Slot::Here) {
@@ -227,8 +227,16 @@ impl App {
         }
     }
 
-    /// "Save first" was chosen: these are the panes to save.
+    /// "Save first" was chosen: these are the panes to save. Quitting, the
+    /// Sector and Hex Editors' changes are written to them first; if one
+    /// can't be, nothing is saved and the question goes, to let the user see
+    /// to it.
     pub(crate) fn start_save_first(&mut self, ctx: &egui::Context) {
+        if matches!(self.confirm, Some(Confirm::Quit)) && !self.write_unwritten() {
+            self.confirm = None;
+            self.updates.restart = None;
+            return;
+        }
         let left = self.slots_at_risk().into();
         self.save_first = Some(SaveFirst { left });
         self.save_first(ctx);

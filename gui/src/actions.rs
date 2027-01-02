@@ -1372,16 +1372,7 @@ impl App {
 
     /// Which disk the Sector Editor should show: the focused pane's file.
     pub(crate) fn sector_source(&self) -> String {
-        // With the partition shown, so unwritten changes to a block of
-        // one partition are never written to another's.
-        let partition = self.pane.map_disk().and_then(Disk::partition);
-        format!(
-            "{}|{}|{}|{}",
-            self.pane.id,
-            self.pane.opened_path.as_deref().unwrap_or(""),
-            self.focus_right,
-            partition.unwrap_or(0)
-        )
+        source_of(&self.pane, self.focus_right)
     }
 
     /// Keep the Sector Editor on the focused pane's disk: when that changes,
@@ -2837,4 +2828,19 @@ impl App {
             self.toasts.remove(i);
         }
     }
+}
+
+/// What [`App::sector_source`] is while `pane` has the focus, on the right
+/// or the left.
+pub(crate) fn source_of(pane: &Pane, right: bool) -> String {
+    // With the partition shown, so unwritten changes to a block of one
+    // partition are never written to another's.
+    let partition = pane.map_disk().and_then(Disk::partition);
+    format!(
+        "{}|{}|{}|{}",
+        pane.id,
+        pane.opened_path.as_deref().unwrap_or(""),
+        right,
+        partition.unwrap_or(0)
+    )
 }

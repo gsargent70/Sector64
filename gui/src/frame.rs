@@ -57,8 +57,9 @@ impl App {
         // any widget runs.
         let enter_in_field = ctx.wants_keyboard_input();
 
-        // Guard the window close against unsaved disk edits.
-        let any_dirty = self.any_unsaved();
+        // Guard the window close against unsaved disk edits, and edits in the
+        // Sector and Hex Editors that haven't reached their disk.
+        let any_dirty = self.any_unsaved() || !self.unwritten().is_empty();
         #[cfg(target_os = "macos")]
         if mac::quit_refused(any_dirty) {
             if self.confirm.is_none() {
@@ -1342,7 +1343,7 @@ impl App {
         self.drive_window_ui(ctx);
         self.settings_window(ctx, &mut acts);
         self.update_windows(ctx);
-        self.unsaved_window(ctx);
+        self.unsaved_window(ctx, &mut hex);
 
         // Drag-and-drop. With an editable disk or a new archive open, dropped
         // host files are added to it; otherwise each is opened as a disk image

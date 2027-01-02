@@ -187,6 +187,15 @@ impl App {
         }
     }
 
+    pub(crate) fn slot_ref(&self, slot: Slot) -> Option<&Pane> {
+        match slot {
+            Slot::Here => Some(&self.pane),
+            Slot::Tab(i) => self.tabs.others.get(i),
+            Slot::Back => Some(&self.back),
+            Slot::BackTab(i) => self.back_tabs.others.get(i),
+        }
+    }
+
     /// How the unsaved-changes question names what `slots` would lose. With
     /// one tab a side "this pane's disk" says it; with more, their names do.
     pub(crate) fn unsaved_names(&mut self, slots: &[Slot]) -> Vec<String> {
