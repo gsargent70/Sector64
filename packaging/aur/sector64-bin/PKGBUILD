@@ -3,7 +3,7 @@
 # Kept in Sector64's repository (packaging/aur, see its README).
 
 pkgname=sector64-bin
-pkgver=1.0.25
+pkgver=1.0.26
 pkgrel=1
 pkgdesc="Browse, edit and convert Commodore disk images and archives (prebuilt)"
 arch=('x86_64')
@@ -18,7 +18,7 @@ provides=("sector64=$pkgver")
 conflicts=('sector64')
 options=('!strip' '!debug')
 source=("$url/releases/download/v$pkgver/sector64-$pkgver-x86_64-linux.tar.gz")
-sha256sums=('03bc844f1f12d62c50dd19e7f1e1d00248b3c1b4c2d85dcaa3959a256088b591')
+sha256sums=('2babff03a0db52dd74cf489b9424913eae5d29019b2eaa6cd4666e5b52ac7a35')
 
 package() {
     cd "sector64-$pkgver-x86_64-linux"

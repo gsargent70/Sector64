@@ -1,6 +1,6 @@
 pkgbase = sector64
 	pkgdesc = Browse, edit and convert Commodore disk images and archives
-	pkgver = 1.0.25
+	pkgver = 1.0.26
 	pkgrel = 1
 	url = https://github.com/gsargent70/Sector64
 	arch = x86_64
@@ -21,7 +21,7 @@ pkgbase = sector64
 	optdepends = opencbm: read and write real floppies
 	optdepends = xdg-desktop-portal: the Open and Save windows
 	options = !lto
-	source = sector64-1.0.25.tar.gz::https://github.com/gsargent70/Sector64/archive/refs/tags/v1.0.25.tar.gz
-	sha256sums = 8428279ac170aedec58c41e86c4b7be2c521156c5faae9481c2efb01b0f3bd55
+	source = sector64-1.0.26.tar.gz::https://github.com/gsargent70/Sector64/archive/refs/tags/v1.0.26.tar.gz
+	sha256sums = 3032773e061f44e719fdafe07bfb5aa855d3d82ce3854917102d026586174840
 
 pkgname = sector64
