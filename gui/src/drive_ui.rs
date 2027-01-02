@@ -343,7 +343,7 @@ impl DriveState {
 
     /// Whether the running job has ended: its title and how it went (the
     /// drive's last status, if it gave one, and a disk read in to open).
-    /// Cleans up after it.
+    /// Cleans up after it, but keeps what was read and couldn't be saved.
     pub(crate) fn poll(&mut self) -> Option<(String, Result<Ended, Failed>)> {
         let job = self.job.as_ref()?;
         let result = match job.done.try_recv() {
@@ -354,6 +354,9 @@ impl DriveState {
             }
         };
         let job = self.job.take()?;
+        // What was read couldn't be saved where it was to go, so the
+        // temporary folder has the only copy.
+        let mut keep = false;
         let result = result.and_then(|drive| {
             let open = match &job.after {
                 After::Nothing | After::Write(_) => None,
@@ -362,7 +365,15 @@ impl DriveState {
                         std::fs::read(read)
                             .and_then(|image| sector64::savefile::save(to, image))
                             .map(|()| to.clone())
-                            .map_err(|e| format!("can't save {}: {e}", to.display()))?,
+                            .map_err(|e| {
+                                keep = true;
+                                format!(
+                                    "can't save {}: {e}. What was read is kept as {}, in a \
+                                     temporary folder, so copy it somewhere else soon",
+                                    to.display(),
+                                    read.display()
+                                )
+                            })?,
                     ),
                     _ => return Err(Failed::Why("no disk image was made".into())),
                 },
@@ -381,9 +392,12 @@ impl DriveState {
                             Some(beside)
                         }
                         Err(e) => {
+                            keep = true;
                             sh.console.note(&format!(
-                                "The NIB couldn't be saved as {}: {e}.",
-                                beside.display()
+                                "The NIB couldn't be saved as {}: {e}. It's kept as {}, in a \
+                                 temporary folder, so copy it somewhere else soon.",
+                                beside.display(),
+                                nib.display()
                             ));
                             None
                         }
@@ -402,7 +416,7 @@ impl DriveState {
                 write,
             })
         });
-        if let Some(t) = &job.temp {
+        if let Some(t) = job.temp.as_ref().filter(|_| !keep) {
             let _ = std::fs::remove_dir_all(t);
         }
         let mut sh = job.shared.lock().unwrap();

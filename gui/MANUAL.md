@@ -1716,8 +1716,11 @@ READ FROM DRIVE
 
   Pick what to make in the list, click Read from Drive, and choose
   where to save the image. When the read has worked, Sector64 saves
-  the image there and opens it (asking first if the open disk has
-  unsaved changes).
+  the image there and opens it in a tab. If it can't be saved
+  there (the stick is full, or was unplugged), what was read is
+  kept in a temporary folder, and the message and the output say
+  where. Copy it somewhere else soon: the system empties that
+  folder, often when it restarts.
 
     D64            a 1541 disk, 35 tracks
     D64, 40 tracks for disks formatted to 40 tracks

@@ -292,6 +292,68 @@ fn a_g64_is_read_with_nibread_then_converted_with_nibconv() {
     assert!(App::new(&[], None).drive.keep_nib);
 }
 
+/// TOOL-16: an image that can't be saved where it was to go is the only copy
+/// of a read that took minutes, so it's kept, and the program says where.
+#[cfg(unix)]
+#[test]
+fn a_read_that_cant_be_saved_is_kept_and_named() {
+    let (tools, temp) = fake_drive_tools(
+        "drive-keep",
+        &[
+            ("nibread", "echo NIB > \"$2\""),
+            ("nibconv", "cat \"$1\" > \"$2\"; echo G64 >> \"$2\""),
+        ],
+    );
+    let dir = temp.parent().unwrap();
+    let mut app = App::default();
+    app.drive.dir = tools.display().to_string();
+    app.drive.temp_root = temp.clone();
+    app.drive.read_format = drive::Format::G64;
+    let kept = || -> Vec<PathBuf> {
+        let in_temp = std::fs::read_dir(&temp).unwrap();
+        in_temp.map(|e| e.unwrap().path()).collect()
+    };
+
+    // The folder it was to go in has gone.
+    app.drive_read(dir.join("unplugged").join("disk.g64"), None);
+    finish_drive_job(&mut app);
+    let folders = kept();
+    assert_eq!(folders.len(), 1);
+    let image = folders[0].join("disk.g64");
+    assert_eq!(std::fs::read_to_string(&image).unwrap(), "NIB\nG64\n");
+    assert!(folders[0].join("disk.nib").exists());
+    let image = image.display().to_string();
+    assert!(app.status.contains("can't save"), "{}", app.status);
+    assert!(app.status.contains(&image), "{}", app.status);
+    let log = app.drive.console.lock().unwrap().console.text();
+    assert!(log.contains(&image), "{log}");
+    assert!(app.loading.is_none() && app.opening.paths.is_empty());
+
+    // The next read, which can be saved, clears up after itself alone.
+    app.drive_read(dir.join("fine.g64"), None);
+    finish_drive_job(&mut app);
+    assert_eq!(kept(), folders);
+
+    // The G64 goes over one in a folder that takes no new files, so only
+    // the NIB can't be saved.
+    use std::os::unix::fs::PermissionsExt;
+    let locked = dir.join("locked");
+    std::fs::create_dir_all(&locked).unwrap();
+    std::fs::write(locked.join("old.g64"), "old").unwrap();
+    let mode = |m| std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(m)).unwrap();
+    mode(0o555);
+    app.drive_read(locked.join("old.g64"), None);
+    finish_drive_job(&mut app);
+    mode(0o755);
+    let saved = std::fs::read_to_string(locked.join("old.g64")).unwrap();
+    assert_eq!(saved, "NIB\nG64\n");
+    let new = kept().into_iter().find(|f| !folders.contains(f));
+    let nib = new.expect("a second folder").join("disk.nib");
+    assert!(nib.exists());
+    let log = app.drive.console.lock().unwrap().console.text();
+    assert!(log.contains(&nib.display().to_string()), "{log}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_drive_job_fails_on_the_tools_messages_even_when_they_exit_with_0() {
