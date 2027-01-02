@@ -546,6 +546,11 @@ It runs on Linux, Windows and (experimental) macOS. Releases are on GitHub
   4. Download the assets and check them against `SHA256SUMS`, and
      `SHA256SUMS` against its signature
      (`minisign -V -p packaging/minisign.pub -m SHA256SUMS`).
+     Then open the Windows and macOS packages from the release on a plain
+     Windows and a Mac, with a disk, and look at the window, before itch.io
+     gets them. Do the same with CI's packages before calling a PR or stack
+     that touches the GUI ready to merge. Wine and CI's Windows have
+     libraries a new PC lacks, and once hid an app that didn't start.
   5. Publish to itch.io: `sh packaging/itch-publish.sh` (page
      `gsargent/sector64`, channels `linux`/`windows`/`mac`). It downloads the
      release, checks `SHA256SUMS` and its signature, adds an `.itch.toml` so the itch app
